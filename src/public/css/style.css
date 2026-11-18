@@ -413,6 +413,447 @@ body.sidebar-collapsed #sidebarToggle {
   background-color: #e0effe !important;
 }
 
+/* ======================================================== */
+/* 사이트 공통 컬러톤 & 간격 유틸리티 (통일 디자인 시스템)   */
+/* ======================================================== */
+:root {
+  --portal-bg: #f8fafc;
+  --portal-surface: #ffffff;
+  --portal-border: #e2e8f0;
+  --portal-primary: #2563eb;
+  --portal-primary-hover: #1d4ed8;
+  --portal-text: #1e293b;
+  --portal-muted: #64748b;
+}
+
+.btn-primary {
+  background-color: var(--portal-primary);
+  border-color: var(--portal-primary);
+}
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: var(--portal-primary-hover);
+  border-color: var(--portal-primary-hover);
+}
+
+/* 공통 연동 설정 상태 버튼 (문자/알림톡 통일) */
+.btn-integration-on {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+  transition: all 0.15s ease-in-out;
+}
+.btn-integration-on:hover {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.btn-integration-off {
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #475569;
+  transition: all 0.15s ease-in-out;
+}
+.btn-integration-off:hover {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+
+/* 공통 상단 안내 배너 (차분한 화이트 + 블루 포인트) */
+.portal-notice-banner {
+  background-color: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-left: 4px solid var(--portal-primary) !important;
+  color: var(--portal-text) !important;
+}
+
+/* 공통 모달 헤더 */
+.portal-modal-header {
+  background-color: #f8fafc !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+/* 공통 .5 단위 간격 유틸리티 */
+.gap-1\.5 { gap: 0.375rem !important; }
+.gap-2\.5 { gap: 0.65rem !important; }
+.gap-3\.5 { gap: 1.15rem !important; }
+.mb-0\.5 { margin-bottom: 0.15rem !important; }
+.mb-1\.5 { margin-bottom: 0.375rem !important; }
+.mb-2\.5 { margin-bottom: 0.75rem !important; }
+.mb-3\.5 { margin-bottom: 1.25rem !important; }
+.mt-0\.5 { margin-top: 0.15rem !important; }
+.mt-1\.5 { margin-top: 0.375rem !important; }
+.mt-2\.5 { margin-top: 0.75rem !important; }
+.mt-3\.5 { margin-top: 1.25rem !important; }
+.py-0\.5 { padding-top: 0.15rem !important; padding-bottom: 0.15rem !important; }
+.py-1\.5 { padding-top: 0.375rem !important; padding-bottom: 0.375rem !important; }
+.py-2\.5 { padding-top: 0.65rem !important; padding-bottom: 0.65rem !important; }
+.px-2\.5 { padding-left: 0.65rem !important; padding-right: 0.65rem !important; }
+.px-3\.5 { padding-left: 1.15rem !important; padding-right: 1.15rem !important; }
+.p-2\.5 { padding: 0.65rem !important; }
+.p-3\.5 { padding: 1.15rem !important; }
+
+/* 상단 대표 통계 카드 (모든 화면 동일한 4열 · 86px 고정 규격) */
+.portal-stat-card,
+.row.g-3.mb-4 > [class*="col-"] > .card.h-100 {
+  min-height: 86px !important;
+  height: 86px !important;
+}
+.portal-stat-card .card-body,
+.row.g-3.mb-4 > [class*="col-"] > .card.h-100 > .card-body.d-flex.align-items-center {
+  height: 86px !important;
+  padding: 0.85rem 1rem !important;
+  overflow: hidden;
+}
+/* ======================================================== */
+/* 고대비(High-Contrast) 라이트 모드 보강 & 블랙 모드 테마  */
+/* ======================================================== */
+
+/* 1. 라이트 모드 대비 강화 (배경·카드·테이블·입력창 경계 선명화) */
+html:not(.dark-mode) body,
+html:not(.dark-mode) body.bg-light {
+  background-color: #e6ebf2 !important;
+  color: #0f172a;
+}
+
+html:not(.dark-mode) .sidebar {
+  background-color: #ffffff !important;
+  border-right: 2px solid #cbd5e1 !important;
+  box-shadow: 2px 0 10px rgba(15, 23, 42, 0.05) !important;
+}
+
+html:not(.dark-mode) .card {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07) !important;
+}
+
+html:not(.dark-mode) .card-header {
+  background-color: #f8fafc !important;
+  border-bottom: 1px solid #cbd5e1 !important;
+}
+
+html:not(.dark-mode) .table th,
+html:not(.dark-mode) .table thead.table-light th,
+html:not(.dark-mode) .user-table th,
+html:not(.dark-mode) .data-grid-table th {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+  font-weight: 700 !important;
+  border-top: 1px solid #cbd5e1 !important;
+  border-bottom: 2px solid #94a3b8 !important;
+}
+
+html:not(.dark-mode) .table td,
+html:not(.dark-mode) .user-table td,
+html:not(.dark-mode) .data-grid-table td {
+  color: #0f172a;
+  border-bottom: 1px solid #cbd5e1 !important;
+}
+
+html:not(.dark-mode) .table-hover > tbody > tr:hover > *,
+html:not(.dark-mode) .user-table tbody tr:hover td,
+html:not(.dark-mode) .data-grid-table tbody tr:hover td {
+  background-color: #dbeafe !important;
+}
+
+html:not(.dark-mode) .form-control,
+html:not(.dark-mode) .form-select,
+html:not(.dark-mode) .input-group-text {
+  border-color: #94a3b8 !important;
+  color: #0f172a;
+}
+
+html:not(.dark-mode) .form-control:focus,
+html:not(.dark-mode) .form-select:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.2) !important;
+}
+
+html:not(.dark-mode) .border-bottom {
+  border-bottom-color: #cbd5e1 !important;
+}
+
+/* 2. 블랙 모드 (Dark Mode) 테마 */
+html.dark-mode body,
+html.dark-mode body.bg-light {
+  background-color: #090d16 !important;
+  color: #f1f5f9 !important;
+}
+
+html.dark-mode header.navbar {
+  background-color: #05080f !important;
+  border-bottom: 1px solid #1e293b !important;
+}
+
+html.dark-mode .sidebar,
+html.dark-mode #sidebarMenu {
+  background-color: #0f172a !important;
+  border-right: 1px solid #1e293b !important;
+}
+
+html.dark-mode .sidebar .nav-link {
+  color: #cbd5e1 !important;
+}
+
+html.dark-mode .sidebar .nav-link:hover:not(.active) {
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+}
+
+html.dark-mode .sidebar .nav-link.active {
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+}
+
+html.dark-mode .sidebar-submenu {
+  border-left-color: #334155 !important;
+}
+
+html.dark-mode .sidebar-submenu .nav-link {
+  color: #94a3b8 !important;
+}
+
+html.dark-mode .sidebar-submenu .nav-link:hover {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+html.dark-mode .sidebar-submenu .nav-link.active {
+  background-color: rgba(37, 99, 235, 0.25) !important;
+  color: #60a5fa !important;
+}
+
+html.dark-mode .card,
+html.dark-mode .modal-content {
+  background-color: #111827 !important;
+  border: 1px solid #263248 !important;
+  color: #f1f5f9 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45) !important;
+}
+
+html.dark-mode .card-header,
+html.dark-mode .card-footer,
+html.dark-mode .modal-header,
+html.dark-mode .modal-footer,
+html.dark-mode .portal-modal-header {
+  background-color: #162032 !important;
+  border-color: #263248 !important;
+  color: #f1f5f9 !important;
+}
+
+html.dark-mode .bg-white:not(.compact-screen):not(.compact-screen *) {
+  background-color: #111827 !important;
+  color: #f1f5f9 !important;
+}
+
+html.dark-mode .bg-light:not(body):not(.compact-screen *),
+html.dark-mode .bg-light-subtle:not(.compact-screen *) {
+  background-color: #1a2436 !important;
+  color: #e2e8f0 !important;
+}
+
+html.dark-mode .text-dark:not(.compact-screen *):not(.btn-warning):not(.badge.bg-warning) {
+  color: #f1f5f9 !important;
+}
+
+html.dark-mode .text-secondary:not(.compact-screen *) {
+  color: #94a3b8 !important;
+}
+
+html.dark-mode .text-muted:not(.compact-screen *) {
+  color: #94a3b8 !important;
+}
+
+html.dark-mode .border,
+html.dark-mode .border-top,
+html.dark-mode .border-bottom,
+html.dark-mode .border-start,
+html.dark-mode .border-end {
+  border-color: #263248 !important;
+}
+
+html.dark-mode .table,
+html.dark-mode .user-table,
+html.dark-mode .data-grid-table {
+  color: #e2e8f0 !important;
+  border-color: #263248 !important;
+}
+
+html.dark-mode .table th,
+html.dark-mode .table thead.table-light th,
+html.dark-mode .user-table th,
+html.dark-mode .data-grid-table th {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+  border-top-color: #334155 !important;
+  border-bottom: 2px solid #475569 !important;
+}
+
+html.dark-mode .table td,
+html.dark-mode .user-table td,
+html.dark-mode .data-grid-table td {
+  background-color: transparent !important;
+  color: #e2e8f0 !important;
+  border-bottom: 1px solid #1e293b !important;
+}
+
+html.dark-mode .table-hover > tbody > tr:hover > *,
+html.dark-mode .user-table tbody tr:hover td,
+html.dark-mode .data-grid-table tbody tr:hover td,
+html.dark-mode .clickable-row:hover td {
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+}
+
+html.dark-mode .alimtalk-row.selected-tpl-row td,
+html.dark-mode tr.table-primary-subtle td {
+  background-color: rgba(37, 99, 235, 0.22) !important;
+}
+
+html.dark-mode .form-control,
+html.dark-mode .form-select,
+html.dark-mode .input-group-text {
+  background-color: #0b111e !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+}
+
+html.dark-mode .form-control[readonly],
+html.dark-mode .form-control:disabled,
+html.dark-mode .var-input-locked {
+  background-color: #161f30 !important;
+  color: #94a3b8 !important;
+}
+
+html.dark-mode .form-control::placeholder {
+  color: #64748b !important;
+}
+
+html.dark-mode .btn-light,
+html.dark-mode .btn-white,
+html.dark-mode .btn-integration-on,
+html.dark-mode .btn-integration-off {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+html.dark-mode .btn-light:hover,
+html.dark-mode .btn-white:hover,
+html.dark-mode .btn-integration-on:hover,
+html.dark-mode .btn-integration-off:hover {
+  background-color: #334155 !important;
+  color: #ffffff !important;
+}
+
+html.dark-mode .badge.bg-light,
+html.dark-mode .badge.bg-white {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+
+html.dark-mode .dropdown-menu {
+  background-color: #111827 !important;
+  border-color: #334155 !important;
+}
+
+html.dark-mode .dropdown-item {
+  color: #e2e8f0 !important;
+}
+
+html.dark-mode .dropdown-item:hover {
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+}
+
+/* 스마트폰 미리보기 목업 내부는 블랙 모드에서도 원본 라이트 컬러 100% 보존 */
+html.dark-mode .compact-screen.bg-white,
+html.dark-mode .compact-screen .bg-white {
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+}
+html.dark-mode .compact-screen .bg-light,
+html.dark-mode .compact-screen .bg-light-subtle,
+html.dark-mode .compact-screen .compact-bubble {
+  background-color: #f8f9fa !important;
+  color: #1e293b !important;
+}
+html.dark-mode .compact-screen .text-dark {
+  color: #1e293b !important;
+}
+html.dark-mode .compact-screen .text-secondary,
+html.dark-mode .compact-screen .text-muted {
+  color: #64748b !important;
+}
+html.dark-mode .compact-screen .border,
+html.dark-mode .compact-screen .border-top,
+html.dark-mode .compact-screen .border-bottom {
+  border-color: #dee2e6 !important;
+}
+html.dark-mode .compact-screen .border-white {
+  border-color: rgba(255, 255, 255, 0.65) !important;
+}
+html.dark-mode .compact-screen .badge.bg-light,
+html.dark-mode .compact-screen .badge.bg-white,
+html.dark-mode .compact-screen .btn-light {
+  background-color: #f8f9fa !important;
+  color: #1e293b !important;
+  border-color: #dee2e6 !important;
+}
+html.dark-mode .compact-screen .progress {
+  background-color: #e9ecef !important;
+}
+
+/* 문자/알림톡 공통 65:35 분할 레이아웃 & 모바일 미리보기 목업 */
+@media (min-width: 992px) {
+  .col-sms-left {
+    flex: 0 0 65%;
+    max-width: 65%;
+    width: 65%;
+  }
+  .col-sms-right {
+    flex: 0 0 35%;
+    max-width: 35%;
+    width: 35%;
+  }
+}
+@media (max-width: 991.98px) {
+  .col-sms-left, .col-sms-right {
+    flex: 0 0 100%;
+    max-width: 100%;
+    width: 100%;
+  }
+  .col-sms-right {
+    margin-top: 2rem;
+  }
+}
+.sms-main-card {
+  margin-bottom: 2.25rem !important;
+}
+.compact-phone-mockup {
+  width: 100%;
+  max-width: 384px;
+  min-height: 560px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2), 0 4px 16px rgba(0, 0, 0, 0.08) !important;
+  border-radius: 40px !important;
+  padding: 12px !important;
+  background: #1e293b !important;
+  border: 3px solid #0f172a !important;
+}
+.compact-screen {
+  width: 360px;
+  max-width: 100%;
+  min-height: 530px;
+  border-radius: 30px !important;
+  padding: 16px 14px !important;
+}
+
+
+
 
 
 

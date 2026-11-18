@@ -22,27 +22,83 @@ const dbConfig = {
  * 데이터베이스 기본 스키마 확인 및 생성 (자동 시드 데이터 삽입 없음)
  */
 async function initSchema(dbPool) {
-  // 1. app_user 테이블 생성 (존재하지 않을 때만)
+  // 1. app_user 테이블 생성 (존재하지 않을 때만 - 개통 전체 고객 + 어플 가입 여부 통합 관리)
   await dbPool.query(`
     CREATE TABLE IF NOT EXISTS app_user (
-      no BIGINT NOT NULL AUTO_INCREMENT COMMENT '고객 기본키 (PK, 형태 유지용)',
-      un BIGINT NOT NULL COMMENT '고객 고유번호 (번호)',
-      nm VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '회원 이름',
+      no BIGINT NOT NULL AUTO_INCREMENT COMMENT '회원 기본키 (PK)',
+      un BIGINT DEFAULT NULL COMMENT '어플 고유번호 (앱 미가입 시 NULL)',
+      nm VARCHAR(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '회원 이름',
       point INT NOT NULL DEFAULT '0' COMMENT '포인트',
       birth_dt VARCHAR(6) DEFAULT NULL COMMENT '생년월일 (YYMMDD 앞 6자리)',
       phone VARCHAR(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '휴대폰 번호 (숫자-숫자-숫자)',
       memo TEXT COLLATE utf8mb4_unicode_ci COMMENT '메모',
       join_dt VARCHAR(30) DEFAULT NULL COMMENT '가입일시',
       last_login_dt VARCHAR(30) DEFAULT NULL COMMENT '최종접속일시',
+      app_join_yn CHAR(1) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'N' COMMENT '어플 가입여부 (Y: 가입, N: 미가입)',
       approval_yn VARCHAR(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Y' COMMENT '가입승인여부',
       status ENUM('I','O') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'I' COMMENT '탈퇴여부 (I: 가입, O: 탈퇴)',
       PRIMARY KEY (no),
       UNIQUE KEY un (un),
+      UNIQUE KEY uk_user_birth_phone (birth_dt, phone),
       KEY idx_app_user_phone (phone),
+      KEY idx_app_user_app_join (app_join_yn),
       KEY idx_app_user_status (status),
       KEY idx_app_user_approval (approval_yn)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='앱 회원 테이블 (새 컬럼 규격)';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='통합 회원 테이블 (개통 고객 전체 및 어플 가입 여부 관리)';
   `);
+
+  // 1-1. 기존 app_user 테이블 무중단 스키마 마이그레이션 (un NULL 허용, app_join_yn 추가, 복합 유니크 인덱스)
+  try {
+    await dbPool.query(`
+      ALTER TABLE app_user 
+      MODIFY COLUMN un BIGINT DEFAULT NULL COMMENT '어플 고유번호 (앱 미가입 시 NULL)'
+    `);
+  } catch (e) {
+    // 무시
+  }
+
+  try {
+    const [appJoinCols] = await dbPool.query("SHOW COLUMNS FROM app_user LIKE 'app_join_yn'");
+    if (appJoinCols.length === 0) {
+      await dbPool.query(`
+        ALTER TABLE app_user 
+        ADD COLUMN app_join_yn CHAR(1) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'N' COMMENT '어플 가입여부 (Y: 가입, N: 미가입)' AFTER last_login_dt
+      `);
+      // 기존 어플 고유번호(un)가 있는 회원은 어플 가입('Y')으로 보정
+      await dbPool.query("UPDATE app_user SET app_join_yn = 'Y' WHERE un IS NOT NULL");
+    }
+  } catch (e) {
+    // 무시
+  }
+
+  try {
+    const [ukIdx] = await dbPool.query("SHOW INDEX FROM app_user WHERE Key_name = 'uk_user_birth_phone'");
+    if (ukIdx.length === 0) {
+      // 동일 (birth_dt, phone) 중복 행이 있을 경우 un 보유 행 또는 최신(no가 큰) 행만 남기고 정리
+      await dbPool.query(`
+        DELETE u1 FROM app_user u1
+        INNER JOIN app_user u2
+          ON u1.birth_dt = u2.birth_dt
+         AND u1.phone = u2.phone
+         AND u1.birth_dt IS NOT NULL
+         AND u1.phone IS NOT NULL
+         AND (
+           (u1.un IS NULL AND u2.un IS NOT NULL)
+           OR (IFNULL(u1.un, 0) = IFNULL(u2.un, 0) AND u1.no < u2.no)
+           OR (u1.un IS NOT NULL AND u2.un IS NOT NULL AND u1.no < u2.no)
+         )
+      `);
+      await dbPool.query('ALTER TABLE app_user ADD UNIQUE KEY uk_user_birth_phone (birth_dt, phone)');
+    }
+  } catch (e) {
+    // 무시
+  }
+
+  try {
+    await dbPool.query('CREATE INDEX idx_app_user_app_join ON app_user (app_join_yn)');
+  } catch (e) {
+    // 이미 존재하는 경우 무시
+  }
 
   // 2. activation_log 기존 스키마 확인 (80개 컬럼 전체 스키마로 업그레이드)
   try {
@@ -72,6 +128,40 @@ async function initSchema(dbPool) {
     ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='개통이력 전체 로그 테이블 (80개 엑셀 컬럼 기본구조)';
   `);
 
+  // 2-1. 기존 테이블 이름 컬럼 길이 확장 (외국인 성명 등 긴 이름 수용)
+  try {
+    await dbPool.query("ALTER TABLE activation_log MODIFY COLUMN cust_nm VARCHAR(100) DEFAULT NULL COMMENT '고객명'");
+  } catch (e) {
+    // 무시
+  }
+  try {
+    await dbPool.query("ALTER TABLE app_user MODIFY COLUMN nm VARCHAR(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '회원 이름'");
+  } catch (e) {
+    // 무시
+  }
+
+  // 2-2. 테스트 더미 구분 컬럼(test_yn) 추가 및 기존 더미 행 자동 태깅
+  try {
+    const [actTestCol] = await dbPool.query("SHOW COLUMNS FROM activation_log LIKE 'test_yn'");
+    if (actTestCol.length === 0) {
+      await dbPool.query("ALTER TABLE activation_log ADD COLUMN test_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '테스트 더미 여부 (Y/N)'");
+      await dbPool.query("CREATE INDEX idx_activation_test_yn ON activation_log (test_yn)");
+      await dbPool.query("UPDATE activation_log SET test_yn = 'Y' WHERE mgmt_cd LIKE 'TEST-%' OR cust_nm LIKE '%더미%' OR phone_num = '010-6656-3795'");
+    }
+  } catch (e) {
+    // 무시
+  }
+  try {
+    const [userTestCol] = await dbPool.query("SHOW COLUMNS FROM app_user LIKE 'test_yn'");
+    if (userTestCol.length === 0) {
+      await dbPool.query("ALTER TABLE app_user ADD COLUMN test_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '테스트 더미 여부 (Y/N)'");
+      await dbPool.query("CREATE INDEX idx_app_user_test_yn ON app_user (test_yn)");
+      await dbPool.query("UPDATE app_user SET test_yn = 'Y' WHERE nm LIKE '%더미%' OR phone = '010-6656-3795'");
+    }
+  } catch (e) {
+    // 무시
+  }
+
   // 3. upload_error_log 테이블 생성 (인젝션 및 업로드 장애 로깅 전용)
   await dbPool.query(`
     CREATE TABLE IF NOT EXISTS upload_error_log (
@@ -100,6 +190,7 @@ async function initSchema(dbPool) {
       menu_depth INT NOT NULL DEFAULT 1 COMMENT '메뉴 계층 (1: 대메뉴, 2: 중메뉴, 3: 소메뉴)',
       sort_order INT NOT NULL DEFAULT 0 COMMENT '정렬 순서',
       use_yn CHAR(1) NOT NULL DEFAULT 'Y' COMMENT '사용 여부 (Y/N)',
+      is_unimplemented CHAR(1) NOT NULL DEFAULT 'N' COMMENT '미구현 메뉴 표시 여부 (Y/N)',
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '생성 일시',
       updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정 일시',
       PRIMARY KEY (menu_id),
@@ -139,6 +230,42 @@ async function initSchema(dbPool) {
     await dbPool.query('CREATE INDEX idx_activation_join ON activation_log (birth_dt, phone_num)');
   } catch (e) {
     // 이미 존재하는 경우 무시
+  }
+
+  // 6-1. sys_menu 미구현 뱃지 표시(is_unimplemented) 컬럼 안전 마이그레이션
+  try {
+    await dbPool.query("ALTER TABLE sys_menu ADD COLUMN is_unimplemented CHAR(1) NOT NULL DEFAULT 'N' COMMENT '미구현 메뉴 표시 여부 (Y/N)'");
+  } catch (e) {
+    // 이미 컬럼이 존재하는 경우 무시
+  }
+
+  // 7. 기존 activation_log(개통 이력) 고객 중 app_user(회원 테이블)에 미등록된 고객 초기 동기화 (앱 미가입 'N' 기본값)
+  try {
+    await dbPool.query(`
+      INSERT IGNORE INTO app_user (un, nm, point, birth_dt, phone, app_join_yn, approval_yn, status, test_yn)
+      SELECT 
+        NULL AS un,
+        MAX(a.cust_nm) AS nm,
+        0 AS point,
+        a.birth_dt,
+        a.phone_num AS phone,
+        'N' AS app_join_yn,
+        'Y' AS approval_yn,
+        'I' AS status,
+        MAX(IFNULL(a.test_yn, 'N')) AS test_yn
+      FROM activation_log a
+      LEFT JOIN app_user u
+        ON (
+          (a.birth_dt IS NOT NULL AND a.birth_dt != '' AND u.birth_dt = a.birth_dt AND u.phone = a.phone_num)
+          OR ((a.birth_dt IS NULL OR a.birth_dt = '') AND u.phone = a.phone_num)
+        )
+      WHERE a.cust_nm IS NOT NULL AND a.cust_nm != ''
+        AND a.phone_num IS NOT NULL AND a.phone_num != ''
+        AND u.no IS NULL
+      GROUP BY a.birth_dt, a.phone_num
+    `);
+  } catch (e) {
+    console.warn('⚠️ [Database] 기존 개통 고객 회원 동기화 중 경고:', e.message);
   }
 }
 

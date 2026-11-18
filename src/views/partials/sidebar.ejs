@@ -31,14 +31,14 @@
 
           <% if (hasChildren) { %>
             <!-- 상위-하위 계층형 드롭다운/토글 메뉴 (아코디언) -->
-            <% const isRootUnimplemented = false; %>
+            <% const isRootUnimplemented = root.is_unimplemented === 'Y'; %>
             <li class="nav-item">
               <a class="nav-link rounded-3 d-flex align-items-center gap-2 text-dark <%= isGroupActive ? 'fw-bold bg-light' : '' %> <%= isGroupActive ? '' : 'collapsed' %> <%= isRootUnimplemented ? 'unimplemented-sidebar-link' : '' %>"
                  data-bs-toggle="collapse"
                  href="#collapse-menu-<%= root.menu_id %>"
                  role="button"
                  aria-expanded="<%= isGroupActive ? 'true' : 'false' %>"
-                 <% if (isRootUnimplemented) { %>data-bs-toggle="tooltip" data-bs-placement="right" title="기능 준비 중 (UI 프로토타입)"<% } %>>
+                 <% if (isRootUnimplemented) { %>data-bs-toggle="tooltip" data-bs-placement="right" title="기능 준비 중"<% } %>>
                 <i class="bi <%= root.menu_icon || 'bi-folder-fill' %>"></i>
                 <span><%= root.menu_name %></span>
                 <% if (isRootUnimplemented) { %>
@@ -60,7 +60,7 @@
                            (activeMenu === 'notification-history' && sub.menu_url === '/notifications/history')
                          )); %>
                       <% const isSubGroupActive = isSubActive || (hasSubChildren && sub.children.some(leaf => typeof activeMenu !== 'undefined' && (leaf.menu_url === '/' + activeMenu))); %>
-                      <% const isSubUnimplemented = sub.menu_url && sub.menu_url === '/notifications/alimtalk'; %>
+                      <% const isSubUnimplemented = sub.is_unimplemented === 'Y'; %>
                       
                       <% if (hasSubChildren) { %>
                         <!-- 소메뉴를 가진 중메뉴 (2차 아코디언 토글) -->
@@ -82,7 +82,7 @@
                               <ul class="nav flex-column gap-1">
                                 <% sub.children.forEach(leaf => { %>
                                   <% const isLeafActive = (typeof activeMenu !== 'undefined' && (leaf.menu_url.includes(activeMenu) || leaf.menu_url === '/' + activeMenu)); %>
-                                  <% const isLeafUnimplemented = leaf.menu_url && leaf.menu_url === '/notifications/alimtalk'; %>
+                                  <% const isLeafUnimplemented = leaf.is_unimplemented === 'Y'; %>
                                   <li class="nav-item">
                                     <a class="nav-link py-1 d-flex align-items-center gap-2 <%= isLeafActive ? 'active fw-bold text-primary' : 'text-muted' %> <%= isLeafUnimplemented ? 'unimplemented-sidebar-link' : '' %>" 
                                        href="<%= leaf.menu_url %>" 
@@ -121,10 +121,16 @@
             </li>
           <% } else { %>
             <!-- 단일 메뉴 링크 -->
+            <% const isSingleUnimplemented = root.is_unimplemented === 'Y'; %>
             <li class="nav-item">
-              <a class="nav-link rounded-3 d-flex align-items-center gap-2 <%= isRootActive ? 'active bg-primary text-white' : 'text-dark' %>" href="<%= root.menu_url %>">
+              <a class="nav-link rounded-3 d-flex align-items-center gap-2 <%= isRootActive ? 'active bg-primary text-white' : 'text-dark' %> <%= isSingleUnimplemented ? 'unimplemented-sidebar-link' : '' %>"
+                 href="<%= root.menu_url %>"
+                 <% if (isSingleUnimplemented) { %>data-bs-toggle="tooltip" data-bs-placement="right" title="기능 준비 중 (미구현)"<% } %>>
                 <i class="bi <%= root.menu_icon || 'bi-circle' %>"></i>
                 <span><%= root.menu_name %></span>
+                <% if (isSingleUnimplemented) { %>
+                  <span class="unimplemented-badge ms-auto">미구현</span>
+                <% } %>
               </a>
             </li>
           <% } %>
@@ -152,7 +158,7 @@
         <li class="nav-item">
           <a class="nav-link rounded-3 d-flex align-items-center gap-2 <%= activeMenu === 'users' ? 'active bg-primary text-white' : 'text-dark' %>" href="/users">
             <i class="bi bi-people-fill"></i>
-            <span>회원 관리</span>
+            <span>회원관리</span>
           </a>
         </li>
         <li class="nav-item">
@@ -211,19 +217,28 @@
     <div class="text-uppercase text-secondary fw-semibold small px-3 mb-2" style="font-size: 0.75rem; letter-spacing: 0.05em;">
       시스템 정보
     </div>
-    <div class="p-3 bg-light rounded-3 small">
+    <div class="p-3 bg-light rounded-3 small mb-3">
       <div class="text-muted mb-1">데이터베이스:</div>
       <div class="fw-bold mb-2">
         <% if (dbStatus && dbStatus.connected) { %>
           <span class="text-success"><i class="bi bi-check-circle-fill"></i> MySQL 활성</span>
         <% } else { %>
-          <span class="text-warning-emphasis"><i class="bi bi-info-circle-fill"></i> In-Memory Mock</span>
+          <span class="text-warning-emphasis"><i class="bi bi-info-circle-fill"></i> 오프라인 모드</span>
         <% } %>
       </div>
       <div class="text-muted" style="font-size: 0.75rem;">
-        추후 <code>.env</code> 파일의 DB 정보를 실제 MySQL 설정으로 변경하면 즉시 연동됩니다.
+        실시간 데이터베이스 연동 중입니다.
       </div>
     </div>
+
+    <!-- 사이드바 하단 블랙 모드 ON/OFF 토글 버튼 -->
+    <button class="btn btn-sm btn-outline-dark w-100 d-flex align-items-center justify-content-between py-2 px-3 rounded-3 shadow-xs" type="button" id="btnDarkModeToggle" onclick="toggleDarkMode()" title="블랙 모드 ON/OFF 전환">
+      <span class="d-flex align-items-center gap-2">
+        <i class="bi bi-moon-stars-fill text-warning" id="darkModeIcon"></i>
+        <span class="small fw-bold" id="darkModeLabel">블랙 모드</span>
+      </span>
+      <span class="badge bg-secondary-subtle text-secondary border" id="darkModeStateBadge">OFF</span>
+    </button>
   </div>
 </nav>
 

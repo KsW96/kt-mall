@@ -27,6 +27,9 @@ router.get('/activations', activationController.getActivationListPage);
 router.get('/api/activations/:id', activationController.getActivationDetail);
 router.put('/api/activations/:id', activationController.updateActivation);
 router.post('/api/activations/upload-excel', upload.single('excelFile'), activationController.uploadExcel);
+router.post('/api/activations/migrate-excel', upload.single('excelFile'), activationController.migratePastExcel);
+router.post('/api/activations/test-dummy', activationController.createTestDummy);
+router.delete('/api/activations/test-dummy', activationController.clearTestDummies);
 router.delete('/api/activations/:id', activationController.deleteActivation);
 router.post('/api/activations/clear-all', activationController.clearAllActivations);
 

@@ -35,19 +35,24 @@ function formatDateTime(val) {
 }
 
 /**
- * YYYY-MM-DD 날짜 형식 변환
+ * YYYY-MM-DD 날짜 형식 변환 (개통일자 및 일반 일자용: yyyy-mm-dd)
  */
 function formatDate(val) {
   if (!val) return '-';
 
   if (typeof val === 'string') {
     const trimmed = val.trim();
-    // 6자리 YYMMDD 생년월일은 그대로 반환
-    if (/^\d{6}$/.test(trimmed)) {
-      return trimmed;
-    }
     if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
       return trimmed;
+    }
+    const digits = trimmed.replace(/[^0-9]/g, '');
+    if (digits.length === 8) {
+      return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+    }
+    if (digits.length === 6) {
+      const yy = parseInt(digits.slice(0, 2), 10);
+      const century = yy > 35 ? '19' : '20';
+      return `${century}${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4, 6)}`;
     }
     const d = new Date(trimmed);
     if (!isNaN(d.getTime())) {
@@ -63,8 +68,53 @@ function formatDate(val) {
   return String(val);
 }
 
+/**
+ * 생년월일 yymmdd (6자리 숫자) 형식 변환
+ */
+function formatBirth(val) {
+  if (!val) return '-';
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return `${String(val.getFullYear()).slice(-2)}${pad(val.getMonth() + 1)}${pad(val.getDate())}`;
+  }
+  const str = String(val).trim();
+  if (!str || str === '-') return '-';
+  const digits = str.replace(/[^0-9]/g, '');
+  if (digits.length === 6) return digits;
+  if (digits.length >= 1 && digits.length <= 5) return digits.padStart(6, '0');
+  if (digits.length >= 8) return digits.slice(2, 8);
+  return digits || str;
+}
+
+/**
+ * 전화번호 010-0000-0000 형식 변환
+ */
+function formatPhone(val) {
+  if (!val) return '-';
+  const str = String(val).trim();
+  if (!str || str === '-') return '-';
+  const digits = str.replace(/[^0-9]/g, '');
+  if (!digits) return str;
+
+  if (digits.startsWith('02')) {
+    if (digits.length === 9) return `${digits.slice(0, 2)}-${digits.slice(2, 5)}-${digits.slice(5)}`;
+    if (digits.length >= 10) return `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6, 10)}`;
+  }
+  if (digits.length === 8 && /^(15|16|18)/.test(digits)) {
+    return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  }
+  if (digits.length === 10) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  if (digits.length >= 11) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7, 11)}`;
+  }
+  return str;
+}
+
 module.exports = {
   formatDateTime,
-  formatDate
+  formatDate,
+  formatBirth,
+  formatPhone
 };
 

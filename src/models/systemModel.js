@@ -2,27 +2,35 @@ const db = require('../config/db');
 
 // In-Memory Fallback용 Mock 데이터셋 (DB 미연결 시)
 let mockMenus = [
-  { menu_id: 1, parent_id: null, menu_name: '대시보드', menu_url: '/dashboard', menu_icon: 'bi-speedometer2', menu_depth: 1, sort_order: 1, use_yn: 'Y' },
-  { menu_id: 2, parent_id: null, menu_name: '통계 분석', menu_url: '/stats', menu_icon: 'bi-bar-chart-line', menu_depth: 1, sort_order: 2, use_yn: 'Y' },
-  { menu_id: 3, parent_id: null, menu_name: '데이터 조회', menu_url: '/data', menu_icon: 'bi-table', menu_depth: 1, sort_order: 3, use_yn: 'Y' },
-  { menu_id: 4, parent_id: null, menu_name: '회원 관리', menu_url: '/users', menu_icon: 'bi-people-fill', menu_depth: 1, sort_order: 4, use_yn: 'Y' },
-  { menu_id: 5, parent_id: null, menu_name: '개통 이력', menu_url: '/activations', menu_icon: 'bi-phone-fill', menu_depth: 1, sort_order: 5, use_yn: 'Y' },
-  { menu_id: 6, parent_id: null, menu_name: '회원 개통 이력', menu_url: '/user-activations', menu_icon: 'bi-person-lines-fill', menu_depth: 1, sort_order: 6, use_yn: 'Y' },
-  { menu_id: 7, parent_id: null, menu_name: '시스템 관리', menu_url: '/system/menus', menu_icon: 'bi-gear-fill', menu_depth: 1, sort_order: 7, use_yn: 'Y' },
-  { menu_id: 8, parent_id: 7, menu_name: '메뉴 관리', menu_url: '/system/menus', menu_icon: 'bi-list-ul', menu_depth: 2, sort_order: 1, use_yn: 'Y' },
-  { menu_id: 9, parent_id: 7, menu_name: '공통 설정 및 코드', menu_url: '/system/configs', menu_icon: 'bi-sliders', menu_depth: 2, sort_order: 2, use_yn: 'Y' },
-  { menu_id: 10, parent_id: null, menu_name: '메세지 관리', menu_url: '#', menu_icon: 'bi-chat-square-text-fill', menu_depth: 1, sort_order: 8, use_yn: 'Y' },
-  { menu_id: 11, parent_id: 10, menu_name: '문자 관리', menu_url: '/notifications/sms', menu_icon: 'bi-chat-dots-fill', menu_depth: 2, sort_order: 1, use_yn: 'Y' },
-  { menu_id: 12, parent_id: 10, menu_name: '알림톡 관리', menu_url: '/notifications/alimtalk', menu_icon: 'bi-chat-quote-fill', menu_depth: 2, sort_order: 2, use_yn: 'Y' },
-  { menu_id: 13, parent_id: 10, menu_name: '메세지 발송 이력', menu_url: '/notifications/history', menu_icon: 'bi-clock-history', menu_depth: 2, sort_order: 3, use_yn: 'Y' }
+  { menu_id: 1, parent_id: null, menu_name: '대시보드', menu_url: '/dashboard', menu_icon: 'bi-speedometer2', menu_depth: 1, sort_order: 1, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 2, parent_id: null, menu_name: '통계 분석', menu_url: '/stats', menu_icon: 'bi-bar-chart-line', menu_depth: 1, sort_order: 2, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 3, parent_id: null, menu_name: '데이터 조회', menu_url: '/data', menu_icon: 'bi-table', menu_depth: 1, sort_order: 3, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 4, parent_id: null, menu_name: '회원관리', menu_url: '/users', menu_icon: 'bi-people-fill', menu_depth: 1, sort_order: 4, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 5, parent_id: null, menu_name: '개통 이력', menu_url: '/activations', menu_icon: 'bi-phone-fill', menu_depth: 1, sort_order: 5, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 6, parent_id: null, menu_name: '회원 개통 이력', menu_url: '/user-activations', menu_icon: 'bi-person-lines-fill', menu_depth: 1, sort_order: 6, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 7, parent_id: null, menu_name: '시스템 관리', menu_url: '/system/menus', menu_icon: 'bi-gear-fill', menu_depth: 1, sort_order: 7, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 8, parent_id: 7, menu_name: '메뉴 관리', menu_url: '/system/menus', menu_icon: 'bi-list-ul', menu_depth: 2, sort_order: 1, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 9, parent_id: 7, menu_name: '공통 설정 및 코드', menu_url: '/system/configs', menu_icon: 'bi-sliders', menu_depth: 2, sort_order: 2, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 10, parent_id: null, menu_name: '메세지 관리', menu_url: '#', menu_icon: 'bi-chat-square-text-fill', menu_depth: 1, sort_order: 8, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 11, parent_id: 10, menu_name: '문자 관리', menu_url: '/notifications/sms', menu_icon: 'bi-chat-dots-fill', menu_depth: 2, sort_order: 1, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 12, parent_id: 10, menu_name: '알림톡 관리', menu_url: '/notifications/alimtalk', menu_icon: 'bi-chat-quote-fill', menu_depth: 2, sort_order: 2, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 13, parent_id: 10, menu_name: '메세지 발송 이력', menu_url: '/notifications/history', menu_icon: 'bi-clock-history', menu_depth: 2, sort_order: 3, use_yn: 'Y', is_unimplemented: 'N' }
 ];
 
 let mockConfigs = [
   { id: 1, group_code: 'UPLOAD_META', item_code: 'MEMBER_EXCEL', item_name: '회원정보 최근 업로드 일시', item_value: '-', description: '회원(app_user) 엑셀 파일 최근 업로드 완료 일시', sort_order: 1, use_yn: 'Y' },
   { id: 2, group_code: 'UPLOAD_META', item_code: 'OPEN_EXCEL', item_name: '개통정보 최근 업로드 일시', item_value: '-', description: '개통(activation_log) 엑셀 파일 최근 업로드 완료 일시', sort_order: 2, use_yn: 'Y' },
   { id: 3, group_code: 'SERVER_ENV', item_code: 'PUBLIC_IP', item_name: '내 공인 IP 주소', item_value: '127.0.0.1', description: '서버 또는 관리자 접속 공인 IP 주소', sort_order: 1, use_yn: 'Y' },
-  { id: 4, group_code: 'SERVER_ENV', item_code: 'PORTAL_NAME', item_name: '관리자 포털 명칭', item_value: 'KT몰 관리자 포털', description: '시스템 상단 브랜드 및 브라우저 타이틀 명칭', sort_order: 2, use_yn: 'Y' }
+  { id: 4, group_code: 'SERVER_ENV', item_code: 'PORTAL_NAME', item_name: '관리자 포털 명칭', item_value: 'KT몰 관리자 포털', description: '시스템 상단 브랜드 및 브라우저 타이틀 명칭', sort_order: 2, use_yn: 'Y' },
+  { id: 5, group_code: 'SEND_CONDITION', item_code: 'D_DAY', item_name: '개통 당일', item_value: '0', description: '개통일 당일(0일차) 고객 추출', sort_order: 1, use_yn: 'Y' },
+  { id: 6, group_code: 'SEND_CONDITION', item_code: 'AFTER_D', item_name: '개통 후 N일차 당일', item_value: '3', description: '개통일로부터 정확히 N일차 되는 날 고객 추출 (항목값에 기본 일수 지정)', sort_order: 2, use_yn: 'Y' },
+  { id: 7, group_code: 'SEND_CONDITION', item_code: 'AFTER_OVER', item_name: '개통 후 N일 이상 경과', item_value: '183', description: '개통일로부터 N일 이상 경과한 고객 추출 (항목값에 기본 일수 지정)', sort_order: 3, use_yn: 'Y' },
+  { id: 8, group_code: 'SEND_CONDITION', item_code: 'BEFORE_D', item_name: '약정 만료 N일 전', item_value: '30', description: '24개월 약정 만료 N일 전 도래 고객 추출 (항목값에 기본 일수 지정)', sort_order: 4, use_yn: 'Y' },
+  { id: 9, group_code: 'SEND_CONDITION', item_code: 'APP_UNJOINED', item_name: '어플 미가입 고객', item_value: '0', description: '개통 완료 고객 중 어플 미가입 고객 추출', sort_order: 5, use_yn: 'Y' },
+  { id: 10, group_code: 'SEND_CONDITION', item_code: 'ALL', item_name: '전체 개통 고객', item_value: '0', description: '등록된 전체 개통 고객 추출', sort_order: 6, use_yn: 'Y' }
 ];
+
+let sendCondSeeded = false;
 
 const SystemModel = {
   // ==========================================
@@ -35,6 +43,10 @@ const SystemModel = {
   async getAllMenus() {
     if (db.getDbStatus().connected) {
       try {
+        try {
+          await db.query("ALTER TABLE sys_menu ADD COLUMN is_unimplemented CHAR(1) NOT NULL DEFAULT 'N' COMMENT '미구현 메뉴 표시 여부 (Y/N)'");
+        } catch (e) {}
+
         const sql = `
           SELECT 
             m.menu_id,
@@ -46,6 +58,7 @@ const SystemModel = {
             m.menu_depth,
             m.sort_order,
             m.use_yn,
+            COALESCE(m.is_unimplemented, 'N') AS is_unimplemented,
             DATE_FORMAT(m.created_at, '%Y-%m-%d %H:%i:%s') as created_at,
             DATE_FORMAT(m.updated_at, '%Y-%m-%d %H:%i:%s') as updated_at
           FROM sys_menu m
@@ -73,7 +86,13 @@ const SystemModel = {
           // 기존 '알림 관리'로 저장되어 있는 경우 '메세지 관리'로 자동 동기화
           try {
             await db.query("UPDATE sys_menu SET menu_name = '메세지 관리', menu_icon = 'bi-chat-square-text-fill' WHERE menu_id = 10 AND menu_name = '알림 관리'");
+            await db.query("UPDATE sys_menu SET menu_name = '회원관리' WHERE menu_url = '/users' AND menu_name != '회원관리'");
+            await db.query("UPDATE sys_menu SET menu_name = '회원 개통 이력' WHERE menu_url = '/user-activations' AND menu_name LIKE '%어플%'");
           } catch (e) {}
+          rows.forEach(r => {
+            if (r.menu_url === '/users') r.menu_name = '회원관리';
+            if (r.menu_url === '/user-activations' && r.menu_name && r.menu_name.includes('어플')) r.menu_name = '회원 개통 이력';
+          });
 
           // 13: 메세지 발송 이력 메뉴 자동 추가 동기화
           const hasHistory = rows.some(r => r.menu_url === '/notifications/history');
@@ -127,14 +146,15 @@ const SystemModel = {
   /**
    * 신규 메뉴 등록
    */
-  async createMenu({ parent_id = null, menu_name, menu_url = '#', menu_icon = 'bi-circle', menu_depth = 1, sort_order = 0, use_yn = 'Y' }) {
+  async createMenu({ parent_id = null, menu_name, menu_url = '#', menu_icon = 'bi-circle', menu_depth = 1, sort_order = 0, use_yn = 'Y', is_unimplemented = 'N' }) {
     const parentIdVal = parent_id ? parseInt(parent_id, 10) : null;
     const depthVal = parentIdVal ? (parseInt(menu_depth, 10) || 2) : 1;
+    const unimplementVal = is_unimplemented === 'Y' ? 'Y' : 'N';
 
     if (db.getDbStatus().connected) {
       const sql = `
-        INSERT INTO sys_menu (parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO sys_menu (parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `;
       const [result] = await db.query(sql, [
         parentIdVal,
@@ -143,7 +163,8 @@ const SystemModel = {
         (menu_icon || 'bi-circle').trim(),
         depthVal,
         parseInt(sort_order, 10) || 0,
-        use_yn === 'N' ? 'N' : 'Y'
+        use_yn === 'N' ? 'N' : 'Y',
+        unimplementVal
       ]);
       return { menu_id: result.insertId };
     }
@@ -157,7 +178,8 @@ const SystemModel = {
       menu_icon,
       menu_depth: depthVal,
       sort_order: parseInt(sort_order, 10) || 0,
-      use_yn
+      use_yn,
+      is_unimplemented: unimplementVal
     };
     mockMenus.push(newMenu);
     return { menu_id: newId };
@@ -166,9 +188,10 @@ const SystemModel = {
   /**
    * 메뉴 정보 수정
    */
-  async updateMenu(menu_id, { parent_id = null, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn }) {
+  async updateMenu(menu_id, { parent_id = null, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented = 'N' }) {
     const parentIdVal = parent_id ? parseInt(parent_id, 10) : null;
     const depthVal = parentIdVal ? (parseInt(menu_depth, 10) || 2) : 1;
+    const unimplementVal = is_unimplemented === 'Y' ? 'Y' : 'N';
 
     if (db.getDbStatus().connected) {
       const sql = `
@@ -180,7 +203,8 @@ const SystemModel = {
           menu_icon = ?,
           menu_depth = ?,
           sort_order = ?,
-          use_yn = ?
+          use_yn = ?,
+          is_unimplemented = ?
         WHERE menu_id = ?
       `;
       const [result] = await db.query(sql, [
@@ -191,6 +215,7 @@ const SystemModel = {
         depthVal,
         parseInt(sort_order, 10) || 0,
         use_yn === 'N' ? 'N' : 'Y',
+        unimplementVal,
         parseInt(menu_id, 10)
       ]);
       return { affectedRows: result.affectedRows };
@@ -206,7 +231,8 @@ const SystemModel = {
         menu_icon,
         menu_depth: depthVal,
         sort_order: parseInt(sort_order, 10) || 0,
-        use_yn
+        use_yn,
+        is_unimplemented: unimplementVal
       };
       return { affectedRows: 1 };
     }
@@ -244,6 +270,36 @@ const SystemModel = {
   },
 
   /**
+   * 메뉴 미구현 뱃지 표시 토글 (is_unimplemented: Y <-> N)
+   */
+  async toggleMenuUnimplemented(menu_id, is_unimplemented) {
+    const id = parseInt(menu_id, 10);
+    let val = is_unimplemented;
+    if (val !== 'Y' && val !== 'N') {
+      if (db.getDbStatus().connected) {
+        const [rows] = await db.query('SELECT is_unimplemented FROM sys_menu WHERE menu_id = ?', [id]);
+        val = (rows && rows[0] && rows[0].is_unimplemented === 'Y') ? 'N' : 'Y';
+      } else {
+        const item = mockMenus.find(m => m.menu_id === id);
+        val = (item && item.is_unimplemented === 'Y') ? 'N' : 'Y';
+      }
+    }
+
+    if (db.getDbStatus().connected) {
+      const sql = 'UPDATE sys_menu SET is_unimplemented = ? WHERE menu_id = ?';
+      const [result] = await db.query(sql, [val, id]);
+      return { affectedRows: result.affectedRows, is_unimplemented: val };
+    }
+
+    const idx = mockMenus.findIndex(m => m.menu_id === id);
+    if (idx >= 0) {
+      mockMenus[idx].is_unimplemented = val;
+      return { affectedRows: 1, is_unimplemented: val };
+    }
+    return { affectedRows: 0, is_unimplemented: val };
+  },
+
+  /**
    * 메뉴 삭제 (하위 메뉴 존재 여부 검사)
    */
   async deleteMenu(menu_id) {
@@ -278,8 +334,24 @@ const SystemModel = {
   /**
    * 전체 설정 목록 조회 (그룹별 필터 옵션)
    */
+  async ensureSendConditionCodes() {
+    if (sendCondSeeded || !db.getDbStatus().connected) return;
+    try {
+      const defaults = mockConfigs.filter(c => c.group_code === 'SEND_CONDITION');
+      for (const d of defaults) {
+        await db.query(
+          `INSERT IGNORE INTO sys_config (group_code, item_code, item_name, item_value, description, sort_order, use_yn)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          [d.group_code, d.item_code, d.item_name, d.item_value, d.description, d.sort_order, d.use_yn]
+        );
+      }
+      sendCondSeeded = true;
+    } catch (e) {}
+  },
+
   async getAllConfigs({ group_code = '' } = {}) {
     if (db.getDbStatus().connected) {
+      await this.ensureSendConditionCodes();
       try {
         let sql = `
           SELECT 
@@ -320,6 +392,7 @@ const SystemModel = {
    */
   async getGroupCodes() {
     if (db.getDbStatus().connected) {
+      await this.ensureSendConditionCodes();
       try {
         const [rows] = await db.query('SELECT DISTINCT group_code FROM sys_config ORDER BY group_code ASC');
         return rows.map(r => r.group_code);

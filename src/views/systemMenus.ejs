@@ -9,7 +9,7 @@
         <i class="bi <%= (typeof currentMenu !== 'undefined' && currentMenu && currentMenu.menu_icon) ? currentMenu.menu_icon : 'bi-diagram-3-fill' %> text-primary"></i>
         <span><%= (typeof currentMenu !== 'undefined' && currentMenu && currentMenu.menu_name) ? currentMenu.menu_name : '메뉴 관리' %></span>
       </h1>
-      <p class="text-muted small mb-0">대·중·소메뉴 계층 구조, 사이드바 노출 여부(USE/HIDE), 정렬 순서를 관리합니다.</p>
+      <p class="text-muted small mb-0">대·중·소메뉴 계층 구조, 사이드바 노출 여부(사용/숨김), 정렬 순서를 관리합니다.</p>
     </div>
     <div class="btn-toolbar mb-2 mb-md-0 gap-2">
       <button type="button" class="btn btn-sm btn-primary d-flex align-items-center gap-1 shadow-sm" onclick="openMenuModal()">
@@ -35,7 +35,7 @@
       </div>
       <div>
         <span class="badge bg-light text-secondary border">
-          <i class="bi bi-info-circle me-1"></i>USE: 사이드바 노출 | HIDE: 사이드바 숨김
+          <i class="bi bi-info-circle me-1"></i>노출: 사이드바 표시 | 숨김: 사이드바 미표시 | 미구현: 사이드바 미구현 뱃지 표시
         </span>
       </div>
     </div>
@@ -49,11 +49,12 @@
               <th scope="col" class="text-center" style="width: 8%;">계층</th>
               <th scope="col" class="text-center" style="width: 12%;">상위 메뉴</th>
               <th scope="col" class="text-center" style="width: 7%;">아이콘</th>
-              <th scope="col" class="text-start" style="width: 20%;">메뉴 이름</th>
-              <th scope="col" class="text-start" style="width: 22%;">이동 URL</th>
-              <th scope="col" class="text-center" style="width: 7%;">순서</th>
-              <th scope="col" class="text-center" style="width: 11%;">상태 토글</th>
-              <th scope="col" class="text-center" style="width: 8%;">관리</th>
+              <th scope="col" class="text-start" style="width: 18%;">메뉴 이름</th>
+              <th scope="col" class="text-start" style="width: 18%;">이동 URL</th>
+              <th scope="col" class="text-center" style="width: 6%;">순서</th>
+              <th scope="col" class="text-center" style="width: 10%;">노출 상태</th>
+              <th scope="col" class="text-center" style="width: 10%;">미구현 표시</th>
+              <th scope="col" class="text-center" style="width: 6%;">관리</th>
             </tr>
           </thead>
           <tbody>
@@ -90,7 +91,6 @@
 
                   <!-- 5. 메뉴 이름 (계층 들여쓰기 시각화) -->
                   <td class="text-start">
-                    <% const isMenuUnimplemented = (m.menu_url && m.menu_url.startsWith('/notifications')) || m.menu_name === '메세지 관리'; %>
                     <% if (m.menu_depth === 2) { %>
                       <span class="text-secondary me-1 ms-2">└─</span>
                       <strong class="text-dark"><%= m.menu_name %></strong>
@@ -100,8 +100,8 @@
                     <% } else { %>
                       <span class="fw-bold text-dark fs-6"><%= m.menu_name %></span>
                     <% } %>
-                    <% if (isMenuUnimplemented) { %>
-                      <span class="unimplemented-badge ms-1" data-bs-toggle="tooltip" title="화면 설계 프로토타입 단계 (기능 미구현)">미구현</span>
+                    <% if (m.is_unimplemented === 'Y') { %>
+                      <span class="unimplemented-badge ms-1" data-bs-toggle="tooltip" title="준비 중인 메뉴 (미구현)">미구현</span>
                     <% } %>
                   </td>
 
@@ -113,24 +113,41 @@
                   <!-- 7. 정렬 순서 -->
                   <td class="text-center font-monospace fw-semibold"><%= m.sort_order %></td>
 
-                  <!-- 8. 상태 (USE / HIDE) 단일 원클릭 토글 버튼 -->
+                  <!-- 8. 상태 (노출 / 숨김) 단일 원클릭 토글 버튼 -->
                   <td class="text-center">
                     <button type="button" 
-                      class="btn btn-sm <%= m.use_yn === 'Y' ? 'btn-success' : 'btn-danger' %> px-3 py-1 fw-bold shadow-xs btn-menu-toggle"
+                      class="btn btn-sm <%= m.use_yn === 'Y' ? 'btn-success' : 'btn-danger' %> px-2.5 py-1 fw-bold shadow-xs btn-menu-toggle"
                       data-id="<%= m.menu_id %>"
                       data-status="<%= m.use_yn === 'Y' ? 'N' : 'Y' %>"
                       data-name="<%= m.menu_name %>"
                       onclick="toggleMenuStatus(this)"
-                      title="<%= m.use_yn === 'Y' ? '현재 USE 상태 (클릭 시 HIDE로 즉시 변경)' : '현재 HIDE 상태 (클릭 시 USE로 즉시 변경)' %>">
+                      title="<%= m.use_yn === 'Y' ? '현재 노출 상태 (클릭 시 숨김으로 변경)' : '현재 숨김 상태 (클릭 시 노출로 변경)' %>">
                       <% if (m.use_yn === 'Y') { %>
-                        <i class="bi bi-check-circle-fill me-1"></i>USE
+                        <i class="bi bi-check-circle-fill me-1"></i>노출
                       <% } else { %>
-                        <i class="bi bi-eye-slash-fill me-1"></i>HIDE
+                        <i class="bi bi-eye-slash-fill me-1"></i>숨김
                       <% } %>
                     </button>
                   </td>
 
-                  <!-- 9. 관리 버튼 -->
+                  <!-- 9. 미구현 뱃지 표시 원클릭 토글 버튼 -->
+                  <td class="text-center">
+                    <button type="button"
+                      class="btn btn-sm <%= m.is_unimplemented === 'Y' ? 'btn-warning text-dark fw-bold' : 'btn-outline-secondary' %> px-2.5 py-1 shadow-xs btn-unimplemented-toggle"
+                      data-id="<%= m.menu_id %>"
+                      data-unimplemented="<%= m.is_unimplemented === 'Y' ? 'N' : 'Y' %>"
+                      data-name="<%= m.menu_name %>"
+                      onclick="toggleMenuUnimplemented(this)"
+                      title="<%= m.is_unimplemented === 'Y' ? '현재 미구현 뱃지 표시 중 (클릭 시 정상 메뉴로 해제)' : '현재 미구현 뱃지 미표시 (클릭 시 미구현 뱃지 표시)' %>">
+                      <% if (m.is_unimplemented === 'Y') { %>
+                        <i class="bi bi-tag-fill me-1"></i>미구현
+                      <% } else { %>
+                        <i class="bi bi-dash-circle me-1"></i>정상
+                      <% } %>
+                    </button>
+                  </td>
+
+                  <!-- 10. 관리 버튼 -->
                   <td class="text-center">
                     <div class="btn-group btn-group-sm">
                       <button type="button" class="btn btn-outline-secondary py-0 px-2 btn-edit-menu" title="메뉴 수정" data-menu="<%- encodeURIComponent(JSON.stringify(m)) %>">
@@ -145,7 +162,7 @@
               <% }); %>
             <% } else { %>
               <tr>
-                <td colspan="9" class="text-center py-5 text-muted">
+                <td colspan="10" class="text-center py-5 text-muted">
                   등록된 메뉴가 없습니다. 상단의 <strong>[신규 메뉴 등록]</strong> 버튼을 클릭하여 메뉴를 추가해 보세요.
                 </td>
               </tr>
@@ -218,7 +235,7 @@
 
           <div class="row g-2 mb-2">
             <!-- 메뉴 계층 Depth -->
-            <div class="col-sm-6">
+            <div class="col-sm-4">
               <label class="form-label small fw-semibold text-secondary">메뉴 계층</label>
               <select class="form-select form-select-sm" name="menu_depth" id="menuDepthSelect">
                 <option value="1">대메뉴</option>
@@ -227,12 +244,21 @@
               </select>
             </div>
 
-            <!-- 상태 (USE / HIDE) -->
-            <div class="col-sm-6">
-              <label class="form-label small fw-semibold text-secondary">상태 (표출 여부)</label>
+            <!-- 상태 (노출 여부) -->
+            <div class="col-sm-4">
+              <label class="form-label small fw-semibold text-secondary">사이드바 노출</label>
               <select class="form-select form-select-sm" name="use_yn" id="menuUseSelect">
-                <option value="Y">USE (사이드바 노출)</option>
-                <option value="N">HIDE (사이드바 숨김)</option>
+                <option value="Y">노출 (표시)</option>
+                <option value="N">숨김 (미표시)</option>
+              </select>
+            </div>
+
+            <!-- 미구현 뱃지 표시 여부 -->
+            <div class="col-sm-4">
+              <label class="form-label small fw-semibold text-secondary">미구현 뱃지 표시</label>
+              <select class="form-select form-select-sm" name="is_unimplemented" id="menuUnimplementedSelect">
+                <option value="N">미표시 (정상 사용)</option>
+                <option value="Y">표시 (준비 중인 메뉴)</option>
               </select>
             </div>
           </div>
@@ -291,17 +317,22 @@
       });
       const data = await res.json();
       if (data.success) {
-        showAlert(`[${menuName}] 메뉴가 [${isTargetHide ? 'HIDE (사이드바 숨김)' : 'USE (사이드바 노출)'}] 상태로 변경되었습니다.`);
-        setTimeout(() => {
-          window.location.reload();
-        }, 200);
+        showAlert(`[${menuName}] 메뉴가 [${isTargetHide ? '숨김 (사이드바 미표시)' : '노출 (사이드바 표시)'}] 상태로 변경되었습니다.`);
+        if (btn) {
+          btn.disabled = false;
+          btn.dataset.status = isTargetHide ? 'Y' : 'N';
+          btn.className = `btn btn-sm ${isTargetHide ? 'btn-danger' : 'btn-success'} px-2.5 py-1 fw-bold shadow-xs btn-menu-toggle`;
+          btn.innerHTML = isTargetHide
+            ? '<i class="bi bi-eye-slash-fill me-1"></i>숨김'
+            : '<i class="bi bi-check-circle-fill me-1"></i>노출';
+        }
       } else {
         alert('상태 변경 실패: ' + (data.message || '알 수 없는 오류'));
         if (btn) {
           btn.disabled = false;
           btn.innerHTML = isTargetHide 
-            ? '<i class="bi bi-check-circle-fill me-1"></i>USE' 
-            : '<i class="bi bi-eye-slash-fill me-1"></i>HIDE';
+            ? '<i class="bi bi-check-circle-fill me-1"></i>노출' 
+            : '<i class="bi bi-eye-slash-fill me-1"></i>숨김';
         }
       }
     } catch (err) {
@@ -309,13 +340,82 @@
       if (btn) {
         btn.disabled = false;
         btn.innerHTML = isTargetHide 
-          ? '<i class="bi bi-check-circle-fill me-1"></i>USE' 
-          : '<i class="bi bi-eye-slash-fill me-1"></i>HIDE';
+          ? '<i class="bi bi-check-circle-fill me-1"></i>노출' 
+          : '<i class="bi bi-eye-slash-fill me-1"></i>숨김';
       }
     }
   }
   // 전역 window 객체에 명시적 등록 (인라인 onclick 호환 보장)
   window.toggleMenuStatus = toggleMenuStatus;
+
+  // ==========================================
+  // 메뉴 미구현 뱃지 표시 원클릭 토글 (Y <-> N)
+  // ==========================================
+  async function toggleMenuUnimplemented(btnOrId, targetStatusParam, menuNameParam) {
+    let btn = null;
+    let menuId;
+    let targetStatus;
+    let menuName;
+
+    if (btnOrId instanceof HTMLElement) {
+      btn = btnOrId;
+      menuId = btn.dataset.id;
+      targetStatus = btn.dataset.unimplemented || targetStatusParam;
+      menuName = btn.dataset.name || menuNameParam || '';
+    } else {
+      menuId = btnOrId;
+      targetStatus = targetStatusParam;
+      menuName = menuNameParam || '';
+      btn = document.querySelector(`.btn-unimplemented-toggle[data-id="${menuId}"]`);
+    }
+
+    if (!menuId) return;
+
+    if (btn && btn.disabled) return;
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>변경중...';
+    }
+
+    const isTargetOn = targetStatus === 'Y';
+
+    try {
+      const res = await fetch(`/api/system/menus/${menuId}/unimplemented`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_unimplemented: targetStatus })
+      });
+      const data = await res.json();
+      if (data.success) {
+        showAlert(`[${menuName}] 메뉴의 미구현 뱃지 표시가 [${isTargetOn ? '미구현 뱃지 표시' : '정상 메뉴'}] 상태로 변경되었습니다.`);
+        if (btn) {
+          btn.disabled = false;
+          btn.dataset.unimplemented = isTargetOn ? 'N' : 'Y';
+          btn.className = `btn btn-sm ${isTargetOn ? 'btn-warning text-dark fw-bold' : 'btn-outline-secondary'} px-2.5 py-1 shadow-xs btn-unimplemented-toggle`;
+          btn.innerHTML = isTargetOn
+            ? '<i class="bi bi-tag-fill me-1"></i>미구현'
+            : '<i class="bi bi-dash-circle me-1"></i>정상';
+        }
+      } else {
+        alert('상태 변경 실패: ' + (data.message || '알 수 없는 오류'));
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = isTargetOn
+            ? '<i class="bi bi-tag-fill me-1"></i>미구현'
+            : '<i class="bi bi-dash-circle me-1"></i>정상';
+        }
+      }
+    } catch (err) {
+      alert('통신 에러가 발생했습니다: ' + err.message);
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = isTargetOn
+          ? '<i class="bi bi-tag-fill me-1"></i>미구현'
+          : '<i class="bi bi-dash-circle me-1"></i>정상';
+      }
+    }
+  }
+  window.toggleMenuUnimplemented = toggleMenuUnimplemented;
 
   // 알림 메시지 헬퍼
   function showAlert(msg, type = 'success') {
@@ -356,6 +456,9 @@
     document.getElementById('modalMenuTitle').innerHTML = '<i class="bi bi-diagram-3 text-primary me-1"></i> 신규 메뉴 등록';
     document.getElementById('menuDepthSelect').value = '1';
     document.getElementById('menuUseSelect').value = 'Y';
+    if (document.getElementById('menuUnimplementedSelect')) {
+      document.getElementById('menuUnimplementedSelect').value = 'N';
+    }
     updateIconPreview('bi-circle');
     
     // 부모 셀렉트 옵션 전체 활성화
@@ -376,6 +479,9 @@
     document.getElementById('menuSortInput').value = m.sort_order || 0;
     document.getElementById('menuDepthSelect').value = m.menu_depth || 1;
     document.getElementById('menuUseSelect').value = m.use_yn || 'Y';
+    if (document.getElementById('menuUnimplementedSelect')) {
+      document.getElementById('menuUnimplementedSelect').value = m.is_unimplemented || 'N';
+    }
     updateIconPreview(m.menu_icon);
 
     // 자기 자신을 상위 메뉴로 지정하지 못하도록 비활성화
@@ -408,6 +514,14 @@
         toggleMenuStatus(btn);
       });
     });
+
+    // 미구현 뱃지 토글 버튼 이벤트 리스너 추가 바인딩
+    document.querySelectorAll('.btn-unimplemented-toggle').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        if (btn.disabled) return;
+        toggleMenuUnimplemented(btn);
+      });
+    });
   });
 
   document.getElementById('formMenu').addEventListener('submit', async (e) => {
@@ -422,7 +536,8 @@
       menu_icon: document.getElementById('menuIconInput').value.trim(),
       menu_depth: parseInt(document.getElementById('menuDepthSelect').value, 10),
       sort_order: parseInt(document.getElementById('menuSortInput').value, 10) || 0,
-      use_yn: document.getElementById('menuUseSelect').value
+      use_yn: document.getElementById('menuUseSelect').value,
+      is_unimplemented: document.getElementById('menuUnimplementedSelect') ? document.getElementById('menuUnimplementedSelect').value : 'N'
     };
 
     const url = isEdit ? `/api/system/menus/${menuId}` : '/api/system/menus';

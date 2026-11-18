@@ -2,91 +2,180 @@
 <!-- MODAL: 회원 상세 정보 확인 및 수정                       -->
 <!-- ======================================================== -->
 <div class="modal fade" id="modalUserEdit" tabindex="-1" data-bs-backdrop="static">
-  <div class="modal-dialog modal-lg modal-dialog-centered">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content border-0 shadow">
       <form id="formUserEdit">
-        <div class="modal-header bg-light">
+        <div class="modal-header bg-light py-2.5 px-4">
           <h5 class="modal-title fw-bold fs-6 text-dark d-flex align-items-center gap-2">
             <i class="bi bi-person-lines-fill text-primary"></i>
-            <span id="userModalTitle">회원 상세 정보 및 수정</span>
+            <span id="userModalTitle">고객 정보 및 개통 이력</span>
           </h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body p-4">
-          <!-- 1. 기본 식별 정보 (고객번호, 가입일, 최종접속일) -->
-          <div class="card border bg-light mb-3">
-            <div class="card-body p-3">
-              <div class="row g-2 align-items-center small">
-                <div class="col-md-4">
-                  <span class="text-secondary fw-semibold">고객 고유번호:</span>
-                  <input type="text" class="form-control form-control-sm font-monospace bg-white mt-1 fw-bold" id="editUserUn" readonly>
+          <input type="hidden" id="editUserNo">
+
+          <!-- 1. 상단 간단한 고객 Info 요약 바 -->
+          <div class="card border bg-light-subtle mb-3 shadow-xs">
+            <div class="card-body py-2.5 px-3">
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="d-flex align-items-center flex-wrap gap-3 small">
+                  <div>
+                    <span class="text-secondary">이름:</span>
+                    <strong class="text-dark fs-6 ms-1" id="infoUserNm">-</strong>
+                  </div>
+                  <div class="vr d-none d-sm-block"></div>
+                  <div>
+                    <span class="text-secondary">생년월일:</span>
+                    <span class="font-monospace text-dark fw-semibold ms-1" id="infoUserBirth">-</span>
+                  </div>
+                  <div class="vr d-none d-sm-block"></div>
+                  <div>
+                    <span class="text-secondary">휴대폰:</span>
+                    <span class="font-monospace text-primary fw-bold ms-1" id="infoUserPhone">-</span>
+                  </div>
+                  <div class="vr d-none d-sm-block"></div>
+                  <div>
+                    <span class="text-secondary">어플가입:</span>
+                    <span class="ms-1" id="infoUserAppBadge">-</span>
+                  </div>
+                  <div class="vr d-none d-sm-block"></div>
+                  <div>
+                    <span class="text-secondary">포인트:</span>
+                    <strong class="text-primary font-monospace ms-1" id="infoUserPoint">0 P</strong>
+                  </div>
+                  <div class="vr d-none d-sm-block"></div>
+                  <div>
+                    <span class="text-secondary">메모:</span>
+                    <span class="text-dark ms-1" id="infoUserMemo">-</span>
+                  </div>
                 </div>
-                <div class="col-md-4">
-                  <span class="text-secondary fw-semibold">가입일시:</span>
-                  <input type="text" class="form-control form-control-sm bg-white mt-1 text-muted" id="editUserJoinDt" readonly>
-                </div>
-                <div class="col-md-4">
-                  <span class="text-secondary fw-semibold">최종접속일시:</span>
-                  <input type="text" class="form-control form-control-sm bg-white mt-1 text-muted" id="editUserLastLoginDt" readonly>
-                </div>
+                <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2.5 text-nowrap" id="btnToggleUserEdit" onclick="toggleUserEditSection()">
+                  <i class="bi bi-pencil-square me-1"></i>회원정보 수정
+                </button>
               </div>
             </div>
           </div>
 
-          <!-- 2. 수정 가능한 주요 정보 -->
-          <div class="row g-3 mb-3">
-            <div class="col-md-6">
-              <label class="form-label small fw-semibold text-secondary">회원 이름 <span class="text-danger">*</span></label>
-              <input type="text" class="form-control form-control-sm fw-semibold" id="editUserNm" name="nm" required placeholder="회원 이름">
-            </div>
-
-            <div class="col-md-6">
-              <label class="form-label small fw-semibold text-secondary">휴대폰 번호</label>
-              <input type="text" class="form-control form-control-sm font-monospace" id="editUserPhone" name="phone" placeholder="010-0000-0000">
-            </div>
-
-            <div class="col-md-4">
-              <label class="form-label small fw-semibold text-secondary">생년월일</label>
-              <input type="text" class="form-control form-control-sm font-monospace" id="editUserBirthDt" name="birth_dt" maxlength="6" placeholder="예: 850512">
-            </div>
-
-            <div class="col-md-4">
-              <label class="form-label small fw-semibold text-secondary">보유 포인트</label>
-              <div class="input-group input-group-sm">
-                <input type="text" class="form-control font-monospace text-end" id="editUserPoint" name="point" value="0" data-format="currency" placeholder="0">
-                <span class="input-group-text">P</span>
+          <!-- (접힘) 회원 정보 수정 폼: [회원정보 수정] 클릭 시에만 펼침 -->
+          <div id="userEditFormSection" class="card border border-primary-subtle bg-light-subtle p-3 mb-3 d-none">
+            <div class="row g-2 align-items-center small mb-2 pb-2 border-bottom">
+              <div class="col-md-4">
+                <span class="text-secondary fw-semibold">어플 고유번호:</span>
+                <input type="text" class="form-control form-control-sm font-monospace bg-white mt-1 fw-bold" id="editUserUn" readonly>
+              </div>
+              <div class="col-md-4">
+                <span class="text-secondary fw-semibold">어플 가입일시:</span>
+                <input type="text" class="form-control form-control-sm bg-white mt-1 text-muted" id="editUserJoinDt" readonly>
+              </div>
+              <div class="col-md-4">
+                <span class="text-secondary fw-semibold">최종접속일시:</span>
+                <input type="text" class="form-control form-control-sm bg-white mt-1 text-muted" id="editUserLastLoginDt" readonly>
               </div>
             </div>
 
-            <div class="col-md-4">
-              <label class="form-label small fw-semibold text-secondary">가입승인여부</label>
-              <select class="form-select form-select-sm" id="editUserApprovalYn" name="approval_yn">
-                <option value="Y">승인</option>
-                <option value="N">미승인</option>
-              </select>
-            </div>
+            <div class="row g-2.5">
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-secondary mb-1">회원 이름 <span class="text-danger">*</span></label>
+                <input type="text" class="form-control form-control-sm fw-semibold" id="editUserNm" name="nm" required placeholder="회원 이름">
+              </div>
 
-            <div class="col-md-4">
-              <label class="form-label small fw-semibold text-secondary">회원 상태 (탈퇴여부)</label>
-              <select class="form-select form-select-sm" id="editUserStatus" name="status">
-                <option value="I">정상 활동 회원</option>
-                <option value="O">탈퇴 회원</option>
-              </select>
-            </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-secondary mb-1">휴대폰 번호</label>
+                <input type="text" class="form-control form-control-sm font-monospace format-phone" id="editUserPhone" name="phone" data-format="phone" placeholder="숫자만 입력 (예: 01000000000)">
+              </div>
 
-            <div class="col-md-8">
-              <label class="form-label small fw-semibold text-secondary">관리자 메모</label>
-              <textarea class="form-control form-control-sm" id="editUserMemo" name="memo" rows="2" placeholder="고객 관련 특이사항이나 관리 메모"></textarea>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold text-secondary mb-1">생년월일</label>
+                <input type="text" class="form-control form-control-sm font-monospace format-birth" id="editUserBirthDt" name="birth_dt" data-format="birth" maxlength="8" placeholder="숫자 6자리 (예: 850512)">
+              </div>
+
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">어플 가입 여부</label>
+                <select class="form-select form-select-sm fw-semibold" id="editUserAppJoinYn" name="app_join_yn">
+                  <option value="Y">어플 가입 회원</option>
+                  <option value="N">어플 미가입 고객</option>
+                </select>
+              </div>
+
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">보유 포인트</label>
+                <div class="input-group input-group-sm">
+                  <input type="text" class="form-control font-monospace text-end format-currency" id="editUserPoint" name="point" value="0" data-format="currency" placeholder="0">
+                  <span class="input-group-text">P</span>
+                </div>
+              </div>
+
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">가입승인여부</label>
+                <select class="form-select form-select-sm" id="editUserApprovalYn" name="approval_yn">
+                  <option value="Y">승인</option>
+                  <option value="N">미승인</option>
+                </select>
+              </div>
+
+              <div class="col-md-3">
+                <label class="form-label small fw-semibold text-secondary mb-1">회원 상태</label>
+                <select class="form-select form-select-sm" id="editUserStatus" name="status">
+                  <option value="I">정상 활동</option>
+                  <option value="O">탈퇴 회원</option>
+                </select>
+              </div>
+
+              <div class="col-md-12">
+                <label class="form-label small fw-semibold text-secondary mb-1">관리자 메모</label>
+                <textarea class="form-control form-control-sm" id="editUserMemo" name="memo" rows="2" placeholder="고객 관련 특이사항이나 관리 메모"></textarea>
+              </div>
+              <div class="col-md-12 text-end pt-1">
+                <button type="submit" class="btn btn-sm btn-primary px-3 shadow-sm" id="btnSaveUser">
+                  <i class="bi bi-check-lg me-1"></i>수정 내용 저장
+                </button>
+              </div>
             </div>
           </div>
 
-          <div id="userEditAlert" class="alert d-none py-2 px-3 small mb-0"></div>
+          <!-- 2. 바로 아래 개통 이력 스크롤 박스 -->
+          <div class="card border shadow-xs mb-0">
+            <div class="card-header bg-light py-2 px-3 d-flex justify-content-between align-items-center">
+              <div class="fw-bold small text-dark d-flex align-items-center gap-1.5 flex-wrap">
+                <i class="bi bi-phone-fill text-success"></i>
+                <span>개통 이력 목록</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle ms-1" id="userActivationCountBadge">0건</span>
+                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle d-none" id="userLatestOpeningBadge"></span>
+              </div>
+              <span class="text-muted" style="font-size: 0.75rem;">개통일자 최신순 · 행을 클릭하면 전체 상세 정보를 볼 수 있습니다.</span>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+                <table class="table table-hover align-middle mb-0 small">
+                  <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
+                    <tr>
+                      <th class="text-center text-nowrap" style="width: 45px;">No</th>
+                      <th class="text-center text-nowrap" style="min-width: 105px;">개통일자</th>
+                      <th class="text-center text-nowrap" style="min-width: 135px;">개통번호</th>
+                      <th class="text-center text-nowrap" style="min-width: 80px;">가입유형</th>
+                      <th class="text-nowrap" style="min-width: 140px;">단말기 모델명</th>
+                      <th class="text-center text-nowrap" style="min-width: 120px;">일련번호</th>
+                      <th class="text-center text-nowrap" style="min-width: 75px;">색상</th>
+                      <th class="text-nowrap" style="min-width: 130px;">요금제</th>
+                      <th class="text-center text-nowrap" style="min-width: 75px;">할부기간</th>
+                      <th class="text-center text-nowrap" style="width: 70px;">상세</th>
+                    </tr>
+                  </thead>
+                  <tbody id="userActivationHistoryBody">
+                    <tr>
+                      <td colspan="10" class="text-center py-4 text-muted">개통 이력을 불러오는 중입니다...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="userEditAlert" class="alert d-none py-2 px-3 small mt-3 mb-0"></div>
         </div>
         <div class="modal-footer bg-light py-2">
           <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">닫기</button>
-          <button type="submit" class="btn btn-sm btn-primary px-3 shadow-sm" id="btnSaveUser">
-            <i class="bi bi-check-lg me-1"></i>수정 내용 저장
-          </button>
         </div>
       </form>
     </div>
@@ -150,8 +239,23 @@
     if (backdrop) backdrop.remove();
   }
 
-  // 회원 상세 팝업 오픈 및 데이터 로드
-  async function openUserEditModal(un, event) {
+  // 회원 정보 수정 영역 접기/펼치기 토글
+  function toggleUserEditSection(forceOpen) {
+    const sec = document.getElementById('userEditFormSection');
+    const btn = document.getElementById('btnToggleUserEdit');
+    if (!sec) return;
+    const shouldShow = typeof forceOpen === 'boolean' ? forceOpen : sec.classList.contains('d-none');
+    if (shouldShow) {
+      sec.classList.remove('d-none');
+      if (btn) btn.innerHTML = '<i class="bi bi-chevron-up me-1"></i>수정창 닫기';
+    } else {
+      sec.classList.add('d-none');
+      if (btn) btn.innerHTML = '<i class="bi bi-pencil-square me-1"></i>회원정보 수정';
+    }
+  }
+
+  // 회원 상세 팝업 오픈 및 데이터 로드 (기본키 no 또는 un 지원)
+  async function openUserEditModal(idOrUn, event, openEditDefault = false) {
     if (event) {
       if (typeof event.stopPropagation === 'function') event.stopPropagation();
       if (typeof event.preventDefault === 'function') event.preventDefault();
@@ -168,40 +272,168 @@
       btn.onclick = () => hideUserModalSafe(modalEl);
     });
     
-    // 초기화
+    // 초기화 및 기본 접힘 상태 적용
     document.getElementById('formUserEdit').reset();
-    document.getElementById('editUserUn').value = un;
-    document.getElementById('userModalTitle').innerHTML = `회원 상세 정보 [고유번호: ${un}]`;
+    toggleUserEditSection(Boolean(openEditDefault));
+    document.getElementById('editUserNo').value = idOrUn;
+    document.getElementById('editUserUn').value = '-';
+    document.getElementById('userModalTitle').innerHTML = `고객 정보 및 개통 이력`;
+    document.getElementById('infoUserNm').textContent = '불러오는 중...';
+    document.getElementById('infoUserBirth').textContent = '-';
+    document.getElementById('infoUserPhone').textContent = '-';
+    document.getElementById('infoUserAppBadge').textContent = '-';
+    document.getElementById('infoUserPoint').textContent = '0 P';
+    document.getElementById('infoUserMemo').textContent = '-';
     
-    // 즉시 로딩 알림 표시 후 모달 오픈!
     const alertBox = document.getElementById('userEditAlert');
-    alertBox.className = 'alert alert-info py-2 px-3 small mb-0';
-    alertBox.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> 회원 상세 데이터를 불러오는 중입니다...';
-    alertBox.classList.remove('d-none');
+    alertBox.classList.add('d-none');
     showUserModalSafe(modalEl);
 
     try {
-      const res = await fetch(`/api/users/${un}`);
+      const res = await fetch(`/api/users/${idOrUn}`);
       const data = await res.json();
       if (data.success && data.user) {
         const u = data.user;
+        const formattedPhone = window.AppFormatters ? AppFormatters.formatPhone(u.phone || '') : (u.phone || '-');
+        const formattedBirth = window.AppFormatters ? AppFormatters.formatBirth(u.birth_dt || '') : (u.birth_dt || '-');
+        const formattedPoint = window.AppFormatters ? AppFormatters.formatCurrency(u.point || 0, false) : Number(u.point || 0).toLocaleString();
+
+        document.getElementById('editUserNo').value = u.no || idOrUn;
+        document.getElementById('editUserUn').value = u.un ? u.un : '미가입';
+        document.getElementById('userModalTitle').innerHTML = u.un
+          ? `${u.nm || '-'} 고객 개통 이력 (고유번호: #${u.un})`
+          : `${u.nm || '-'} 고객 개통 이력 (어플 미가입)`;
+
+        // 상단 간단 Info 요약 세팅
+        document.getElementById('infoUserNm').textContent = u.nm || '-';
+        const birthEl = document.getElementById('infoUserBirth');
+        const phoneEl = document.getElementById('infoUserPhone');
+        const memoEl = document.getElementById('infoUserMemo');
+        birthEl.textContent = formattedBirth || '-';
+        birthEl.classList.toggle('opacity-50', !formattedBirth || formattedBirth === '-');
+        phoneEl.textContent = formattedPhone || '-';
+        phoneEl.classList.toggle('opacity-50', !formattedPhone || formattedPhone === '-');
+        document.getElementById('infoUserAppBadge').innerHTML = (u.app_join_yn === 'Y')
+          ? `<span class="badge bg-success-subtle text-success border border-success-subtle">가입${u.un ? ' (#' + u.un + ')' : ''}</span>`
+          : `<span class="badge bg-secondary-subtle text-secondary border">미가입</span>`;
+        document.getElementById('infoUserPoint').textContent = `${formattedPoint} P`;
+        memoEl.textContent = u.memo || '-';
+        memoEl.classList.toggle('text-muted', !u.memo);
+        memoEl.classList.toggle('opacity-50', !u.memo);
+
+        // 수정 폼 값 세팅
         document.getElementById('editUserNm').value = u.nm || '';
-        document.getElementById('editUserPhone').value = u.phone || '';
-        document.getElementById('editUserBirthDt').value = u.birth_dt || '';
-        document.getElementById('editUserPoint').value = u.point || 0;
+        document.getElementById('editUserPhone').value = formattedPhone;
+        document.getElementById('editUserBirthDt').value = formattedBirth;
+        document.getElementById('editUserAppJoinYn').value = (u.app_join_yn === 'Y') ? 'Y' : 'N';
+        document.getElementById('editUserPoint').value = formattedPoint;
         document.getElementById('editUserApprovalYn').value = (u.approval_yn === 'N') ? 'N' : 'Y';
         document.getElementById('editUserStatus').value = (u.status === 'O') ? 'O' : 'I';
         document.getElementById('editUserJoinDt').value = u.join_dt || '-';
         document.getElementById('editUserLastLoginDt').value = u.last_login_dt || '-';
         document.getElementById('editUserMemo').value = u.memo || '';
+        renderUserActivationHistory(data.activations || [], u);
         alertBox.classList.add('d-none');
       } else {
-        alertBox.className = 'alert alert-danger py-2 px-3 small mb-0';
+        renderUserActivationHistory([], null);
+        alertBox.className = 'alert alert-danger py-2 px-3 small mt-3 mb-0';
         alertBox.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> 데이터를 불러오지 못했습니다: ${data.message || ''}`;
+        alertBox.classList.remove('d-none');
       }
     } catch (err) {
-      alertBox.className = 'alert alert-danger py-2 px-3 small mb-0';
+      renderUserActivationHistory([], null);
+      alertBox.className = 'alert alert-danger py-2 px-3 small mt-3 mb-0';
       alertBox.innerHTML = `<i class="bi bi-x-circle-fill me-1"></i> 통신 에러: ${err.message}`;
+      alertBox.classList.remove('d-none');
+    }
+  }
+
+  // 회원 상세 모달 내부의 고객 개통 이력 테이블 렌더링
+  function renderUserActivationHistory(list, userObj) {
+    const tbody = document.getElementById('userActivationHistoryBody');
+    const badge = document.getElementById('userActivationCountBadge');
+    const latestBadge = document.getElementById('userLatestOpeningBadge');
+    if (badge) badge.textContent = `${(list || []).length}건`;
+    if (latestBadge) {
+      const latestAct = (list || []).find(a => a.opening_dt && /^\d{4}-\d{2}-\d{2}$/.test(String(a.opening_dt).trim()));
+      if (latestAct) {
+        const dtStr = String(latestAct.opening_dt).trim();
+        const openDate = new Date(dtStr + 'T00:00:00');
+        const todayDate = new Date();
+        todayDate.setHours(0, 0, 0, 0);
+        const diffDays = Math.floor((todayDate.getTime() - openDate.getTime()) / (1000 * 60 * 60 * 24));
+        const dayText = diffDays === 0 ? '오늘 (D-Day)' : (diffDays > 0 ? `D+${diffDays}일 경과` : `D${diffDays}일`);
+        latestBadge.textContent = `최근 개통: ${dtStr} (${dayText})`;
+        latestBadge.classList.remove('d-none');
+      } else {
+        latestBadge.classList.add('d-none');
+      }
+    }
+    if (!tbody) return;
+
+    if (!list || list.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="10" class="text-center py-4 text-muted">
+            <i class="bi bi-phone fs-5 d-block mb-1 text-secondary"></i>
+            해당 고객의 휴대폰 번호와 일치하는 개통 이력이 없습니다.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    const esc = (v) => String(v === null || v === undefined ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    const isEmptyVal = (v) => v === null || v === undefined || String(v).trim() === '' || String(v).trim() === '-';
+    const emptyCellCls = (v) => isEmptyVal(v) ? 'bg-light text-body-tertiary' : '';
+    const cellHtml = (v) => isEmptyVal(v) ? '<span class="opacity-50">-</span>' : esc(v);
+
+    tbody.innerHTML = list.map((act, idx) => {
+      const phoneFormatted = window.AppFormatters ? AppFormatters.formatPhone(act.phone_num || '') : (act.phone_num || '-');
+      return `
+        <tr style="cursor: pointer;" onclick="openActivationFromUserModal(${Number(act.id)}, event)" title="클릭하여 개통 상세 정보 보기">
+          <td class="text-center text-muted text-nowrap">${idx + 1}</td>
+          <td class="text-center font-monospace fw-semibold text-dark text-nowrap ${emptyCellCls(act.opening_dt)}">${cellHtml(act.opening_dt)}</td>
+          <td class="text-center font-monospace text-nowrap ${emptyCellCls(phoneFormatted)}" style="min-width: 135px;">${cellHtml(phoneFormatted)}</td>
+          <td class="text-center text-nowrap ${emptyCellCls(act.join_category)}">${act.join_category ? `<span class="badge bg-light text-dark border">${esc(act.join_category)}</span>` : '<span class="opacity-50">-</span>'}</td>
+          <td class="fw-semibold text-dark text-truncate ${emptyCellCls(act.model_nm)}" style="max-width: 180px;" title="${esc(act.model_nm || '')}">${cellHtml(act.model_nm)}</td>
+          <td class="text-center font-monospace text-secondary text-nowrap ${emptyCellCls(act.serial_num)}">${cellHtml(act.serial_num)}</td>
+          <td class="text-center text-nowrap ${emptyCellCls(act.color)}">${cellHtml(act.color)}</td>
+          <td class="text-truncate ${emptyCellCls(act.plan_nm)}" style="max-width: 160px;" title="${esc(act.plan_nm || '')}">${cellHtml(act.plan_nm)}</td>
+          <td class="text-center text-nowrap ${emptyCellCls(act.installment_period)}">${cellHtml(act.installment_period)}</td>
+          <td class="text-center" onclick="event.stopPropagation()">
+            <button type="button" class="btn btn-xs btn-outline-success py-0.5 px-2" onclick="openActivationFromUserModal(${Number(act.id)}, event)">
+              상세
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // 회원 모달 내 개통 이력 행 클릭 시 개통 상세 모달로 전환 오픈
+  function openActivationFromUserModal(actId, event) {
+    if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+    const userModalEl = document.getElementById('modalUserEdit');
+    if (typeof window.openActivationEditModal === 'function') {
+      const linkedInfo = {
+        no: document.getElementById('editUserNo').value,
+        un: document.getElementById('editUserUn').value,
+        nm: document.getElementById('editUserNm').value,
+        app_join_yn: document.getElementById('editUserAppJoinYn').value,
+        birth_dt: document.getElementById('editUserBirthDt').value
+      };
+      hideUserModalSafe(userModalEl);
+      setTimeout(() => {
+        window.openActivationEditModal(actId, event, linkedInfo);
+      }, 150);
+    } else {
+      window.location.href = `/activations?searchType=phone_num&keyword=${encodeURIComponent(document.getElementById('editUserPhone').value || '')}`;
     }
   }
 
@@ -210,17 +442,20 @@
   if (formUserEditEl) {
     formUserEditEl.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const un = document.getElementById('editUserUn').value;
+      const targetId = document.getElementById('editUserNo').value;
       const btn = document.getElementById('btnSaveUser');
       const alertBox = document.getElementById('userEditAlert');
 
       btn.disabled = true;
       btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> 저장 중...';
 
+      const rawPhone = document.getElementById('editUserPhone').value.trim();
+      const rawBirth = document.getElementById('editUserBirthDt').value.trim();
       const payload = {
         nm: document.getElementById('editUserNm').value.trim(),
-        phone: document.getElementById('editUserPhone').value.trim(),
-        birth_dt: document.getElementById('editUserBirthDt').value.trim(),
+        phone: window.AppFormatters ? AppFormatters.formatPhone(rawPhone) : rawPhone,
+        birth_dt: window.AppFormatters ? AppFormatters.formatBirth(rawBirth) : rawBirth,
+        app_join_yn: document.getElementById('editUserAppJoinYn').value,
         point: parseInt(String(document.getElementById('editUserPoint').value).replace(/[^0-9]/g, ''), 10) || 0,
         approval_yn: document.getElementById('editUserApprovalYn').value,
         status: document.getElementById('editUserStatus').value,
@@ -228,7 +463,7 @@
       };
 
       try {
-        const res = await fetch(`/api/users/${un}`, {
+        const res = await fetch(`/api/users/${targetId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)

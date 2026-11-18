@@ -6,8 +6,10 @@ const { exec } = require('child_process');
 require('dotenv').config();
 
 const { initDb } = require('./config/db');
-const { formatDateTime, formatDate } = require('./utils/formatDate');
+const { formatDateTime, formatDate, formatBirth, formatPhone } = require('./utils/formatDate');
 const SystemModel = require('./models/systemModel');
+const SurebizService = require('./services/surebizService');
+const notificationController = require('./controllers/notificationController');
 const routes = require('./routes');
 
 const app = express();
@@ -17,6 +19,8 @@ const HOST = process.env.HOST || '0.0.0.0';
 // EJS Template Locals Helper
 app.locals.formatDateTime = formatDateTime;
 app.locals.formatDate = formatDate;
+app.locals.formatBirth = formatBirth;
+app.locals.formatPhone = formatPhone;
 
 // View Engine Setup (EJS)
 app.set('views', path.join(__dirname, 'views'));
@@ -150,8 +154,16 @@ async function startServer() {
     console.log(`🚀 브라우저 창을 엽니다...`);
     console.log(`=================================================`);
 
-    // 크롬 브라우저 창 자동 실행
-    openBrowser(localUrl);
+    // 크롬 브라우저 창 자동 실행 (NO_OPEN_BROWSER=true 설정 시 생략)
+    if (process.env.NO_OPEN_BROWSER !== 'true') {
+      openBrowser(localUrl);
+    }
+
+    // SureBiz 승인 템플릿 자동 동기화 데몬 가동 (매일 새벽 03:00)
+    SurebizService.startAutoTemplateSyncDaemon();
+
+    // 정기 배치 스케줄러 워커 가동 (정시 / 매시 30분 슬롯 자동 실행)
+    notificationController.startBatchSchedulerDaemon();
   });
 }
 

@@ -40,6 +40,14 @@
           </a>
         </li>
 
+        <!-- 1-1. 10페이지 이전 (-10) -->
+        <% const prev10Page = Math.max(1, currentPage - 10); %>
+        <li class="page-item <%= currentPage <= 1 ? 'disabled' : '' %>" title="10페이지 이전 (<%= prev10Page %>페이지)">
+          <a class="page-link font-monospace" href="<%= currentPage <= 1 ? '#' : makeUrl(prev10Page) %>" aria-label="Previous 10 pages">
+            -10
+          </a>
+        </li>
+
         <!-- 2. 이전 (<) -->
         <li class="page-item <%= currentPage <= 1 ? 'disabled' : '' %>" title="이전 페이지">
           <a class="page-link" href="<%= currentPage <= 1 ? '#' : makeUrl(currentPage - 1) %>" aria-label="Previous">
@@ -58,6 +66,14 @@
         <li class="page-item <%= currentPage >= totalPages ? 'disabled' : '' %>" title="다음 페이지">
           <a class="page-link" href="<%= currentPage >= totalPages ? '#' : makeUrl(currentPage + 1) %>" aria-label="Next">
             <i class="bi bi-chevron-right"></i>
+          </a>
+        </li>
+
+        <!-- 4-1. 10페이지 다음 (+10) -->
+        <% const next10Page = Math.min(totalPages, currentPage + 10); %>
+        <li class="page-item <%= currentPage >= totalPages ? 'disabled' : '' %>" title="10페이지 다음 (<%= next10Page %>페이지)">
+          <a class="page-link font-monospace" href="<%= currentPage >= totalPages ? '#' : makeUrl(next10Page) %>" aria-label="Next 10 pages">
+            +10
           </a>
         </li>
 

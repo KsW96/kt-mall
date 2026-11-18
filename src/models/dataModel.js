@@ -20,7 +20,7 @@ const DataModel = {
   /**
    * 목록 조회 (검색, 카테고리, 상태 필터링 및 페이징)
    */
-  async findAll({ page = 1, limit = 10, keyword = '', category = '', status = '' }) {
+  async findAll({ page = 1, limit = 10, keyword = '', category = '', status = '', startDate = '', endDate = '' }) {
     const offset = (page - 1) * limit;
 
     // 1. MySQL 연결 모드
@@ -41,6 +41,14 @@ const DataModel = {
         if (status) {
           whereClauses.push('status = ?');
           params.push(status);
+        }
+        if (startDate) {
+          whereClauses.push('DATE(created_at) >= ?');
+          params.push(startDate);
+        }
+        if (endDate) {
+          whereClauses.push('DATE(created_at) <= ?');
+          params.push(endDate);
         }
 
         const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
@@ -85,6 +93,12 @@ const DataModel = {
 
     if (status) {
       filtered = filtered.filter(item => item.status === status);
+    }
+    if (startDate) {
+      filtered = filtered.filter(item => String(item.created_at || '').slice(0, 10) >= startDate);
+    }
+    if (endDate) {
+      filtered = filtered.filter(item => String(item.created_at || '').slice(0, 10) <= endDate);
     }
 
     const total = filtered.length;

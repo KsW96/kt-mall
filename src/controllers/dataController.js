@@ -1,4 +1,5 @@
 const DataModel = require('../models/dataModel');
+const StatsModel = require('../models/statsModel');
 const db = require('../config/db');
 
 const dataController = {
@@ -8,13 +9,16 @@ const dataController = {
   async getDataList(req, res) {
     try {
       const page = parseInt(req.query.page, 10) || 1;
-      const limit = parseInt(req.query.limit, 10) || 10;
+      const limit = parseInt(req.query.limit, 10) || 15;
       const keyword = (req.query.keyword || '').trim();
       const category = (req.query.category || '').trim();
       const status = (req.query.status || '').trim();
+      const startDate = (req.query.startDate || '').trim();
+      const endDate = (req.query.endDate || '').trim();
 
-      const result = await DataModel.findAll({ page, limit, keyword, category, status });
+      const result = await DataModel.findAll({ page, limit, keyword, category, status, startDate, endDate });
       const categories = await DataModel.getCategories();
+      const overview = await StatsModel.getOverview();
       const dbStatus = db.getDbStatus();
 
       res.render('data', {
@@ -22,13 +26,14 @@ const dataController = {
         activeMenu: 'data',
         baseUrl: '/data',
         items: result.items,
+        overview,
         pagination: {
           page: result.page,
           limit: result.limit,
           total: result.total,
           totalPages: result.totalPages
         },
-        filters: { keyword, category, status },
+        filters: { keyword, category, status, startDate, endDate },
         categories,
         dbStatus
       });

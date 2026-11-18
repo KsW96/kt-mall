@@ -14,6 +14,15 @@
       <p class="text-muted small mb-0">통신사 단말기 개통 이력 데이터 조회 및 엑셀 일괄 업로드를 지원합니다.</p>
     </div>
     <div class="btn-toolbar mb-2 mb-md-0 gap-2">
+      <!-- Test Dummy Buttons -->
+      <button type="button" class="btn btn-sm btn-outline-warning text-dark d-flex align-items-center gap-1" id="btnCreateTestDummy">
+        <i class="bi bi-bug-fill text-warning-emphasis"></i>
+        <span>테스트 더미 생성</span>
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" id="btnClearTestDummies">
+        <i class="bi bi-eraser-fill"></i>
+        <span>테스트 비우기 (<%= stats.testCount || 0 %>)</span>
+      </button>
       <!-- Clear All Button -->
       <button type="button" class="btn btn-sm btn-outline-danger d-flex align-items-center gap-1" id="btnClearAllActivations">
         <i class="bi bi-trash3-fill"></i>
@@ -132,7 +141,12 @@
             </div>
           </div>
 
-          <div class="col-md-6 col-lg-7 d-flex justify-content-md-end gap-1">
+          <div class="col-md-6 col-lg-7 d-flex justify-content-md-end align-items-center gap-1 flex-wrap">
+            <select name="testFilter" class="form-select form-select-sm w-auto" title="테스트 데이터 표시 여부" onchange="this.form.submit()">
+              <option value="exclude" <%= (!filters.testFilter || filters.testFilter === 'exclude') ? 'selected' : '' %>>운영 데이터만</option>
+              <option value="include" <%= filters.testFilter === 'include' ? 'selected' : '' %>>테스트 포함</option>
+              <option value="only" <%= filters.testFilter === 'only' ? 'selected' : '' %>>테스트만 보기 (<%= stats.testCount || 0 %>)</option>
+            </select>
             <button type="submit" class="btn btn-sm btn-dark px-3">
               검색
             </button>
@@ -149,13 +163,13 @@
   <div class="card border-0 shadow-sm rounded-3">
     <div class="card-header bg-white border-0 pt-3 pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div class="small text-muted d-flex align-items-center gap-2 flex-wrap">
-        <span>검색 결과: <strong class="text-dark"><%= pagination.total.toLocaleString() %></strong>건 | 현재 <strong class="text-primary"><%= pagination.page %></strong> / 최대 <strong class="text-dark"><%= pagination.totalPages || 1 %></strong> 페이지</span>
+        <span>표시 <strong class="text-primary"><%= (items || []).length %></strong> / 전체 <strong class="text-dark"><%= pagination.total.toLocaleString() %></strong>건 | 현재 <strong class="text-primary"><%= pagination.page %></strong> / 최대 <strong class="text-dark"><%= pagination.totalPages || 1 %></strong> 페이지</span>
         <span class="text-secondary opacity-50">|</span>
         <span>최신 업로드: <strong class="text-success font-monospace"><%= stats.lastUploadDt || '-' %></strong></span>
       </div>
       <div class="d-flex align-items-center gap-2">
         <span class="badge bg-light text-secondary border">
-          <i class="bi bi-cursor-fill text-primary me-1"></i>행(Row)을 클릭하면 80개 전체 상세 조회 및 수정이 가능합니다.
+          <i class="bi bi-cursor-fill text-primary me-1"></i>각 행을 클릭하면 80개 전체 상세 조회 및 수정이 가능합니다.
         </span>
         <label class="small text-muted mb-0 ms-1">표시 개수:</label>
         <select class="form-select form-select-sm" style="width: auto;" onchange="changeLimit(this.value)">
@@ -212,13 +226,16 @@
                   <!-- 2. 고객명 -->
                   <td class="text-center fw-semibold text-dark col-w-name">
                     <span class="text-primary text-decoration-underline"><%= l.cust_nm %></span>
+                    <% if (l.test_yn === 'Y') { %>
+                      <span class="badge bg-warning text-dark ms-1" style="font-size: 0.65rem;">TEST</span>
+                    <% } %>
                   </td>
 
                   <!-- 3. 생년월일 (YYMMDD) -->
-                  <td class="text-center text-secondary small col-w-birth"><%= l.birth_dt || '-' %></td>
+                  <td class="text-center text-secondary small col-w-birth"><%= formatBirth(l.birth_dt) %></td>
 
                   <!-- 4. 개통번호 -->
-                  <td class="text-center font-monospace small col-w-phone"><%= l.phone_num %></td>
+                  <td class="text-center font-monospace small col-w-phone"><%= formatPhone(l.phone_num) %></td>
 
                   <!-- 5. 가입유형 -->
                   <td class="text-center small col-w-join-category">
@@ -230,7 +247,7 @@
                   </td>
 
                   <!-- 6. 개통일자 -->
-                  <td class="text-center text-muted small col-w-opening-dt"><%= l.opening_dt || '-' %></td>
+                  <td class="text-center text-muted small col-w-opening-dt"><%= formatDate(l.opening_dt) %></td>
 
                   <!-- 7. 모델명 -->
                   <td class="text-start fw-medium text-dark col-w-model text-truncate" title="<%= l.model_nm || '' %>"><%= l.model_nm || '-' %></td>
@@ -305,18 +322,25 @@
           <div class="mb-3">
             <label class="form-label small fw-bold">업로드 대상 구분 <span class="text-danger">*</span></label>
             <div class="row g-2">
-              <div class="col-6">
+              <div class="col-4">
                 <input type="radio" class="btn-check" name="excelType" id="typeUser" value="user">
-                <label class="btn btn-outline-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2" for="typeUser">
+                <label class="btn btn-outline-primary w-100 py-2 d-flex align-items-center justify-content-center gap-1.5 text-nowrap" for="typeUser">
                   <i class="bi bi-people-fill"></i>
                   <span class="fw-semibold">회원 정보 관리</span>
                 </label>
               </div>
-              <div class="col-6">
+              <div class="col-4">
                 <input type="radio" class="btn-check" name="excelType" id="typeActivation" value="activation" checked>
-                <label class="btn btn-outline-success w-100 py-2 d-flex align-items-center justify-content-center gap-2" for="typeActivation">
+                <label class="btn btn-outline-success w-100 py-2 d-flex align-items-center justify-content-center gap-1.5 text-nowrap" for="typeActivation">
                   <i class="bi bi-phone-fill"></i>
                   <span class="fw-semibold">개통 이력 관리</span>
+                </label>
+              </div>
+              <div class="col-4">
+                <input type="radio" class="btn-check" name="excelType" id="typeMigration" value="migration">
+                <label class="btn btn-outline-warning text-dark w-100 py-2 d-flex align-items-center justify-content-center gap-1.5 text-nowrap" for="typeMigration">
+                  <i class="bi bi-archive-fill text-warning-emphasis"></i>
+                  <span class="fw-semibold">과거 이관 (단발성)</span>
                 </label>
               </div>
             </div>
@@ -337,19 +361,36 @@
               <li><strong>가입승인여부</strong>: 미사용 또는 빈칸</li>
               <li><strong>탈퇴여부</strong>: 'I'(가입) 또는 'O'(탈퇴)</li>
             </ol>
+            <div class="mt-2 text-primary" style="font-size: 0.78rem;">
+              * 기존 개통 회원과 <strong>[생년월일 + 휴대폰번호]</strong>가 일치하면 해당 회원을 <strong>[어플 가입]</strong> 상태로 전환하고 고객 고유번호·포인트를 매칭 업데이트합니다.
+            </div>
           </div>
 
           <!-- 2-B. 개통 컬럼 가이드 -->
           <div id="guideBoxActivation" class="alert alert-success-subtle border border-success py-2 px-3 small mb-3">
-            <div class="fw-bold mb-1 text-success"><i class="bi bi-check-circle-fill me-1"></i> [개통 이력] 통신사 기본 80개 엑셀 구조 지원</div>
+            <div class="fw-bold mb-1 text-success"><i class="bi bi-check-circle-fill me-1"></i> [개통 이력] 통신사 기본 80개 엑셀 구조 지원 (회원 자동 등록 연동)</div>
             <div class="small text-secondary mb-1">
-              원본 엑셀의 총 80개 컬럼(번호, 관리코드, 개통일, 모델명, 일련번호, 제품구분, ..., 판매약정옵션, 재고구분)이 누락 없이 데이터베이스에 그대로 저장됩니다.
+              원본 엑셀의 총 80개 컬럼이 데이터베이스에 저장되며, 개통 고객은 회원 목록에도 <strong>[어플 미가입]</strong> 기본값(이미 앱 가입된 고객은 유지)으로 자동 등록됩니다.
             </div>
             <div class="p-2 bg-white rounded border border-success-subtle" style="font-size: 0.76rem; max-height: 85px; overflow-y: auto;">
               <code>번호 | 관리코드 | 개통일 | 모델명 | 일련번호 | 제품구분 | 출고가 | VAT | 출고가(VAT별도) | 개통처리자 | 고객명 | 개통번호 | 색상 | 생년월일 | ... | 판매약정옵션 | 재고구분</code>
             </div>
             <div class="mt-2 text-success fw-medium" style="font-size: 0.78rem;">
               * 조회 화면에는 업무 핵심 기준 컬럼(관리코드, 고객명, 개통번호, 모델명 등)이 정돈되어 출력됩니다.
+            </div>
+          </div>
+
+          <!-- 2-C. 과거 데이터 이관(단발성) 가이드 & 기준 연도 -->
+          <div id="guideBoxMigration" class="alert alert-warning-subtle border border-warning py-2 px-3 small mb-3 d-none">
+            <div class="fw-bold mb-1 text-warning-emphasis"><i class="bi bi-archive-fill me-1"></i> [과거 이관 (단발성)] 다중 시트 · 3행 헤더 엑셀 일괄 적재</div>
+            <div class="small text-secondary mb-2">
+              • 1~2행 타이틀을 건너뛰고 <strong>3행을 헤더, 4행부터 데이터</strong>로 인식하여 모든 유효 시트를 순회 적재합니다.<br>
+              • <code>11월 1일</code>/<code>11/1</code> 날짜 자동 정규화, <code>350,000원</code> 정수 변환, 줄바꿈 헤더 자동 매핑 및 중복 방지가 적용됩니다.
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <label class="form-label small fw-bold text-dark mb-0 text-nowrap">연도 미표기 날짜 기준 연도:</label>
+              <input type="number" name="defaultYear" id="migrationDefaultYear" class="form-control form-control-sm font-monospace" style="width: 100px;" value="<%= new Date().getFullYear() - 1 %>" min="2020" max="2035">
+              <span class="text-muted" style="font-size: 0.74rem;">(시트명에 연도가 있으면 시트 연도 우선 적용)</span>
             </div>
           </div>
 
@@ -396,7 +437,13 @@
 
     try {
       const res = await fetch(`/api/activations/${id}`, { method: 'DELETE' });
-      const result = await res.json();
+      const rawText = await res.text();
+      let result;
+      try {
+        result = JSON.parse(rawText);
+      } catch (parseErr) {
+        throw new Error(`HTTP ${res.status} (${res.statusText || '응답 파싱 실패'}) — 서버가 재시작되지 않았거나 잘못된 응답을 반환했습니다.`);
+      }
       if (result.success) {
         alert(result.message);
         location.reload();
@@ -420,7 +467,13 @@
 
       try {
         const res = await fetch('/api/activations/clear-all', { method: 'POST' });
-        const result = await res.json();
+        const rawText = await res.text();
+      let result;
+      try {
+        result = JSON.parse(rawText);
+      } catch (parseErr) {
+        throw new Error(`HTTP ${res.status} (${res.statusText || '응답 파싱 실패'}) — 서버가 재시작되지 않았거나 잘못된 응답을 반환했습니다.`);
+      }
         if (result.success) {
           alert(result.message);
           location.reload();
@@ -433,22 +486,23 @@
     });
   }
 
-  // 엑셀 업로드 타입 라디오 전환 (회원 vs 개통)
+  // 엑셀 업로드 타입 라디오 전환 (회원 vs 개통 vs 과거이관)
   const typeUserRadio = document.getElementById('typeUser');
   const typeActivationRadio = document.getElementById('typeActivation');
+  const typeMigrationRadio = document.getElementById('typeMigration');
   const guideBoxUser = document.getElementById('guideBoxUser');
   const guideBoxActivation = document.getElementById('guideBoxActivation');
+  const guideBoxMigration = document.getElementById('guideBoxMigration');
 
-  if (typeUserRadio && typeActivationRadio) {
-    typeUserRadio.addEventListener('change', () => {
-      guideBoxUser.classList.remove('d-none');
-      guideBoxActivation.classList.add('d-none');
-    });
-    typeActivationRadio.addEventListener('change', () => {
-      guideBoxUser.classList.add('d-none');
-      guideBoxActivation.classList.remove('d-none');
-    });
-  }
+  const syncUploadGuideBoxes = () => {
+    if (guideBoxUser) guideBoxUser.classList.toggle('d-none', !(typeUserRadio && typeUserRadio.checked));
+    if (guideBoxActivation) guideBoxActivation.classList.toggle('d-none', !(typeActivationRadio && typeActivationRadio.checked));
+    if (guideBoxMigration) guideBoxMigration.classList.toggle('d-none', !(typeMigrationRadio && typeMigrationRadio.checked));
+  };
+
+  [typeUserRadio, typeActivationRadio, typeMigrationRadio].forEach(r => {
+    if (r) r.addEventListener('change', syncUploadGuideBoxes);
+  });
 
   // 엑셀 업로드 폼 비동기 전송
   document.getElementById('excelUploadForm').addEventListener('submit', async (e) => {
@@ -461,9 +515,12 @@
     }
 
     const isActivation = typeActivationRadio && typeActivationRadio.checked;
-    const targetUrl = isActivation ? '/api/activations/upload-excel' : '/api/users/upload-excel';
+    const isMigration = typeMigrationRadio && typeMigrationRadio.checked;
+    const targetUrl = isMigration
+      ? '/api/activations/migrate-excel'
+      : (isActivation ? '/api/activations/upload-excel' : '/api/users/upload-excel');
     const redirectUrl = isActivation ? '/activations' : '/users';
-    const targetName = isActivation ? '개통 이력 관리' : '회원 정보 관리';
+    const targetName = isMigration ? '과거 이관 테이블' : (isActivation ? '개통 이력 관리' : '회원 정보 관리');
 
     const submitBtn = document.getElementById('uploadSubmitBtn');
     const closeBtn = document.getElementById('modalCloseBtn');
@@ -485,14 +542,36 @@
         body: formData
       });
 
-      const result = await res.json();
+      const rawText = await res.text();
+      let result;
+      try {
+        result = JSON.parse(rawText);
+      } catch (parseErr) {
+        throw new Error(`HTTP ${res.status} (${res.statusText || '응답 파싱 실패'}) — 서버가 재시작되지 않았거나 잘못된 응답을 반환했습니다.`);
+      }
 
       if (result.success) {
         alertBox.className = 'alert alert-success py-2 px-3 small mb-0';
-        alertBox.innerHTML = `<strong><i class="bi bi-check-circle-fill me-1"></i> 완료!</strong> ${result.message}`;
-        setTimeout(() => {
-          location.href = redirectUrl;
-        }, 1200);
+        if (isMigration && Array.isArray(result.sheetSummary)) {
+          const sheetLines = result.sheetSummary
+            .map(s => s.skipped ? `<li>⏭️ <strong>${s.sheetName}</strong>: 스킵 (${s.reason})</li>` : `<li>✅ <strong>${s.sheetName}</strong>: ${s.count}건 적재</li>`)
+            .join('');
+          alertBox.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center">
+              <strong><i class="bi bi-check-circle-fill me-1"></i> ${result.message}</strong>
+              <button type="button" class="btn btn-sm btn-success py-0 px-2" onclick="location.href='/activations'">목록 새로고침</button>
+            </div>
+            <ul class="mb-0 mt-1 ps-3">${sheetLines}</ul>
+          `;
+          submitBtn.disabled = false;
+          closeBtn.disabled = false;
+          submitBtn.innerHTML = '<i class="bi bi-cloud-arrow-up-fill me-1"></i> 추가 업로드';
+        } else {
+          alertBox.innerHTML = `<strong><i class="bi bi-check-circle-fill me-1"></i> 완료!</strong> ${result.message}`;
+          setTimeout(() => {
+            location.href = redirectUrl;
+          }, 1200);
+        }
       } else if (result.formatMismatch) {
         renderFormatError(result);
         submitBtn.disabled = false;
@@ -501,13 +580,20 @@
       } else {
         alertBox.className = 'alert alert-danger py-2 px-3 small mb-0';
         alertBox.innerHTML = `<strong><i class="bi bi-exclamation-triangle-fill me-1"></i> 오류:</strong> ${result.message || '해당 과정에서 문제가 발생했습니다. 관리자에게 문의해 주세요.'}`;
+        if (result.detail) {
+          const pre = document.createElement('pre');
+          pre.className = 'mt-2 mb-0 p-2 bg-white border rounded text-dark';
+          pre.style.cssText = 'max-height:180px;overflow:auto;font-size:0.75rem;';
+          pre.textContent = JSON.stringify(result.detail, null, 2);
+          alertBox.appendChild(pre);
+        }
         submitBtn.disabled = false;
         closeBtn.disabled = false;
         submitBtn.innerHTML = '<i class="bi bi-cloud-arrow-up-fill me-1"></i> 다시 시도';
       }
     } catch (err) {
       alertBox.className = 'alert alert-danger py-2 px-3 small mb-0';
-      alertBox.innerHTML = `<strong><i class="bi bi-x-circle-fill me-1"></i> 오류:</strong> 해당 과정에서 문제가 발생했습니다. 관리자에게 문의해 주세요.`;
+      alertBox.innerHTML = `<strong><i class="bi bi-x-circle-fill me-1"></i> 오류:</strong> ${err.message || '해당 과정에서 문제가 발생했습니다. 관리자에게 문의해 주세요.'}`;
       submitBtn.disabled = false;
       closeBtn.disabled = false;
       submitBtn.innerHTML = '<i class="bi bi-cloud-arrow-up-fill me-1"></i> 다시 시도';
@@ -631,6 +717,57 @@
     const alertBox = document.getElementById('uploadStatusAlert');
     alertBox.className = 'alert alert-info py-2 px-3 small mb-0 text-start';
     alertBox.innerHTML = `<i class="bi bi-info-circle-fill me-1"></i> [${targetMode === 'ACTIVATION' ? '개통 이력' : '회원 정보'}] 모드로 전환되었습니다. 아래 <strong>[업로드 및 일괄 저장]</strong> 버튼을 다시 클릭해 주세요.`;
+  }
+
+  // 테스트 더미 생성
+  const btnCreateTestDummy = document.getElementById('btnCreateTestDummy');
+  if (btnCreateTestDummy) {
+    btnCreateTestDummy.addEventListener('click', async () => {
+      const phoneInput = prompt('테스트 더미 연락처를 입력하세요 (기본값: 010-6656-3795):', '010-6656-3795');
+      if (phoneInput === null) return;
+      const nameInput = prompt('테스트 더미 고객명을 입력하세요:', '[테스트] 더미고객');
+      if (nameInput === null) return;
+
+      try {
+        const res = await fetch('/api/activations/test-dummy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phone_num: phoneInput.trim() || '010-6656-3795',
+            cust_nm: nameInput.trim() || '[테스트] 더미고객'
+          })
+        });
+        const result = await res.json();
+        if (result.success) {
+          alert(result.message);
+          location.href = '/activations?testFilter=include';
+        } else {
+          alert('생성 실패: ' + result.message);
+        }
+      } catch (err) {
+        alert('테스트 더미 생성 요청 오류: ' + err.message);
+      }
+    });
+  }
+
+  // 테스트 더미 일괄 삭제
+  const btnClearTestDummies = document.getElementById('btnClearTestDummies');
+  if (btnClearTestDummies) {
+    btnClearTestDummies.addEventListener('click', async () => {
+      if (!confirm('test_yn = Y 로 표시된 모든 테스트 더미 데이터(개통 이력 + 회원)를 삭제하시겠습니까?')) return;
+      try {
+        const res = await fetch('/api/activations/test-dummy', { method: 'DELETE' });
+        const result = await res.json();
+        if (result.success) {
+          alert(result.message);
+          location.reload();
+        } else {
+          alert('삭제 실패: ' + result.message);
+        }
+      } catch (err) {
+        alert('테스트 더미 삭제 요청 오류: ' + err.message);
+      }
+    });
   }
 </script>
 

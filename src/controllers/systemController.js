@@ -83,7 +83,7 @@ const systemController = {
 
   async createMenu(req, res) {
     try {
-      const { parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn } = req.body;
+      const { parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented } = req.body;
       if (!menu_name || !menu_name.trim()) {
         return res.status(400).json({ success: false, message: '메뉴 이름은 필수 입력값입니다.' });
       }
@@ -95,7 +95,8 @@ const systemController = {
         menu_icon: menu_icon || 'bi-circle',
         menu_depth: parseInt(menu_depth, 10) || 1,
         sort_order: parseInt(sort_order, 10) || 0,
-        use_yn: use_yn === 'N' ? 'N' : 'Y'
+        use_yn: use_yn === 'N' ? 'N' : 'Y',
+        is_unimplemented: is_unimplemented === 'Y' ? 'Y' : 'N'
       });
 
       return res.json({ success: true, message: '새 메뉴가 등록되었습니다.', result });
@@ -108,7 +109,7 @@ const systemController = {
   async updateMenu(req, res) {
     try {
       const menu_id = req.params.id;
-      const { parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn } = req.body;
+      const { parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented } = req.body;
 
       if (!menu_name || !menu_name.trim()) {
         return res.status(400).json({ success: false, message: '메뉴 이름은 필수 입력값입니다.' });
@@ -121,7 +122,8 @@ const systemController = {
         menu_icon: menu_icon || 'bi-circle',
         menu_depth: parseInt(menu_depth, 10) || 1,
         sort_order: parseInt(sort_order, 10) || 0,
-        use_yn: use_yn === 'N' ? 'N' : 'Y'
+        use_yn: use_yn === 'N' ? 'N' : 'Y',
+        is_unimplemented: is_unimplemented === 'Y' ? 'Y' : 'N'
       });
 
       return res.json({ success: true, message: '메뉴 정보가 수정되었습니다.' });
@@ -140,11 +142,28 @@ const systemController = {
       return res.json({
         success: true,
         use_yn: result.use_yn,
-        message: `메뉴 표출 상태가 [${isUse ? 'USE (노출)' : 'HIDE (숨김)'}] 상태로 변경되었습니다.`
+        message: `메뉴 표출 상태가 [${isUse ? '사용 (노출)' : '숨김 (숨김)'}] 상태로 변경되었습니다.`
       });
     } catch (err) {
       console.error('toggleMenuStatus error:', err);
       return res.status(500).json({ success: false, message: '상태 변경 실패: ' + err.message });
+    }
+  },
+
+  async toggleMenuUnimplemented(req, res) {
+    try {
+      const menu_id = req.params.id;
+      const { is_unimplemented } = req.body;
+      const result = await SystemModel.toggleMenuUnimplemented(menu_id, is_unimplemented);
+      const isUn = result.is_unimplemented === 'Y';
+      return res.json({
+        success: true,
+        is_unimplemented: result.is_unimplemented,
+        message: `사이드바 미구현 뱃지 표시가 [${isUn ? '미구현 뱃지 표시 ON' : '정상 메뉴 OFF'}] 상태로 변경되었습니다.`
+      });
+    } catch (err) {
+      console.error('toggleMenuUnimplemented error:', err);
+      return res.status(500).json({ success: false, message: '미구현 상태 변경 실패: ' + err.message });
     }
   },
 

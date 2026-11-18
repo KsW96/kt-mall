@@ -13,6 +13,7 @@ const userActivationController = {
       const limit = parseInt(req.query.limit, 10) || 20;
       const searchType = req.query.searchType || 'all';
       const keyword = (req.query.keyword || '').trim();
+      const appJoinYn = (req.query.appJoinYn || '').trim();
       const startDate = (req.query.startDate || '').trim();
       const endDate = (req.query.endDate || '').trim();
 
@@ -22,6 +23,7 @@ const userActivationController = {
         limit,
         keyword,
         searchType,
+        appJoinYn,
         startDate,
         endDate
       });
@@ -64,6 +66,7 @@ const userActivationController = {
         filters: {
           searchType,
           keyword,
+          appJoinYn,
           startDate,
           endDate
         },

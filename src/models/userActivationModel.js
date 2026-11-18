@@ -6,7 +6,7 @@ const UserActivationModel = {
    * 회원(app_user)과 개통이력(activation_log) 조인 목록 조회
    * 조인 기준: 생년월일(birth_dt) AND 전화번호(phone = phone_num)
    */
-  async findUserActivations({ page = 1, limit = 15, keyword = '', searchType = 'all', startDate = '', endDate = '' }) {
+  async findUserActivations({ page = 1, limit = 15, keyword = '', searchType = 'all', appJoinYn = '', startDate = '', endDate = '' }) {
     const offset = (page - 1) * limit;
 
     // 1. MySQL 연결 모드
@@ -17,12 +17,19 @@ const UserActivationModel = {
 
         if (keyword) {
           const pattern = `%${keyword}%`;
+          const digits = String(keyword).replace(/[^0-9]/g, '');
+          const digitsPattern = digits ? `%${digits}%` : '';
           if (searchType === 'cust_nm') {
             whereClauses.push('(u.nm LIKE ? OR a.cust_nm LIKE ?)');
             params.push(pattern, pattern);
           } else if (searchType === 'phone_num') {
-            whereClauses.push('(u.phone LIKE ? OR a.phone_num LIKE ?)');
-            params.push(pattern, pattern);
+            if (digitsPattern) {
+              whereClauses.push("(u.phone LIKE ? OR a.phone_num LIKE ? OR REPLACE(u.phone, '-', '') LIKE ? OR REPLACE(a.phone_num, '-', '') LIKE ?)");
+              params.push(pattern, pattern, digitsPattern, digitsPattern);
+            } else {
+              whereClauses.push('(u.phone LIKE ? OR a.phone_num LIKE ?)');
+              params.push(pattern, pattern);
+            }
           } else if (searchType === 'model_nm') {
             whereClauses.push('a.model_nm LIKE ?');
             params.push(pattern);
@@ -34,9 +41,19 @@ const UserActivationModel = {
             params.push(pattern);
           } else {
             // all
-            whereClauses.push('(u.nm LIKE ? OR a.cust_nm LIKE ? OR a.phone_num LIKE ? OR a.model_nm LIKE ? OR a.plan_nm LIKE ? OR a.join_category LIKE ? OR a.installment_period LIKE ?)');
-            params.push(pattern, pattern, pattern, pattern, pattern, pattern, pattern);
+            if (digitsPattern) {
+              whereClauses.push("(u.nm LIKE ? OR a.cust_nm LIKE ? OR a.phone_num LIKE ? OR REPLACE(a.phone_num, '-', '') LIKE ? OR REPLACE(u.phone, '-', '') LIKE ? OR a.model_nm LIKE ? OR a.plan_nm LIKE ? OR a.join_category LIKE ? OR a.installment_period LIKE ?)");
+              params.push(pattern, pattern, pattern, digitsPattern, digitsPattern, pattern, pattern, pattern, pattern);
+            } else {
+              whereClauses.push('(u.nm LIKE ? OR a.cust_nm LIKE ? OR a.phone_num LIKE ? OR a.model_nm LIKE ? OR a.plan_nm LIKE ? OR a.join_category LIKE ? OR a.installment_period LIKE ?)');
+              params.push(pattern, pattern, pattern, pattern, pattern, pattern, pattern);
+            }
           }
+        }
+
+        if (appJoinYn === 'Y' || appJoinYn === 'N') {
+          whereClauses.push('u.app_join_yn = ?');
+          params.push(appJoinYn);
         }
 
         // 개통일자(a.opening_dt) 기간 검색
@@ -58,8 +75,12 @@ const UserActivationModel = {
             COUNT(DISTINCT u.no) AS uniqueUsers
           FROM app_user u
           INNER JOIN activation_log a 
-            ON u.birth_dt = a.birth_dt 
-           AND u.phone = a.phone_num
+            ON REPLACE(u.phone, '-', '') = REPLACE(a.phone_num, '-', '')
+           AND (
+             u.birth_dt = a.birth_dt
+             OR u.birth_dt IS NULL OR u.birth_dt = ''
+             OR a.birth_dt IS NULL OR a.birth_dt = ''
+           )
           ${whereSql}
         `;
         const [countResult] = await db.query(countSql, params);
@@ -72,6 +93,9 @@ const UserActivationModel = {
             u.no AS user_no,
             u.un AS user_un,
             u.nm AS user_nm,
+            u.app_join_yn,
+            u.point AS user_point,
+            u.status AS user_status,
             a.id AS activation_id,
             a.cust_nm,
             a.birth_dt,
@@ -90,8 +114,12 @@ const UserActivationModel = {
             a.created_dt
           FROM app_user u
           INNER JOIN activation_log a 
-            ON u.birth_dt = a.birth_dt 
-           AND u.phone = a.phone_num
+            ON REPLACE(u.phone, '-', '') = REPLACE(a.phone_num, '-', '')
+           AND (
+             u.birth_dt = a.birth_dt
+             OR u.birth_dt IS NULL OR u.birth_dt = ''
+             OR a.birth_dt IS NULL OR a.birth_dt = ''
+           )
           ${whereSql}
           ORDER BY a.opening_dt DESC, a.id DESC
           LIMIT ? OFFSET ?
@@ -154,19 +182,23 @@ const UserActivationModel = {
           } catch (e) {}
         }
 
-        // 1. 총 매칭 건수 및 고유 회원 수 집계
+        // 1. 총 매칭 건수, 고유 회원 수, 어플 가입/미가입 건수 집계
         const countSql = `
           SELECT 
             COUNT(*) AS totalMatched,
-            COUNT(DISTINCT u.no) AS uniqueUsers
+            COUNT(DISTINCT u.no) AS uniqueUsers,
+            COUNT(CASE WHEN u.app_join_yn = 'Y' THEN 1 END) AS appJoinedMatched,
+            COUNT(CASE WHEN u.app_join_yn = 'N' THEN 1 END) AS appNotJoinedMatched
           FROM app_user u
           INNER JOIN activation_log a 
-            ON u.birth_dt = a.birth_dt 
-           AND u.phone = a.phone_num
+            ON u.phone = a.phone_num
+           AND (u.birth_dt = a.birth_dt OR (u.birth_dt IS NULL AND a.birth_dt IS NULL))
         `;
         const [counts] = await db.query(countSql);
         const totalMatched = counts[0]?.totalMatched || 0;
         const uniqueUsers = counts[0]?.uniqueUsers || 0;
+        const appJoinedMatched = counts[0]?.appJoinedMatched || 0;
+        const appNotJoinedMatched = counts[0]?.appNotJoinedMatched || 0;
 
         let totalSubsidies = 0;
         let totalPrincipal = 0;
@@ -180,8 +212,8 @@ const UserActivationModel = {
               a.add_subsidy
             FROM app_user u
             INNER JOIN activation_log a 
-              ON u.birth_dt = a.birth_dt 
-             AND u.phone = a.phone_num
+              ON u.phone = a.phone_num
+             AND (u.birth_dt = a.birth_dt OR (u.birth_dt IS NULL AND a.birth_dt IS NULL))
           `;
           const [rows] = await db.query(moneySql);
 
@@ -198,6 +230,8 @@ const UserActivationModel = {
         return {
           totalMatched,
           uniqueUsers,
+          appJoinedMatched,
+          appNotJoinedMatched,
           totalSubsidies,
           totalPrincipal,
           lastUploadDt,

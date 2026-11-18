@@ -17,10 +17,20 @@ router.post('/api/notifications/sms/config', notificationController.saveConfig);
 router.get('/api/notifications/sms/remain', notificationController.getRemain);
 router.get('/api/notifications/sms/target-recipients', notificationController.getTargetRecipients);
 
-// 템플릿 관리 API
+// 슈어비즈(SureBiz / SureM) 카카오 알림톡 연동 API
+router.post('/api/notifications/alimtalk/config', notificationController.saveSurebizConfig);
+router.post('/api/notifications/alimtalk/sync-templates', notificationController.syncAlimtalkTemplates);
+router.post('/api/notifications/alimtalk/schedule/save', notificationController.saveAlimtalkSchedule);
+router.post('/api/notifications/alimtalk/send-test', notificationController.sendTestAlimtalk);
+router.post('/api/notifications/alimtalk/send-bulk', notificationController.sendBulkAlimtalk);
+router.post('/api/notifications/alimtalk/sync-reports', notificationController.syncAlimtalkReports);
+
+// 템플릿 및 배치 스케줄 관리 API (문자 & 알림톡 공용)
 router.post('/api/notifications/templates/save', notificationController.saveTemplate);
 router.post('/api/notifications/templates/:id/toggle', notificationController.toggleTemplateStatus);
 router.delete('/api/notifications/templates/:id', notificationController.deleteTemplate);
+router.post('/api/notifications/schedules/:id/run-now', notificationController.runScheduleBatchNow);
+router.post('/api/notifications/schedules/:id/toggle-testmode', notificationController.toggleScheduleTestmode);
 
 module.exports = router;
 

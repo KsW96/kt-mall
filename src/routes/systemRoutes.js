@@ -12,6 +12,7 @@ router.get('/api/system/menus', systemController.getMenus);
 router.post('/api/system/menus', systemController.createMenu);
 router.put('/api/system/menus/:id', systemController.updateMenu);
 router.patch('/api/system/menus/:id/status', systemController.toggleMenuStatus);
+router.patch('/api/system/menus/:id/unimplemented', systemController.toggleMenuUnimplemented);
 router.delete('/api/system/menus/:id', systemController.deleteMenu);
 
 // 3. sys_config 공통 설정 / 코드 관리 REST API

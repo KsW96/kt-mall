@@ -35,7 +35,7 @@ const ALL_80_COLUMNS = [
   { index: 7, header: 'VAT', field: 'vat', type: 'VARCHAR(30)', comment: '부가세' },
   { index: 8, header: '출고가(VAT별도)', field: 'factory_price_novat', type: 'VARCHAR(30)', comment: '출고가(VAT별도)' },
   { index: 9, header: '개통처리자', field: 'opening_manager_nm', type: 'VARCHAR(50)', comment: '개통처리자 이름' },
-  { index: 10, header: '고객명', field: 'cust_nm', type: 'VARCHAR(50)', comment: '고객명' },
+  { index: 10, header: '고객명', field: 'cust_nm', type: 'VARCHAR(100)', comment: '고객명' },
   { index: 11, header: '개통번호', field: 'phone_num', type: 'VARCHAR(30)', comment: '개통번호' },
   { index: 12, header: '색상', field: 'color', type: 'VARCHAR(30)', comment: '단말기 색상' },
   { index: 13, header: '생년월일', field: 'birth_dt', type: 'VARCHAR(6)', comment: '생년월일 (YYMMDD 앞 6자리)' },

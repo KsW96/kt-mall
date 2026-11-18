@@ -1,5 +1,6 @@
 const fs = require('fs');
 const ActivationModel = require('../models/activationModel');
+const UserModel = require('../models/userModel');
 const SystemModel = require('../models/systemModel');
 const ErrorLogModel = require('../models/errorLogModel');
 const { scanRowsForInjection } = require('../utils/security');
@@ -20,8 +21,9 @@ const activationController = {
       const agency_cd = (req.query.agency_cd || '').trim();
       const startDate = (req.query.startDate || '').trim();
       const endDate = (req.query.endDate || '').trim();
+      const testFilter = (req.query.testFilter || 'exclude').trim();
 
-      const result = await ActivationModel.findAll({ page, limit, keyword, searchType, agency_cd, startDate, endDate });
+      const result = await ActivationModel.findAll({ page, limit, keyword, searchType, agency_cd, startDate, endDate, testFilter });
       const stats = await ActivationModel.getStats();
       const dbStatus = db.getDbStatus();
 
@@ -31,7 +33,7 @@ const activationController = {
       }));
 
       res.render('activations', {
-        title: '개통 이력 관리 (activation_log)',
+        title: '개통 이력 관리',
         activeMenu: 'activations',
         baseUrl: '/activations',
         items,
@@ -41,7 +43,7 @@ const activationController = {
           total: result.total,
           totalPages: result.totalPages
         },
-        filters: { keyword, searchType, agency_cd, startDate, endDate },
+        filters: { keyword, searchType, agency_cd, startDate, endDate, testFilter },
         stats,
         parseMoney,
         dbStatus
@@ -136,6 +138,14 @@ const activationController = {
       // 2. MySQL 대량 삽입 (트랜잭션 실행)
       const result = await ActivationModel.bulkInsertActivations(logs);
 
+      // 3. 개통 고객 전체를 회원 테이블(app_user)에 자동 동기화 (미가입 'N' 기본값, 기존 앱 가입자 보존)
+      let userSyncInfo = { syncedCount: 0, totalUnique: 0 };
+      try {
+        userSyncInfo = await UserModel.syncUsersFromActivations(logs);
+      } catch (syncErr) {
+        console.warn('개통 고객 회원 테이블 자동 동기화 중 경고:', syncErr.message);
+      }
+
       // sys_config에 개통정보 최근 업로드 일시 기록
       try {
         await SystemModel.recordUploadTime('OPEN_EXCEL');
@@ -151,8 +161,9 @@ const activationController = {
         success: true,
         totalParsed: logs.length,
         affectedRows: result.affectedRows,
+        syncedUsers: userSyncInfo.totalUnique || 0,
         errors: errors.slice(0, 5),
-        message: `총 ${logs.length}건의 개통 데이터가 성공적으로 등록되었습니다.`
+        message: `총 ${logs.length}건의 개통 데이터가 등록되었으며, 개통 고객 ${userSyncInfo.totalUnique || 0}명이 회원 목록에 자동 동기화되었습니다.`
       });
     } catch (err) {
       console.error('개통 엑셀 업로드 처리 중 예외 발생:', err.message);
@@ -256,6 +267,68 @@ const activationController = {
     } catch (err) {
       console.error('개통 전체 삭제 오류:', err);
       return res.status(500).json({ success: false, message: '초기화 처리 중 오류: ' + err.message });
+    }
+  },
+
+  /**
+   * 단발성 과거 데이터 마이그레이션 엑셀 업로드 (기존 정규 업로드와 분리)
+   */
+  async migratePastExcel(req, res) {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: '업로드된 엑셀 파일이 없습니다.' });
+    }
+
+    const filePath = req.file.path;
+    const defaultYear = parseInt(req.body.defaultYear, 10) || new Date().getFullYear();
+
+    try {
+      const { migrateExcelFile } = require('../scripts/migratePastSalesExcel');
+      const result = await migrateExcelFile(filePath, { defaultYear, dryRun: false });
+
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      return res.status(result.success ? 200 : 400).json(result);
+    } catch (err) {
+      console.error('단발성 과거 엑셀 이관 오류:', err.message);
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      return res.status(500).json({
+        success: false,
+        message: '과거 데이터 이관 중 오류가 발생했습니다: ' + err.message,
+        detail: err.failedData || null
+      });
+    }
+  },
+
+  /**
+   * 테스트 더미 데이터 1건 생성 (test_yn = 'Y')
+   */
+  async createTestDummy(req, res) {
+    try {
+      const created = await ActivationModel.createTestDummy(req.body || {});
+      return res.json({
+        success: true,
+        data: created,
+        message: `테스트 더미 데이터(${created.cust_nm} / ${created.phone_num})가 생성되었습니다.`
+      });
+    } catch (err) {
+      console.error('테스트 더미 생성 오류:', err);
+      return res.status(500).json({ success: false, message: '테스트 더미 생성 실패: ' + err.message });
+    }
+  },
+
+  /**
+   * 테스트 더미 데이터 일괄 삭제 (test_yn = 'Y')
+   */
+  async clearTestDummies(req, res) {
+    try {
+      const result = await ActivationModel.clearTestDummies();
+      return res.json({
+        success: true,
+        ...result,
+        message: `테스트 더미 데이터가 정리되었습니다. (개통 ${result.deletedActivations}건, 회원 ${result.deletedUsers}건 삭제)`
+      });
+    } catch (err) {
+      console.error('테스트 더미 삭제 오류:', err);
+      return res.status(500).json({ success: false, message: '테스트 더미 삭제 실패: ' + err.message });
     }
   }
 };

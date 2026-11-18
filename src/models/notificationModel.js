@@ -1,288 +1,259 @@
+const fs = require('fs');
+const path = require('path');
 const db = require('../config/db');
 
-// 인메모리 Fallback 템플릿 목록 (DB 미연결 시)
-let mockSmsTemplates = [
-  {
-    id: 1,
-    template_code: 'SMS_OPEN_WELCOME',
-    template_name: '개통 당일 가입 감사 인사',
-    msg_type: 'LMS',
-    condition_type: 'D_DAY',
-    condition_days: 0,
-    condition_desc: '개통일 기준 D-Day (당일 즉시)',
-    send_cycle: 'REALTIME',
-    send_cycle_desc: '실시간 즉시 발송',
-    send_time: '즉시',
-    target_category: '전체 (신규/기변/번이)',
-    title: '[KT몰] 개통을 진심으로 축하드립니다',
-    content: '[KT몰] #{고객명}님, 개통이 정상 완료되었습니다.\n\n- 고객명: #{고객명}\n- 단말기명: #{단말기명}\n- 개통일자: #{개통일자}\n- 개통번호: #{개통번호}\n- 최종할부원금: #{할부원금}원\n\n초기 불량 교환은 14일 이내 가능하며, 문의사항은 고객센터(1588-0000)로 연락 주시기 바랍니다.\n이용해 주셔서 대단히 감사합니다.',
-    variables: ['#{고객명}', '#{단말기명}', '#{개통일자}', '#{개통번호}', '#{할부원금}'],
-    use_yn: 'Y',
-    updated_at: '2026-11-06 10:00:00'
-  },
-  {
-    id: 2,
-    template_code: 'SMS_CARE_D3',
-    template_name: '개통 3일차 안심 케어 및 통화품질 점검',
-    msg_type: 'SMS',
-    condition_type: 'AFTER_D',
-    condition_days: 3,
-    condition_desc: '개통일 기준 D+3일',
-    send_cycle: 'DAILY',
-    send_cycle_desc: '매일 정기 발송',
-    send_time: '10:30',
-    target_category: '전체',
-    title: '',
-    content: '[KT몰] #{고객명}님, 새 단말기(#{단말기명}) 사용에 불편한 점은 없으신가요? 개통 3일차 안심 케어 센터: 1588-0000',
-    variables: ['#{고객명}', '#{단말기명}'],
-    use_yn: 'Y',
-    updated_at: '2026-11-06 10:00:00'
-  },
-  {
-    id: 3,
-    template_code: 'SMS_PLAN_D100',
-    template_name: '개통 100일차 요금제 및 부가서비스 변경 안내',
-    msg_type: 'LMS',
-    condition_type: 'AFTER_D',
-    condition_days: 100,
-    condition_desc: '개통일 기준 D+100일',
-    send_cycle: 'DAILY',
-    send_cycle_desc: '매일 정기 발송',
-    send_time: '11:00',
-    target_category: '기기변경, 번호이동',
-    title: '[KT몰] 요금제 자유 변경 기간 안내',
-    content: '[KT몰] #{고객명}님 안녕하세요.\n개통 100일이 경과하여 개통 시 가입하신 의무 요금제 및 유료 부가서비스를 위약금 없이 자유롭게 변경하실 수 있습니다.\n\n▶ 추천 맞춤 요금제 확인: m.kt.com/plan\n▶ 고객 지원 센터: 1588-0000',
-    variables: ['#{고객명}'],
-    use_yn: 'Y',
-    updated_at: '2026-11-06 10:00:00'
-  },
-  {
-    id: 4,
-    template_code: 'SMS_EXPIRE_D30',
-    template_name: '약정 만료 30일 전 기변 우대 혜택 안내',
-    msg_type: 'LMS',
-    condition_type: 'BEFORE_D',
-    condition_days: 30,
-    condition_desc: '약정 24개월 만료 D-30일',
-    send_cycle: 'WEEKLY',
-    send_cycle_desc: '매주 월요일 정기 발송',
-    send_time: '14:00',
-    target_category: '전체',
-    title: '[KT몰] 약정 만료 사전 안내 및 VIP 특별 혜택',
-    content: '[KT몰] #{고객명}님, 현재 이용 중이신 단말기(#{단말기명})의 약정이 약 30일 후 만료 예정입니다.\n\n재약정 및 최신 단말기 기기변경 시 VIP 회원 전용 추가 지원금 혜택을 제공해 드립니다.\n- 전담 상담원 직통: 1588-0000',
-    variables: ['#{고객명}', '#{단말기명}'],
-    use_yn: 'Y',
-    updated_at: '2026-11-06 10:00:00'
-  }
-];
+// 인메모리 Fallback 문자 템플릿 목록 (DB 미연결 시)
+let mockSmsTemplates = [];
 
-// 개통일 기준 타겟팅 샘플 고객 목록 (183일 이상 경과 고객 기본 예시 포함 - 통신사 비할당 안전 가상번호 010-0000-xxxx 적용)
-const mockTargetRecipients = [
-  {
-    id: 1001,
-    cust_nm: '정미영',
-    phone_num: '010-0000-0001',
-    opening_dt: '2026-04-12',
-    elapsed_days: 211,
-    model_nm: '갤럭시 S25 Ultra 512GB',
-    plan_nm: '5G 초이스 프리미엄',
-    installment_principal: 650000,
-    join_category: '기기변경',
-    agency_cd: 'AG-KT-102',
-    memo: '개통 6개월차 의무요금제 만료 대상자'
-  },
-  {
-    id: 1002,
-    cust_nm: '김태호',
-    phone_num: '010-0000-0002',
-    opening_dt: '2026-04-20',
-    elapsed_days: 203,
-    model_nm: 'iPhone 16 Pro 256GB',
-    plan_nm: '5G 스페셜',
-    installment_principal: 820000,
-    join_category: '번호이동',
-    agency_cd: 'AG-KT-105',
-    memo: '선택약정 유지 중'
-  },
-  {
-    id: 1003,
-    cust_nm: '이영희',
-    phone_num: '010-0000-0003',
-    opening_dt: '2026-05-02',
-    elapsed_days: 191,
-    model_nm: '갤럭시 Z플립6 256GB',
-    plan_nm: '5G 베이직',
-    installment_principal: 450000,
-    join_category: '신규가입',
-    agency_cd: 'AG-KT-101',
-    memo: '부가서비스 해지 가능 시점'
-  },
-  {
-    id: 1004,
-    cust_nm: '박지훈',
-    phone_num: '010-0000-0004',
-    opening_dt: '2026-03-15',
-    elapsed_days: 239,
-    model_nm: '갤럭시 S24 Plus',
-    plan_nm: '5G 슬림',
-    installment_principal: 380000,
-    join_category: '기기변경',
-    agency_cd: 'AG-KT-103',
-    memo: '우수고객 단말기 케어'
-  },
-  {
-    id: 1005,
-    cust_nm: '최수진',
-    phone_num: '010-0000-0005',
-    opening_dt: '2026-04-05',
-    elapsed_days: 218,
-    model_nm: 'iPhone 15 128GB',
-    plan_nm: 'LTE 데이터 ON 비디오',
-    installment_principal: 290000,
-    join_category: '번호이동',
-    agency_cd: 'AG-KT-108',
-    memo: '의무기간 경과 알림'
-  },
-  {
-    id: 1006,
-    cust_nm: '강민우',
-    phone_num: '010-0000-0006',
-    opening_dt: '2026-05-08',
-    elapsed_days: 185,
-    model_nm: '갤럭시 A35 5G',
-    plan_nm: '5G 세이브',
-    installment_principal: 150000,
-    join_category: '신규가입',
-    agency_cd: 'AG-KT-102',
-    memo: '183일 의무요금 만료'
-  },
-  {
-    id: 1007,
-    cust_nm: '윤서아',
-    phone_num: '010-0000-0007',
-    opening_dt: '2026-03-28',
-    elapsed_days: 226,
-    model_nm: '갤럭시 S25 256GB',
-    plan_nm: '5G 스페셜',
-    installment_principal: 590000,
-    join_category: '기기변경',
-    agency_cd: 'AG-KT-104',
-    memo: '가족결합 할인 적용 고객'
-  },
-  {
-    id: 1008,
-    cust_nm: '한상철',
-    phone_num: '010-0000-0008',
-    opening_dt: '2026-04-18',
-    elapsed_days: 205,
-    model_nm: 'iPhone 16 Plus 128GB',
-    plan_nm: '5G 프리미엄',
-    installment_principal: 740000,
-    join_category: '번호이동',
-    agency_cd: 'AG-KT-106',
-    memo: '요금제 자유변경 권한 부여'
-  },
-  {
-    id: 1009,
-    cust_nm: '오지은',
-    phone_num: '010-0000-0009',
-    opening_dt: '2026-05-05',
-    elapsed_days: 188,
-    model_nm: '갤럭시 Z폴드6 512GB',
-    plan_nm: '5G 슈퍼플랜 베이직',
-    installment_principal: 1120000,
-    join_category: '기기변경',
-    agency_cd: 'AG-KT-101',
-    memo: 'VIP 프리미엄 케어'
-  },
-  {
-    id: 1010,
-    cust_nm: '배현우',
-    phone_num: '010-0000-0010',
-    opening_dt: '2026-02-14',
-    elapsed_days: 268,
-    model_nm: '갤럭시 S24 Ultra',
-    plan_nm: '5G 프리미엄',
-    installment_principal: 720000,
-    join_category: '신규가입',
-    agency_cd: 'AG-KT-105',
-    memo: '장기 유지 우수 고객'
-  },
-  {
-    id: 1011,
-    cust_nm: '신예진',
-    phone_num: '010-0000-0011',
-    opening_dt: '2026-04-25',
-    elapsed_days: 198,
-    model_nm: 'iPhone 16 128GB',
-    plan_nm: '5G 심플 110GB',
-    installment_principal: 610000,
-    join_category: '번호이동',
-    agency_cd: 'AG-KT-107',
-    memo: '개통 183일 경과'
-  },
-  {
-    id: 1012,
-    cust_nm: '임도윤',
-    phone_num: '010-0000-0012',
-    opening_dt: '2026-05-09',
-    elapsed_days: 184,
-    model_nm: '갤럭시 S25 256GB',
-    plan_nm: '5G 스페셜',
-    installment_principal: 580000,
-    join_category: '기기변경',
-    agency_cd: 'AG-KT-102',
-    memo: '183일 경과 기준 충족'
-  }
-];
+// 인메모리 Fallback 알림톡 템플릿 목록
+let mockAlimtalkTemplates = [];
+
+// 인메모리 Fallback 배치 실행 로그
+let mockBatchLogs = [];
+
+// 인메모리 Fallback 타겟팅 고객 목록
+const mockTargetRecipients = [];
 
 // 인메모리 Fallback 발송 이력 목록 (DB 미연결 시)
-let mockSmsLogs = [
-  {
-    id: 1,
-    msg_type: 'SMS',
-    sender_phone: '1588-0000',
-    receiver_name: '김영희',
-    receiver_phone: '010-0000-0003',
-    title: '-',
-    content: '[KT몰] 김영희님, 새 단말기(갤럭시 Z플립6) 개통 3일차 안심 케어 센터: 1588-0000',
-    template_code: 'SMS_CARE_D3',
-    reservation_dt: null,
-    status: 'SUCCESS',
-    status_desc: '정상 발송 완료 (안전 시뮬레이션)',
-    result_code: '1',
-    msg_id: 'ALIGO_100234',
-    carrier: 'SKT',
-    is_test: 'Y',
-    sent_at: '2026-11-06 10:30:10',
-    created_at: '2026-11-06 10:30:10'
-  },
-  {
-    id: 2,
-    msg_type: 'LMS',
-    sender_phone: '1588-0000',
-    receiver_name: '이철수',
-    receiver_phone: '010-0000-0007',
-    title: '[KT몰] 요금제 자유 변경 기간 안내',
-    content: '[KT몰] 이철수님 안녕하세요.\n개통 100일이 경과하여 개통 시 가입하신 의무 요금제를 자유롭게 변경하실 수 있습니다.',
-    template_code: 'SMS_PLAN_D100',
-    reservation_dt: null,
-    status: 'SUCCESS',
-    status_desc: '정상 발송 완료 (안전 시뮬레이션)',
-    result_code: '1',
-    msg_id: 'ALIGO_100235',
-    carrier: 'LGU+',
-    is_test: 'Y',
-    sent_at: '2026-11-06 11:00:05',
-    created_at: '2026-11-06 11:00:05'
-  }
-];
+let mockSmsLogs = [];
 
 let tablesInitialized = false;
 
 const NotificationModel = {
+  _lastAlimtalkSyncDt: null,
+
   /**
-   * sms_log, sms_template 테이블 및 sys_config 초기화
+   * 알림톡 승인 템플릿 마지막 동기화(업데이트) 일시 기록 및 조회
+   */
+  async recordAlimtalkSyncTime() {
+    const pad = (n) => String(n).padStart(2, '0');
+    const now = new Date();
+    const dtStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    this._lastAlimtalkSyncDt = dtStr;
+    if (db.getDbStatus().connected) {
+      try {
+        await db.query(`
+          INSERT INTO sys_config (group_code, item_code, item_name, item_value, description, sort_order, use_yn)
+          VALUES ('UPLOAD_META', 'ALIMTALK_SYNC', '알림톡 템플릿 최근 동기화 일시', ?, 'SureBiz 승인 템플릿 최근 동기화 완료 일시', 3, 'Y')
+          ON DUPLICATE KEY UPDATE item_value = VALUES(item_value), updated_at = NOW()
+        `, [dtStr]);
+      } catch (e) {}
+    }
+    return dtStr;
+  },
+
+  async getAlimtalkLastSyncTime() {
+    await this.initTables();
+    if (db.getDbStatus().connected) {
+      try {
+        const [cfgRows] = await db.query(
+          "SELECT item_value FROM sys_config WHERE group_code = 'UPLOAD_META' AND item_code = 'ALIMTALK_SYNC' LIMIT 1"
+        );
+        if (cfgRows && cfgRows.length > 0 && cfgRows[0].item_value && cfgRows[0].item_value !== '-') {
+          return cfgRows[0].item_value;
+        }
+        const [maxRows] = await db.query(
+          "SELECT DATE_FORMAT(MAX(updated_at), '%Y-%m-%d %H:%i:%s') AS maxDt FROM alimtalk_template"
+        );
+        if (maxRows && maxRows.length > 0 && maxRows[0].maxDt) {
+          return maxRows[0].maxDt;
+        }
+      } catch (e) {}
+    }
+    return this._lastAlimtalkSyncDt || '-';
+  },
+
+  _condMap: {},
+
+  /**
+   * 공통 설정(sys_config)의 SEND_CONDITION 그룹 목록 조회 및 캐시 갱신
+   */
+  async getSendConditions() {
+    try {
+      const SystemModel = require('./systemModel');
+      const rows = await SystemModel.getAllConfigs({ group_code: 'SEND_CONDITION' });
+      const activeRows = (rows || []).filter(r => r.use_yn !== 'N');
+      const map = {};
+      activeRows.forEach(r => {
+        map[r.item_code] = r;
+      });
+      this._condMap = map;
+      return activeRows;
+    } catch (e) {
+      return [];
+    }
+  },
+
+  /**
+   * 발송 조건 기준 한글 요약문 생성 헬퍼 (공통코드 SEND_CONDITION 연동)
+   */
+  formatConditionDesc(conditionType = 'D_DAY', conditionDays = 0) {
+    const days = parseInt(conditionDays, 10) || 0;
+    const customCfg = this._condMap && this._condMap[conditionType];
+    if (customCfg && customCfg.item_name) {
+      const rawName = String(customCfg.item_name);
+      const effectiveDays = days > 0 ? days : (parseInt(customCfg.item_value, 10) || 0);
+      if (rawName.includes('N')) {
+        return rawName.replace(/D\+N|D-N|N/g, String(effectiveDays));
+      }
+      if (conditionType === 'APP_UNJOINED' && days > 0) {
+        return `${rawName} (개통 ${days}일 경과)`;
+      }
+      return rawName;
+    }
+    switch (conditionType) {
+      case 'D_DAY':
+        return '개통 당일';
+      case 'AFTER_D':
+        return `개통 후 ${days}일차`;
+      case 'AFTER_OVER':
+      case 'AFTER_183D':
+        return `개통 후 ${days || 183}일 이상 경과`;
+      case 'BEFORE_D':
+        return `약정 만료 ${days || 30}일 전`;
+      case 'APP_UNJOINED':
+        return days > 0 ? `어플 미가입 (개통 ${days}일 경과)` : '어플 미가입 고객 전체';
+      case 'ALL':
+        return '전체 개통 고객';
+      default:
+        return conditionType || '개통 조건 지정';
+    }
+  },
+
+  /**
+   * 스케줄 아이템의 다음 실행 예정 일시, 가동 상태, 야간 발송 경고 여부 등 계산
+   * (말일 28/29/30/31일 보정 포함)
+   */
+  computeScheduleMeta(item) {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+    const startDate = item.start_date || todayStr;
+    const endDate = item.end_date || null;
+    const sendCycle = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(item.send_cycle) ? item.send_cycle : 'DAILY';
+    const rawTimeStr = String(item.send_time || '10:00');
+    const timeSlots = rawTimeStr
+      .split(',')
+      .map(s => s.trim())
+      .filter(s => /^\d{2}:(00|30)$/.test(s))
+      .sort();
+    if (timeSlots.length === 0) timeSlots.push('10:00');
+    const sendTime = timeSlots.join(', ');
+    const [hh, mm] = timeSlots[0].split(':').map(Number);
+
+    // 야간 광고성 문자 제한 시간대 체크 (21:00 ~ 익일 07:30)
+    const isNightTime = timeSlots.some(ts => {
+      const h = Number(ts.split(':')[0]);
+      return h >= 21 || h < 8;
+    });
+
+    // 상태 판별: PAUSED(중지), EXPIRED(기간만료), UPCOMING(시작대기), ACTIVE(가동중)
+    let scheduleStatus = 'ACTIVE';
+    if (item.use_yn !== 'Y') {
+      scheduleStatus = 'PAUSED';
+    } else if (endDate && endDate < todayStr) {
+      scheduleStatus = 'EXPIRED';
+    } else if (startDate > todayStr) {
+      scheduleStatus = 'UPCOMING';
+    }
+
+    // 다음 실행 예정 시각 계산 (다중 시각 슬롯 및 윤년/말일 보정 포함)
+    let nextRunStr = '-';
+    if (scheduleStatus === 'ACTIVE' || scheduleStatus === 'UPCOMING') {
+      const baseDate = startDate > todayStr ? new Date(`${startDate}T00:00:00`) : new Date(now);
+      const getLastDayOfMonth = (y, mZero) => new Date(y, mZero + 1, 0).getDate();
+      const weekdays = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+      const detail = item.cycle_detail || '';
+
+      const calcNextForSlot = (slotHh, slotMm) => {
+        let cand = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), slotHh, slotMm, 0, 0);
+        if (sendCycle === 'DAILY') {
+          if (cand <= now) cand.setDate(cand.getDate() + 1);
+        } else if (sendCycle === 'WEEKLY') {
+          const wMatch = detail.match(/(일요일|월요일|화요일|수요일|목요일|금요일|토요일)/);
+          const targetDow = wMatch ? weekdays.indexOf(wMatch[1]) : 1;
+          while (cand.getDay() !== targetDow || cand <= now) {
+            cand.setDate(cand.getDate() + 1);
+          }
+        } else if (sendCycle === 'MONTHLY') {
+          const isLast = detail.includes('말일') || detail.includes('LAST');
+          const dMatch = detail.match(/(\d+)일/);
+          const reqDay = dMatch ? parseInt(dMatch[1], 10) : 1;
+          for (let offset = 0; offset < 14; offset++) {
+            const y = baseDate.getFullYear();
+            const m = baseDate.getMonth() + offset;
+            const actualYear = new Date(y, m, 1).getFullYear();
+            const actualMonth = new Date(y, m, 1).getMonth();
+            const maxDay = getLastDayOfMonth(actualYear, actualMonth);
+            const clampedDay = isLast ? maxDay : Math.min(reqDay, maxDay);
+            const testDt = new Date(actualYear, actualMonth, clampedDay, slotHh, slotMm, 0, 0);
+            if (testDt > now) {
+              cand = testDt;
+              break;
+            }
+          }
+        } else if (sendCycle === 'YEARLY') {
+          const mMatch = detail.match(/(\d+)월/);
+          const dMatch = detail.match(/(\d+)일/);
+          const isLast = detail.includes('말일') || detail.includes('LAST');
+          const reqMonthZero = mMatch ? Math.max(0, Math.min(11, parseInt(mMatch[1], 10) - 1)) : 0;
+          const reqDay = dMatch ? parseInt(dMatch[1], 10) : 1;
+          for (let yOffset = 0; yOffset < 3; yOffset++) {
+            const targetYear = baseDate.getFullYear() + yOffset;
+            const maxDay = getLastDayOfMonth(targetYear, reqMonthZero);
+            const clampedDay = isLast ? maxDay : Math.min(reqDay, maxDay);
+            const testDt = new Date(targetYear, reqMonthZero, clampedDay, slotHh, slotMm, 0, 0);
+            if (testDt > now) {
+              cand = testDt;
+              break;
+            }
+          }
+        }
+        return cand;
+      };
+
+      const candidates = timeSlots.map(ts => {
+        const [sHh, sMm] = ts.split(':').map(Number);
+        return calcNextForSlot(sHh, sMm);
+      }).sort((a, b) => a.getTime() - b.getTime());
+
+      const candidate = candidates[0];
+      const candDateStr = `${candidate.getFullYear()}-${pad(candidate.getMonth() + 1)}-${pad(candidate.getDate())}`;
+      if (endDate && candDateStr > endDate) {
+        nextRunStr = '기간 만료 예정';
+      } else {
+        nextRunStr = `${candDateStr} ${pad(candidate.getHours())}:${pad(candidate.getMinutes())}`;
+      }
+    }
+
+    // 주기 라벨
+    let cycleBadge = '매일';
+    if (sendCycle === 'WEEKLY') {
+      cycleBadge = `매주 ${item.cycle_detail || '월요일'}`;
+    } else if (sendCycle === 'MONTHLY') {
+      cycleBadge = `매월 ${item.cycle_detail || '1일'}`;
+    } else if (sendCycle === 'YEARLY') {
+      cycleBadge = `매년 ${item.cycle_detail || '1월 1일'}`;
+    }
+
+    return {
+      ...item,
+      send_cycle: sendCycle,
+      send_time: sendTime,
+      condition_desc: item.condition_desc || this.formatConditionDesc(item.condition_type, item.condition_days),
+      cycle_badge: cycleBadge,
+      period_badge: `${startDate} ~ ${endDate || '무기한'}`,
+      schedule_status: scheduleStatus,
+      next_run_at: nextRunStr,
+      is_night_time: isNightTime,
+      testmode_yn: item.testmode_yn || 'Y',
+      dup_prevent_days: item.dup_prevent_days !== undefined ? item.dup_prevent_days : 30
+    };
+  },
+
+  /**
+   * sms_log, sms_template, alimtalk_template, notification_schedule, notification_batch_log 초기화
    */
   async initTables() {
     if (tablesInitialized) return;
@@ -307,6 +278,8 @@ const NotificationModel = {
           msg_id VARCHAR(50) DEFAULT NULL,
           carrier VARCHAR(30) DEFAULT NULL,
           is_test CHAR(1) DEFAULT 'N',
+          send_source VARCHAR(20) DEFAULT 'MANUAL',
+          schedule_id INT DEFAULT NULL,
           sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           INDEX idx_sent_at (sent_at),
@@ -314,6 +287,20 @@ const NotificationModel = {
           INDEX idx_status (status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
       `);
+
+      // sms_log 추가 컬럼 무중단 마이그레이션
+      const logExtraCols = [
+        { name: 'send_source', ddl: "VARCHAR(20) DEFAULT 'MANUAL' AFTER is_test" },
+        { name: 'schedule_id', ddl: 'INT DEFAULT NULL AFTER send_source' }
+      ];
+      for (const col of logExtraCols) {
+        try {
+          const [colRows] = await db.query(`SHOW COLUMNS FROM sms_log LIKE '${col.name}'`);
+          if (colRows.length === 0) {
+            await db.query(`ALTER TABLE sms_log ADD COLUMN ${col.name} ${col.ddl}`);
+          }
+        } catch (e) {}
+      }
 
       // 2. sms_template 테이블 생성
       await db.query(`
@@ -325,13 +312,21 @@ const NotificationModel = {
           condition_type VARCHAR(30) DEFAULT 'D_DAY',
           condition_days INT DEFAULT 0,
           condition_desc VARCHAR(100) DEFAULT NULL,
+          start_date VARCHAR(20) DEFAULT NULL,
+          end_date VARCHAR(20) DEFAULT NULL,
           send_cycle VARCHAR(30) DEFAULT 'DAILY',
+          cycle_detail VARCHAR(50) DEFAULT NULL,
           send_cycle_desc VARCHAR(100) DEFAULT NULL,
           send_time VARCHAR(20) DEFAULT '10:00',
           target_category VARCHAR(100) DEFAULT '전체',
           title VARCHAR(150) DEFAULT '',
           content TEXT NOT NULL,
           variables JSON DEFAULT NULL,
+          filter_json JSON DEFAULT NULL,
+          testmode_yn CHAR(1) NOT NULL DEFAULT 'Y',
+          dup_prevent_days INT DEFAULT 30,
+          last_run_at DATETIME DEFAULT NULL,
+          last_run_status VARCHAR(100) DEFAULT NULL,
           use_yn CHAR(1) NOT NULL DEFAULT 'Y',
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -340,46 +335,166 @@ const NotificationModel = {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
       `);
 
-      // 3. 템플릿 초기 시딩 (비어있는 경우)
-      const [tplCountRows] = await db.query('SELECT COUNT(*) as cnt FROM sms_template');
-      if (tplCountRows[0].cnt === 0) {
-        for (const t of mockSmsTemplates) {
-          await db.query(`
-            INSERT INTO sms_template 
-              (template_code, template_name, msg_type, condition_type, condition_days, condition_desc, send_cycle, send_cycle_desc, send_time, target_category, title, content, variables, use_yn)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `, [
-            t.template_code,
-            t.template_name,
-            t.msg_type,
-            t.condition_type,
-            t.condition_days,
-            t.condition_desc,
-            t.send_cycle,
-            t.send_cycle_desc,
-            t.send_time,
-            t.target_category,
-            t.title,
-            t.content,
-            JSON.stringify(t.variables),
-            t.use_yn
-          ]);
-        }
+      // 기존 sms_template 테이블에 발송 기간, 주기 상세, 배치 상태 컬럼 무중단 추가
+      const extraCols = [
+        { name: 'start_date', ddl: 'VARCHAR(20) DEFAULT NULL AFTER condition_desc' },
+        { name: 'end_date', ddl: 'VARCHAR(20) DEFAULT NULL AFTER start_date' },
+        { name: 'cycle_detail', ddl: 'VARCHAR(50) DEFAULT NULL AFTER send_cycle' },
+        { name: 'filter_json', ddl: 'JSON DEFAULT NULL AFTER variables' },
+        { name: 'testmode_yn', ddl: "CHAR(1) NOT NULL DEFAULT 'Y' AFTER filter_json" },
+        { name: 'dup_prevent_days', ddl: 'INT DEFAULT 30 AFTER testmode_yn' },
+        { name: 'last_run_at', ddl: 'DATETIME DEFAULT NULL AFTER dup_prevent_days' },
+        { name: 'last_run_status', ddl: 'VARCHAR(100) DEFAULT NULL AFTER last_run_at' }
+      ];
+      for (const col of extraCols) {
+        try {
+          const [colRows] = await db.query(`SHOW COLUMNS FROM sms_template LIKE '${col.name}'`);
+          if (colRows.length === 0) {
+            await db.query(`ALTER TABLE sms_template ADD COLUMN ${col.name} ${col.ddl}`);
+          }
+        } catch (e) {}
       }
 
-      // 4. sys_config 에 ALIGO_CONFIG 초기 설정 확인 및 추가
-      const aligoDefaults = [
-        { item_code: 'API_KEY', item_name: 'Aligo API Key', item_value: process.env.ALIGO_API_KEY || '', description: '알리고 문자 발송 API 키' },
-        { item_code: 'USER_ID', item_name: 'Aligo 계정 ID', item_value: process.env.ALIGO_USER_ID || '', description: '알리고 사이트 가입 계정 아이디' },
-        { item_code: 'SENDER', item_name: '발신 번호', item_value: process.env.ALIGO_SENDER || '', description: '알리고에 사전 인증 등록된 발신번호' },
-        { item_code: 'TESTMODE_YN', item_name: '테스트모드 여부', item_value: process.env.ALIGO_TESTMODE || 'Y', description: 'Y: 테스트모드 (건수 미차감), N: 실제 발송' }
-      ];
+      // 3. alimtalk_template 테이블 생성 (알림톡 템플릿 및 배치 연동)
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS alimtalk_template (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          template_code VARCHAR(50) NOT NULL UNIQUE,
+          template_name VARCHAR(100) NOT NULL,
+          kakao_code VARCHAR(60) DEFAULT NULL,
+          kakao_status VARCHAR(30) DEFAULT '승인완료',
+          condition_type VARCHAR(30) DEFAULT 'D_DAY',
+          condition_days INT DEFAULT 0,
+          condition_desc VARCHAR(100) DEFAULT NULL,
+          start_date VARCHAR(20) DEFAULT NULL,
+          end_date VARCHAR(20) DEFAULT NULL,
+          send_cycle VARCHAR(30) DEFAULT 'DAILY',
+          cycle_detail VARCHAR(50) DEFAULT '매일',
+          send_cycle_desc VARCHAR(100) DEFAULT NULL,
+          send_time VARCHAR(20) DEFAULT '10:00',
+          target_category VARCHAR(100) DEFAULT '전체',
+          title VARCHAR(150) DEFAULT '',
+          content TEXT NOT NULL,
+          buttons JSON DEFAULT NULL,
+          variables JSON DEFAULT NULL,
+          filter_json JSON DEFAULT NULL,
+          testmode_yn CHAR(1) NOT NULL DEFAULT 'Y',
+          fallback_sms_yn CHAR(1) NOT NULL DEFAULT 'N',
+          dup_prevent_days INT DEFAULT 30,
+          last_run_at DATETIME DEFAULT NULL,
+          last_run_status VARCHAR(100) DEFAULT NULL,
+          use_yn CHAR(1) NOT NULL DEFAULT 'Y',
+          source_created_at VARCHAR(30) DEFAULT NULL,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          INDEX idx_kat_code (template_code),
+          INDEX idx_kat_use (use_yn)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+      `);
 
-      for (const def of aligoDefaults) {
-        await db.query(`
-          INSERT IGNORE INTO sys_config (group_code, item_code, item_name, item_value, description, sort_order, use_yn)
-          VALUES ('ALIGO_CONFIG', ?, ?, ?, ?, 1, 'Y')
-        `, [def.item_code, def.item_name, def.item_value, def.description]);
+      // alimtalk_template 무중단 마이그레이션 (source_created_at 컬럼 추가)
+      try {
+        const [colRows] = await db.query("SHOW COLUMNS FROM alimtalk_template LIKE 'source_created_at'");
+        if (colRows.length === 0) {
+          await db.query('ALTER TABLE alimtalk_template ADD COLUMN source_created_at VARCHAR(30) DEFAULT NULL AFTER use_yn');
+        }
+      } catch (e) {}
+
+      // 4. notification_schedule 통합 스케줄 마스터 테이블 생성
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS notification_schedule (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          channel_type VARCHAR(20) NOT NULL DEFAULT 'SMS',
+          template_id INT NOT NULL,
+          template_code VARCHAR(50) NOT NULL,
+          schedule_name VARCHAR(120) NOT NULL,
+          condition_type VARCHAR(30) DEFAULT 'D_DAY',
+          condition_days INT DEFAULT 0,
+          condition_desc VARCHAR(100) DEFAULT NULL,
+          filter_json JSON DEFAULT NULL,
+          start_date VARCHAR(20) DEFAULT NULL,
+          end_date VARCHAR(20) DEFAULT NULL,
+          send_cycle VARCHAR(30) DEFAULT 'DAILY',
+          cycle_detail VARCHAR(50) DEFAULT '매일',
+          send_cycle_desc VARCHAR(100) DEFAULT NULL,
+          send_time VARCHAR(20) DEFAULT '10:00',
+          dup_prevent_days INT DEFAULT 30,
+          testmode_yn CHAR(1) NOT NULL DEFAULT 'Y',
+          fallback_sms_yn CHAR(1) NOT NULL DEFAULT 'N',
+          use_yn CHAR(1) NOT NULL DEFAULT 'Y',
+          last_run_at DATETIME DEFAULT NULL,
+          last_run_status VARCHAR(100) DEFAULT NULL,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_channel_tpl (channel_type, template_code),
+          INDEX idx_sched_use (use_yn, send_time)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+      `);
+
+      // 5. notification_batch_log 배치 실행 이력 테이블 생성
+      await db.query(`
+        CREATE TABLE IF NOT EXISTS notification_batch_log (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          schedule_id INT DEFAULT NULL,
+          slot_key VARCHAR(50) DEFAULT NULL,
+          channel_type VARCHAR(20) NOT NULL DEFAULT 'SMS',
+          template_code VARCHAR(50) DEFAULT NULL,
+          template_name VARCHAR(120) DEFAULT NULL,
+          trigger_type VARCHAR(20) NOT NULL DEFAULT 'AUTO',
+          condition_summary VARCHAR(120) DEFAULT NULL,
+          target_count INT DEFAULT 0,
+          success_count INT DEFAULT 0,
+          fail_count INT DEFAULT 0,
+          is_test CHAR(1) DEFAULT 'Y',
+          status VARCHAR(20) DEFAULT 'SUCCESS',
+          result_summary VARCHAR(255) DEFAULT NULL,
+          executed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          INDEX idx_batch_exec (executed_at),
+          INDEX idx_slot_key (schedule_id, slot_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+      `);
+
+      // 6. 기존 더미 알림톡/문자 템플릿 시딩 제거 (실제 등록/동기화 데이터만 유지)
+      await db.query("DELETE FROM alimtalk_template WHERE kakao_code LIKE 'KT_ALIM_2026_%'");
+
+      // 9. 기존 sys_config 에 저장되어 있던 Aligo / SureBiz 설정을 .env 로 1회 안전 이관 후 DB 내 민감 정보 정리
+      const envMigrationMap = {
+        ALIGO_CONFIG: {
+          API_KEY: 'ALIGO_API_KEY',
+          USER_ID: 'ALIGO_USER_ID',
+          SENDER: 'ALIGO_SENDER',
+          TESTMODE_YN: 'ALIGO_TESTMODE'
+        },
+        SUREBIZ_CONFIG: {
+          USERCODE: 'SUREBIZ_USERCODE',
+          DEPTCODE: 'SUREBIZ_DEPTCODE',
+          SECRET_KEY: 'SUREBIZ_SECRET_KEY',
+          YELLOWID_KEY: 'SUREBIZ_YELLOWID_KEY',
+          SENDER: 'SUREBIZ_SENDER',
+          ENDPOINT: 'SUREBIZ_ENDPOINT',
+          ENDPOINT_BACKUP: 'SUREBIZ_ENDPOINT_BACKUP',
+          TESTMODE_YN: 'SUREBIZ_TESTMODE',
+          RESEND_YN: 'SUREBIZ_RESEND_YN',
+          SAFETY_LOCK: 'SUREBIZ_SAFETY_LOCK'
+        }
+      };
+
+      const [legacyRows] = await db.query(
+        "SELECT group_code, item_code, item_value FROM sys_config WHERE group_code IN ('ALIGO_CONFIG', 'SUREBIZ_CONFIG')"
+      );
+      if (legacyRows && legacyRows.length > 0) {
+        const migratedEnv = {};
+        for (const r of legacyRows) {
+          const envKey = envMigrationMap[r.group_code]?.[r.item_code];
+          const val = String(r.item_value || '').replace(/[\r\n]/g, '').trim();
+          if (envKey && val && !process.env[envKey]) {
+            migratedEnv[envKey] = val;
+          }
+        }
+        if (Object.keys(migratedEnv).length > 0) {
+          this._persistEnvVars(migratedEnv);
+        }
+        await db.query("DELETE FROM sys_config WHERE group_code IN ('ALIGO_CONFIG', 'SUREBIZ_CONFIG')");
       }
 
       tablesInitialized = true;
@@ -389,88 +504,142 @@ const NotificationModel = {
   },
 
   /**
-   * Aligo 연동 설정 조회 (sys_config 우선, 없으면 .env fallback)
+   * Aligo 연동 설정 조회 (.env / process.env 단일 소스)
    */
   async getAligoConfig() {
     await this.initTables();
 
-    let config = {
+    return {
       apiKey: process.env.ALIGO_API_KEY || '',
       userId: process.env.ALIGO_USER_ID || '',
       sender: process.env.ALIGO_SENDER || '',
       testmodeYn: process.env.ALIGO_TESTMODE || 'Y'
     };
-
-    if (db.getDbStatus().connected) {
-      try {
-        const [rows] = await db.query("SELECT item_code, item_value FROM sys_config WHERE group_code = 'ALIGO_CONFIG'");
-        if (rows && rows.length > 0) {
-          rows.forEach(r => {
-            if (r.item_code === 'API_KEY' && r.item_value) config.apiKey = r.item_value;
-            if (r.item_code === 'USER_ID' && r.item_value) config.userId = r.item_value;
-            if (r.item_code === 'SENDER' && r.item_value) config.sender = r.item_value;
-            if (r.item_code === 'TESTMODE_YN' && r.item_value) config.testmodeYn = r.item_value;
-          });
-        }
-      } catch (err) {
-        console.error('getAligoConfig Error:', err.message);
-      }
-    }
-
-    return config;
   },
 
   /**
-   * Aligo 연동 설정 저장 (sys_config 테이블에 저장)
+   * .env 파일 및 process.env 동기화 공용 헬퍼
+   */
+  _persistEnvVars(envMap = {}) {
+    try {
+      const envPath = path.join(__dirname, '../../.env');
+      let envText = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf-8') : '';
+      for (const [k, v] of Object.entries(envMap)) {
+        const cleanVal = String(v || '').replace(/[\r\n]/g, '').trim();
+        process.env[k] = cleanVal;
+        const regex = new RegExp(`^${k}=.*$`, 'm');
+        if (regex.test(envText)) {
+          envText = envText.replace(regex, `${k}=${cleanVal}`);
+        } else {
+          envText += (envText.endsWith('\n') || envText === '' ? '' : '\n') + `${k}=${cleanVal}\n`;
+        }
+      }
+      fs.writeFileSync(envPath, envText, 'utf-8');
+    } catch (envErr) {
+      console.warn('.env 파일 업데이트 실패:', envErr.message);
+    }
+  },
+
+  /**
+   * Aligo 연동 설정 저장 (.env + process.env 단일 소스)
    */
   async saveAligoConfig({ apiKey, userId, sender, testmodeYn }) {
     await this.initTables();
+    const existing = await this.getAligoConfig();
+    const sanitizeEnv = (v) => String(v || '').replace(/[\r\n]/g, '').trim();
 
-    if (db.getDbStatus().connected) {
-      const items = [
-        { code: 'API_KEY', val: (apiKey || '').trim() },
-        { code: 'USER_ID', val: (userId || '').trim() },
-        { code: 'SENDER', val: (sender || '').trim() },
-        { code: 'TESTMODE_YN', val: (testmodeYn || 'Y').trim().toUpperCase() }
-      ];
+    const cleanApiKey = sanitizeEnv(apiKey) || existing.apiKey || '';
+    const cleanUserId = sanitizeEnv(userId) || existing.userId || '';
+    const cleanSender = sanitizeEnv(sender) || existing.sender || '';
+    const cleanTestmode = sanitizeEnv(testmodeYn || existing.testmodeYn || 'Y').toUpperCase();
 
-      for (const item of items) {
-        await db.query(`
-          INSERT INTO sys_config (group_code, item_code, item_name, item_value, sort_order, use_yn)
-          VALUES ('ALIGO_CONFIG', ?, ?, ?, 1, 'Y')
-          ON DUPLICATE KEY UPDATE item_value = VALUES(item_value)
-        `, [item.code, item.code, item.val]);
-      }
-      return { success: true };
-    }
-
-    // Mock Fallback
-    if (apiKey !== undefined) process.env.ALIGO_API_KEY = apiKey;
-    if (userId !== undefined) process.env.ALIGO_USER_ID = userId;
-    if (sender !== undefined) process.env.ALIGO_SENDER = sender;
-    if (testmodeYn !== undefined) process.env.ALIGO_TESTMODE = testmodeYn;
+    this._persistEnvVars({
+      ALIGO_API_KEY: cleanApiKey,
+      ALIGO_USER_ID: cleanUserId,
+      ALIGO_SENDER: cleanSender,
+      ALIGO_TESTMODE: cleanTestmode
+    });
 
     return { success: true };
   },
 
   /**
-   * 문자 템플릿 목록 조회
+   * 슈어비즈(SureBiz / SureM) 알림톡 연동 설정 조회 (.env / process.env 단일 소스)
+   */
+  async getSurebizConfig() {
+    await this.initTables();
+
+    return {
+      usercode: process.env.SUREBIZ_USERCODE || '',
+      deptcode: process.env.SUREBIZ_DEPTCODE || '',
+      secretKey: process.env.SUREBIZ_SECRET_KEY || process.env.SUREBIZ_DEPTCODE || '',
+      yellowidKey: process.env.SUREBIZ_YELLOWID_KEY || '',
+      sender: process.env.SUREBIZ_SENDER || '02-805-1999',
+      endpoint: process.env.SUREBIZ_ENDPOINT || 'https://rest.surem.com',
+      endpointBackup: process.env.SUREBIZ_ENDPOINT_BACKUP || 'https://gw.surem.com',
+      testmodeYn: process.env.SUREBIZ_TESTMODE || 'Y',
+      resendYn: process.env.SUREBIZ_RESEND_YN || 'N',
+      customerSafetyLock: process.env.SUREBIZ_SAFETY_LOCK || 'ON' // 고객 대상 실발송 차단 안전 가드 (기본 활성화)
+    };
+  },
+
+  /**
+   * 슈어비즈(SureBiz / SureM) 알림톡 연동 설정 저장 (.env + process.env 단일 소스)
+   */
+  async saveSurebizConfig({ usercode, deptcode, secretKey, yellowidKey, sender, endpoint, endpointBackup, testmodeYn, resendYn, customerSafetyLock }) {
+    await this.initTables();
+    const existing = await this.getSurebizConfig();
+    const sanitizeEnv = (v) => String(v || '').replace(/[\r\n]/g, '').trim();
+
+    const cleanUsercode = sanitizeEnv(usercode) || existing.usercode || '';
+    const cleanDeptcode = sanitizeEnv(deptcode) || existing.deptcode || '';
+    const cleanSecretKey = sanitizeEnv(secretKey) || existing.secretKey || cleanDeptcode || '';
+    const cleanYellowid = sanitizeEnv(yellowidKey) || existing.yellowidKey || '';
+    const cleanSender = sanitizeEnv(sender || existing.sender || '02-805-1999');
+    const cleanEndpoint = sanitizeEnv(endpoint || existing.endpoint || 'https://rest.surem.com');
+    const cleanEndpointBackup = sanitizeEnv(endpointBackup || existing.endpointBackup || 'https://gw.surem.com');
+    const cleanTestmode = sanitizeEnv(testmodeYn || existing.testmodeYn || 'Y').toUpperCase();
+    const cleanResend = sanitizeEnv(resendYn || existing.resendYn || 'N').toUpperCase();
+    const cleanSafetyLock = sanitizeEnv(customerSafetyLock || existing.customerSafetyLock || 'ON').toUpperCase();
+
+    this._persistEnvVars({
+      SUREBIZ_USERCODE: cleanUsercode,
+      SUREBIZ_DEPTCODE: cleanDeptcode,
+      SUREBIZ_SECRET_KEY: cleanSecretKey,
+      SUREBIZ_YELLOWID_KEY: cleanYellowid,
+      SUREBIZ_SENDER: cleanSender,
+      SUREBIZ_ENDPOINT: cleanEndpoint,
+      SUREBIZ_ENDPOINT_BACKUP: cleanEndpointBackup,
+      SUREBIZ_TESTMODE: cleanTestmode,
+      SUREBIZ_RESEND_YN: cleanResend,
+      SUREBIZ_SAFETY_LOCK: cleanSafetyLock
+    });
+
+    return { success: true };
+  },
+
+  /**
+   * 문자 템플릿 목록 조회 (스케줄 메타 정보 포함)
    */
   async getTemplates() {
     await this.initTables();
+    await this.getSendConditions();
 
     if (db.getDbStatus().connected) {
       try {
         const [rows] = await db.query(`
           SELECT 
             id, template_code, template_name, msg_type, condition_type, condition_days, condition_desc,
-            send_cycle, send_cycle_desc, send_time, target_category, title, content, variables, use_yn,
+            start_date, end_date, send_cycle, cycle_detail, send_cycle_desc, send_time, target_category,
+            title, content, variables, filter_json, testmode_yn, dup_prevent_days,
+            DATE_FORMAT(last_run_at, '%Y-%m-%d %H:%i:%s') as last_run_at, last_run_status, use_yn,
             DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s') as updated_at
           FROM sms_template
           ORDER BY id ASC
         `);
-        return rows.map(r => ({
+        return rows.map(r => this.computeScheduleMeta({
           ...r,
+          channel_type: r.msg_type || 'SMS',
           variables: typeof r.variables === 'string' ? JSON.parse(r.variables || '[]') : (r.variables || [])
         }));
       } catch (err) {
@@ -478,31 +647,125 @@ const NotificationModel = {
       }
     }
 
-    return mockSmsTemplates;
+    return mockSmsTemplates.map(r => this.computeScheduleMeta({
+      ...r,
+      channel_type: r.msg_type || 'SMS'
+    }));
+  },
+
+  /**
+   * 알림톡 템플릿 목록 조회 (스케줄 메타 정보 포함)
+   */
+  async getAlimtalkTemplates() {
+    await this.initTables();
+    await this.getSendConditions();
+
+    if (db.getDbStatus().connected) {
+      try {
+        const [rows] = await db.query(`
+          SELECT
+            id, template_code, template_name, kakao_code, kakao_status,
+            condition_type, condition_days, condition_desc,
+            start_date, end_date, send_cycle, cycle_detail, send_cycle_desc, send_time, target_category,
+            title, content, buttons, variables, filter_json, testmode_yn, fallback_sms_yn, dup_prevent_days,
+            DATE_FORMAT(last_run_at, '%Y-%m-%d %H:%i:%s') as last_run_at, last_run_status, use_yn,
+            source_created_at,
+            DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s') as updated_at
+          FROM alimtalk_template
+          ORDER BY COALESCE(source_created_at, '') DESC, id ASC
+        `);
+        return rows.map(r => this.computeScheduleMeta({
+          ...r,
+          channel_type: 'ALIMTALK',
+          buttons: typeof r.buttons === 'string' ? JSON.parse(r.buttons || '[]') : (r.buttons || []),
+          variables: typeof r.variables === 'string' ? JSON.parse(r.variables || '[]') : (r.variables || [])
+        }));
+      } catch (err) {
+        console.error('getAlimtalkTemplates Error:', err.message);
+      }
+    }
+
+    return [...mockAlimtalkTemplates]
+      .sort((a, b) => String(b.source_created_at || '').localeCompare(String(a.source_created_at || '')))
+      .map(r => this.computeScheduleMeta({
+        ...r,
+        channel_type: 'ALIMTALK'
+      }));
   },
 
   /**
    * 템플릿 단건 조회
    */
-  async getTemplateById(id) {
+  async getTemplateById(id, channel = 'SMS') {
     await this.initTables();
+    const isAlimtalk = channel === 'ALIMTALK';
 
     if (db.getDbStatus().connected) {
-      const [rows] = await db.query('SELECT * FROM sms_template WHERE id = ?', [id]);
+      const table = isAlimtalk ? 'alimtalk_template' : 'sms_template';
+      const [rows] = await db.query(`SELECT * FROM ${table} WHERE id = ?`, [id]);
       if (rows && rows.length > 0) {
         const r = rows[0];
-        return {
+        return this.computeScheduleMeta({
           ...r,
+          channel_type: isAlimtalk ? 'ALIMTALK' : (r.msg_type || 'SMS'),
+          buttons: typeof r.buttons === 'string' ? JSON.parse(r.buttons || '[]') : (r.buttons || []),
           variables: typeof r.variables === 'string' ? JSON.parse(r.variables || '[]') : (r.variables || [])
-        };
+        });
       }
       return null;
     }
-    return mockSmsTemplates.find(t => t.id === parseInt(id, 10)) || null;
+
+    const list = isAlimtalk ? mockAlimtalkTemplates : mockSmsTemplates;
+    const found = list.find(t => t.id === parseInt(id, 10));
+    return found ? this.computeScheduleMeta({ ...found, channel_type: isAlimtalk ? 'ALIMTALK' : (found.msg_type || 'SMS') }) : null;
   },
 
   /**
-   * 템플릿 저장 (신규 등록 또는 수정)
+   * 알림톡 템플릿 단건 조회 (ID, template_code, 또는 kakao_code 기준)
+   */
+  async getAlimtalkTemplateByCodeOrId({ id = null, templateCode = '' } = {}) {
+    await this.initTables();
+
+    if (db.getDbStatus().connected) {
+      try {
+        let rows = [];
+        if (id) {
+          const [r] = await db.query('SELECT * FROM alimtalk_template WHERE id = ?', [id]);
+          rows = r;
+        }
+        if ((!rows || rows.length === 0) && templateCode) {
+          const [r] = await db.query(
+            'SELECT * FROM alimtalk_template WHERE template_code = ? OR kakao_code = ? LIMIT 1',
+            [templateCode, templateCode]
+          );
+          rows = r;
+        }
+        if (rows && rows.length > 0) {
+          const r = rows[0];
+          return this.computeScheduleMeta({
+            ...r,
+            channel_type: 'ALIMTALK',
+            buttons: typeof r.buttons === 'string' ? JSON.parse(r.buttons || '[]') : (r.buttons || []),
+            variables: typeof r.variables === 'string' ? JSON.parse(r.variables || '[]') : (r.variables || [])
+          });
+        }
+      } catch (err) {
+        console.error('getAlimtalkTemplateByCodeOrId Error:', err.message);
+      }
+    }
+
+    let found = null;
+    if (id) {
+      found = mockAlimtalkTemplates.find(t => t.id === parseInt(id, 10));
+    }
+    if (!found && templateCode) {
+      found = mockAlimtalkTemplates.find(t => t.template_code === templateCode || t.kakao_code === templateCode);
+    }
+    return found ? this.computeScheduleMeta({ ...found, channel_type: 'ALIMTALK' }) : null;
+  },
+
+  /**
+   * 문자 템플릿 저장 (신규 등록 또는 수정)
    */
   async saveTemplate(data) {
     await this.initTables();
@@ -514,16 +777,22 @@ const NotificationModel = {
       condition_type = 'D_DAY',
       condition_days = 0,
       condition_desc = '',
-      send_cycle = 'REALTIME',
+      start_date = null,
+      end_date = null,
+      send_cycle = 'DAILY',
+      cycle_detail = '매일',
       send_cycle_desc = '',
-      send_time = '즉시',
+      send_time = '10:00',
       target_category = '전체',
       title = '',
       content = '',
       variables = [],
+      testmode_yn = 'Y',
+      dup_prevent_days = 30,
       use_yn = 'Y'
     } = data;
 
+    const finalCondDesc = condition_desc || this.formatConditionDesc(condition_type, condition_days);
     const varsJson = JSON.stringify(Array.isArray(variables) ? variables : []);
 
     if (db.getDbStatus().connected) {
@@ -532,28 +801,32 @@ const NotificationModel = {
           UPDATE sms_template SET
             template_code = ?, template_name = ?, msg_type = ?,
             condition_type = ?, condition_days = ?, condition_desc = ?,
-            send_cycle = ?, send_cycle_desc = ?, send_time = ?,
+            start_date = ?, end_date = ?,
+            send_cycle = ?, cycle_detail = ?, send_cycle_desc = ?, send_time = ?,
             target_category = ?, title = ?, content = ?, variables = ?,
-            use_yn = ?, updated_at = NOW()
+            testmode_yn = ?, dup_prevent_days = ?, use_yn = ?, updated_at = NOW()
           WHERE id = ?
         `, [
           template_code, template_name, msg_type,
-          condition_type, parseInt(condition_days, 10) || 0, condition_desc,
-          send_cycle, send_cycle_desc, send_time,
+          condition_type, parseInt(condition_days, 10) || 0, finalCondDesc,
+          start_date || null, end_date || null,
+          send_cycle, cycle_detail || '매일', send_cycle_desc, send_time,
           target_category, title, content, varsJson,
-          use_yn, id
+          testmode_yn || 'Y', parseInt(dup_prevent_days, 10) || 30, use_yn, id
         ]);
         return { success: true, id: parseInt(id, 10) };
       } else {
         const [res] = await db.query(`
           INSERT INTO sms_template (
             template_code, template_name, msg_type, condition_type, condition_days, condition_desc,
-            send_cycle, send_cycle_desc, send_time, target_category, title, content, variables, use_yn
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            start_date, end_date, send_cycle, cycle_detail, send_cycle_desc, send_time,
+            target_category, title, content, variables, testmode_yn, dup_prevent_days, use_yn
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
           template_code || ('SMS_CUSTOM_' + Date.now().toString().slice(-4)),
-          template_name, msg_type, condition_type, parseInt(condition_days, 10) || 0, condition_desc,
-          send_cycle, send_cycle_desc, send_time, target_category, title, content, varsJson, use_yn
+          template_name, msg_type, condition_type, parseInt(condition_days, 10) || 0, finalCondDesc,
+          start_date || null, end_date || null, send_cycle, cycle_detail || '매일', send_cycle_desc, send_time,
+          target_category, title, content, varsJson, testmode_yn || 'Y', parseInt(dup_prevent_days, 10) || 30, use_yn
         ]);
         return { success: true, id: res.insertId };
       }
@@ -561,7 +834,13 @@ const NotificationModel = {
       if (id) {
         const idx = mockSmsTemplates.findIndex(t => t.id === parseInt(id, 10));
         if (idx !== -1) {
-          mockSmsTemplates[idx] = { ...mockSmsTemplates[idx], ...data, updated_at: new Date().toISOString() };
+          mockSmsTemplates[idx] = {
+            ...mockSmsTemplates[idx],
+            ...data,
+            condition_days: parseInt(condition_days, 10) || 0,
+            condition_desc: finalCondDesc,
+            updated_at: new Date().toISOString().replace('T', ' ').substring(0, 19)
+          };
           return { success: true, id: parseInt(id, 10) };
         }
       } else {
@@ -569,9 +848,17 @@ const NotificationModel = {
         const newTpl = {
           id: newId,
           template_code: template_code || ('SMS_CUSTOM_' + Date.now().toString().slice(-4)),
-          template_name, msg_type, condition_type, condition_days: parseInt(condition_days, 10) || 0, condition_desc,
-          send_cycle, send_cycle_desc, send_time, target_category, title, content, variables: Array.isArray(variables) ? variables : [], use_yn,
-          updated_at: new Date().toISOString()
+          template_name, msg_type, condition_type,
+          condition_days: parseInt(condition_days, 10) || 0,
+          condition_desc: finalCondDesc,
+          start_date: start_date || null, end_date: end_date || null,
+          send_cycle, cycle_detail: cycle_detail || '매일', send_cycle_desc, send_time,
+          target_category, title, content,
+          variables: Array.isArray(variables) ? variables : [],
+          testmode_yn: testmode_yn || 'Y',
+          dup_prevent_days: parseInt(dup_prevent_days, 10) || 30,
+          use_yn,
+          updated_at: new Date().toISOString().replace('T', ' ').substring(0, 19)
         };
         mockSmsTemplates.push(newTpl);
         return { success: true, id: newId };
@@ -580,21 +867,358 @@ const NotificationModel = {
   },
 
   /**
-   * 템플릿 상태(USE / HIDE) 토글
+   * 알림톡 템플릿 저장 (신규 등록 또는 수정)
    */
-  async toggleTemplateStatus(id) {
+  async saveAlimtalkTemplate(data) {
     await this.initTables();
+    const {
+      id,
+      template_code,
+      template_name,
+      kakao_code = '',
+      kakao_status = '승인완료',
+      condition_type = 'D_DAY',
+      condition_days = 0,
+      condition_desc = '',
+      start_date = null,
+      end_date = null,
+      send_cycle = 'DAILY',
+      cycle_detail = '매일',
+      send_cycle_desc = '',
+      send_time = '10:00',
+      target_category = '전체',
+      title = '',
+      content = '',
+      buttons = [],
+      variables = [],
+      testmode_yn = 'Y',
+      fallback_sms_yn = 'N',
+      dup_prevent_days = 30,
+      use_yn = 'Y'
+    } = data;
+
+    const finalCondDesc = condition_desc || this.formatConditionDesc(condition_type, condition_days);
+    const buttonsJson = JSON.stringify(Array.isArray(buttons) ? buttons : []);
+    // 본문에서 #{변수} 자동 추출하여 variables 동기화
+    const extractedVars = Array.from(new Set(String(content || '').match(/#\{[^}]+\}/g) || []));
+    const finalVars = extractedVars.length > 0 ? extractedVars : (Array.isArray(variables) ? variables : []);
+    const varsJson = JSON.stringify(finalVars);
+    const finalTplCode = template_code || kakao_code || ('KAT_CUSTOM_' + Date.now().toString().slice(-4));
+    // 카카오 검수 상태가 '승인완료'가 아닌 경우 가동(USE) 불가 -> 강제 'N'(일시중지)
+    const allowedUseYn = kakao_status === '승인완료' ? (use_yn || 'Y') : 'N';
+
     if (db.getDbStatus().connected) {
-      const [rows] = await db.query('SELECT use_yn FROM sms_template WHERE id = ?', [id]);
+      if (id) {
+        await db.query(`
+          UPDATE alimtalk_template SET
+            template_code = ?, template_name = ?, kakao_code = ?, kakao_status = ?,
+            condition_type = ?, condition_days = ?, condition_desc = ?,
+            start_date = ?, end_date = ?,
+            send_cycle = ?, cycle_detail = ?, send_cycle_desc = ?, send_time = ?,
+            target_category = ?, title = ?, content = ?, buttons = ?, variables = ?,
+            testmode_yn = ?, fallback_sms_yn = ?, dup_prevent_days = ?, use_yn = ?, updated_at = NOW()
+          WHERE id = ?
+        `, [
+          finalTplCode, template_name, kakao_code || finalTplCode, kakao_status,
+          condition_type, parseInt(condition_days, 10) || 0, finalCondDesc,
+          start_date || null, end_date || null,
+          send_cycle, cycle_detail || '매일', send_cycle_desc, send_time,
+          target_category, title, content, buttonsJson, varsJson,
+          testmode_yn || 'Y', fallback_sms_yn || 'N', parseInt(dup_prevent_days, 10) || 30, allowedUseYn, id
+        ]);
+        return { success: true, id: parseInt(id, 10), kakao_status, use_yn: allowedUseYn };
+      } else {
+        const [res] = await db.query(`
+          INSERT INTO alimtalk_template (
+            template_code, template_name, kakao_code, kakao_status,
+            condition_type, condition_days, condition_desc,
+            start_date, end_date, send_cycle, cycle_detail, send_cycle_desc, send_time,
+            target_category, title, content, buttons, variables,
+            testmode_yn, fallback_sms_yn, dup_prevent_days, use_yn
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `, [
+          finalTplCode, template_name, kakao_code || finalTplCode, kakao_status,
+          condition_type, parseInt(condition_days, 10) || 0, finalCondDesc,
+          start_date || null, end_date || null,
+          send_cycle, cycle_detail || '매일', send_cycle_desc, send_time,
+          target_category, title, content, buttonsJson, varsJson,
+          testmode_yn || 'Y', fallback_sms_yn || 'N', parseInt(dup_prevent_days, 10) || 30, allowedUseYn
+        ]);
+        return { success: true, id: res.insertId, kakao_status, use_yn: allowedUseYn };
+      }
+    } else {
+      if (id) {
+        const idx = mockAlimtalkTemplates.findIndex(t => t.id === parseInt(id, 10));
+        if (idx !== -1) {
+          mockAlimtalkTemplates[idx] = {
+            ...mockAlimtalkTemplates[idx],
+            ...data,
+            template_code: finalTplCode,
+            kakao_status,
+            variables: finalVars,
+            use_yn: allowedUseYn,
+            condition_days: parseInt(condition_days, 10) || 0,
+            condition_desc: finalCondDesc,
+            updated_at: new Date().toISOString().replace('T', ' ').substring(0, 19)
+          };
+          return { success: true, id: parseInt(id, 10), kakao_status, use_yn: allowedUseYn };
+        }
+      } else {
+        const newId = (mockAlimtalkTemplates.length > 0 ? Math.max(...mockAlimtalkTemplates.map(t => t.id)) : 0) + 1;
+        mockAlimtalkTemplates.push({
+          id: newId,
+          template_code: finalTplCode,
+          template_name,
+          kakao_code: kakao_code || finalTplCode,
+          kakao_status,
+          condition_type,
+          condition_days: parseInt(condition_days, 10) || 0,
+          condition_desc: finalCondDesc,
+          start_date: start_date || null,
+          end_date: end_date || null,
+          send_cycle,
+          cycle_detail: cycle_detail || '매일',
+          send_cycle_desc,
+          send_time,
+          target_category,
+          title,
+          content,
+          buttons: Array.isArray(buttons) ? buttons : [],
+          variables: finalVars,
+          testmode_yn: testmode_yn || 'Y',
+          fallback_sms_yn: fallback_sms_yn || 'N',
+          dup_prevent_days: parseInt(dup_prevent_days, 10) || 30,
+          use_yn: allowedUseYn,
+          updated_at: new Date().toISOString().replace('T', ' ').substring(0, 19)
+        });
+        return { success: true, id: newId, kakao_status, use_yn: allowedUseYn };
+      }
+    }
+  },
+
+  /**
+   * 알림톡 자동 발송 스케줄 및 주기 설정 저장
+   * - 카카오 알림톡은 승인 원문 수정이 불가하므로 본문/버튼은 보존하고,
+   *   관리자가 설정한 발송 조건(condition_type/days)과 발송 기간/주기(send_cycle/time/date) 및 가동 여부만 업데이트합니다.
+   */
+  async saveAlimtalkSchedule(data) {
+    await this.initTables();
+    const {
+      id,
+      condition_type = 'D_DAY',
+      condition_days = 0,
+      condition_desc = '',
+      start_date = null,
+      end_date = null,
+      send_cycle = 'DAILY',
+      cycle_detail = '매일',
+      send_cycle_desc = '',
+      send_time = '10:00',
+      target_category = '전체',
+      testmode_yn = 'Y',
+      fallback_sms_yn = 'N',
+      dup_prevent_days = 30,
+      use_yn = 'Y'
+    } = data;
+
+    const finalCondDesc = condition_desc || this.formatConditionDesc(condition_type, condition_days);
+
+    if (db.getDbStatus().connected) {
+      const [cur] = await db.query('SELECT kakao_status FROM alimtalk_template WHERE id = ?', [id]);
+      const kakaoStatus = (cur && cur.length > 0) ? cur[0].kakao_status : '승인완료';
+      const allowedUseYn = kakaoStatus === '승인완료' ? (use_yn || 'Y') : 'N';
+
+      await db.query(`
+        UPDATE alimtalk_template SET
+          condition_type = ?, condition_days = ?, condition_desc = ?,
+          start_date = ?, end_date = ?,
+          send_cycle = ?, cycle_detail = ?, send_cycle_desc = ?, send_time = ?,
+          target_category = ?, testmode_yn = ?, fallback_sms_yn = ?, dup_prevent_days = ?,
+          use_yn = ?, updated_at = NOW()
+        WHERE id = ?
+      `, [
+        condition_type, parseInt(condition_days, 10) || 0, finalCondDesc,
+        start_date || null, end_date || null,
+        send_cycle, cycle_detail || '매일', send_cycle_desc, send_time,
+        target_category, testmode_yn || 'Y', fallback_sms_yn || 'N', parseInt(dup_prevent_days, 10) || 30,
+        allowedUseYn, id
+      ]);
+
+      return { success: true, id: parseInt(id, 10), use_yn: allowedUseYn, condition_desc: finalCondDesc };
+    } else {
+      const idx = mockAlimtalkTemplates.findIndex(t => t.id === parseInt(id, 10));
+      if (idx !== -1) {
+        const t = mockAlimtalkTemplates[idx];
+        const allowedUseYn = t.kakao_status === '승인완료' ? (use_yn || 'Y') : 'N';
+        mockAlimtalkTemplates[idx] = {
+          ...t,
+          condition_type,
+          condition_days: parseInt(condition_days, 10) || 0,
+          condition_desc: finalCondDesc,
+          start_date: start_date || null,
+          end_date: end_date || null,
+          send_cycle,
+          cycle_detail: cycle_detail || '매일',
+          send_cycle_desc,
+          send_time,
+          target_category,
+          testmode_yn: testmode_yn || 'Y',
+          fallback_sms_yn: fallback_sms_yn || 'N',
+          use_yn: allowedUseYn,
+          updated_at: new Date().toISOString().replace('T', ' ').substring(0, 19)
+        };
+        return { success: true, id: parseInt(id, 10), use_yn: allowedUseYn, condition_desc: finalCondDesc };
+      }
+      return { success: false, message: '스케줄을 찾을 수 없습니다.' };
+    }
+  },
+
+  /**
+   * 슈어비즈(SureBiz) 카카오 승인완료 템플릿 목록 동기화 (UPSERT)
+   * - 슈어비즈로부터 승인완료 템플릿을 연동하여 가져와 동기화합니다.
+   * - 기존에 관리자가 설정한 스케줄/주기(send_cycle, send_time 등)는 안전하게 보존합니다.
+   */
+  async syncApprovedAlimtalkTemplates(remoteTemplates = []) {
+    await this.initTables();
+    let syncedCount = 0;
+
+    if (db.getDbStatus().connected) {
+      for (const tpl of remoteTemplates) {
+        const finalTplCode = tpl.template_code || tpl.kakao_code;
+        const kakaoCode = tpl.kakao_code || finalTplCode;
+        const buttonsJson = JSON.stringify(Array.isArray(tpl.buttons) ? tpl.buttons : []);
+        const extractedVars = Array.from(new Set(String(tpl.content || '').match(/#\{[^}]+\}/g) || []));
+        const varsJson = JSON.stringify(extractedVars.length > 0 ? extractedVars : (tpl.variables || []));
+        const condDesc = tpl.condition_desc || this.formatConditionDesc(tpl.condition_type || 'D_DAY', tpl.condition_days || 0);
+
+        const [exists] = await db.query(
+          'SELECT id, condition_type, condition_days, send_cycle, send_time, use_yn FROM alimtalk_template WHERE kakao_code = ? OR template_code = ? LIMIT 1',
+          [kakaoCode, finalTplCode]
+        );
+
+        if (exists && exists.length > 0) {
+          // 기존 스케줄 설정은 보존하고, 승인 템플릿 정보만 최신으로 동기화
+          await db.query(`
+            UPDATE alimtalk_template SET
+              template_name = ?, kakao_code = ?, kakao_status = ?,
+              title = ?, content = ?, buttons = ?, variables = ?,
+              source_created_at = COALESCE(?, source_created_at), updated_at = NOW()
+            WHERE id = ?
+          `, [
+            tpl.template_name, kakaoCode, tpl.kakao_status || '승인완료',
+            tpl.title || '', tpl.content, buttonsJson, varsJson,
+            tpl.source_created_at || null, exists[0].id
+          ]);
+        } else {
+          // 신규 승인 템플릿 추가
+          await db.query(`
+            INSERT INTO alimtalk_template (
+              template_code, template_name, kakao_code, kakao_status,
+              condition_type, condition_days, condition_desc,
+              start_date, end_date, send_cycle, cycle_detail, send_cycle_desc, send_time,
+              target_category, title, content, buttons, variables,
+              testmode_yn, fallback_sms_yn, dup_prevent_days, use_yn, source_created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'N', ?)
+          `, [
+            finalTplCode, tpl.template_name, kakaoCode, tpl.kakao_status || '승인완료',
+            tpl.condition_type || 'D_DAY', parseInt(tpl.condition_days, 10) || 0, condDesc,
+            tpl.start_date || null, tpl.end_date || null,
+            tpl.send_cycle || 'DAILY', tpl.cycle_detail || '매일', tpl.send_cycle_desc || '매일 | 상시',
+            tpl.send_time || '10:00', tpl.target_category || '전체', tpl.title || '',
+            tpl.content, buttonsJson, varsJson,
+            'Y', tpl.fallback_sms_yn || 'N', 30, tpl.source_created_at || null
+          ]);
+        }
+        syncedCount++;
+      }
+    } else {
+      for (const tpl of remoteTemplates) {
+        const finalTplCode = tpl.template_code || tpl.kakao_code;
+        const kakaoCode = tpl.kakao_code || finalTplCode;
+        const condDesc = tpl.condition_desc || this.formatConditionDesc(tpl.condition_type || 'D_DAY', tpl.condition_days || 0);
+        const idx = mockAlimtalkTemplates.findIndex(m => m.kakao_code === kakaoCode || m.template_code === finalTplCode);
+
+        if (idx !== -1) {
+          mockAlimtalkTemplates[idx] = {
+            ...mockAlimtalkTemplates[idx],
+            template_name: tpl.template_name,
+            kakao_code: kakaoCode,
+            kakao_status: tpl.kakao_status || '승인완료',
+            title: tpl.title || mockAlimtalkTemplates[idx].title,
+            content: tpl.content,
+            buttons: tpl.buttons || mockAlimtalkTemplates[idx].buttons,
+            variables: tpl.variables || mockAlimtalkTemplates[idx].variables,
+            source_created_at: tpl.source_created_at || mockAlimtalkTemplates[idx].source_created_at || null,
+            updated_at: new Date().toISOString().replace('T', ' ').substring(0, 19)
+          };
+        } else {
+          const newId = (mockAlimtalkTemplates.length > 0 ? Math.max(...mockAlimtalkTemplates.map(m => m.id)) : 0) + 1;
+          mockAlimtalkTemplates.push({
+            id: newId,
+            template_code: finalTplCode,
+            template_name: tpl.template_name,
+            kakao_code: kakaoCode,
+            kakao_status: '승인완료',
+            condition_type: tpl.condition_type || 'D_DAY',
+            condition_days: parseInt(tpl.condition_days, 10) || 0,
+            condition_desc: condDesc,
+            start_date: tpl.start_date || '2026-11-01',
+            end_date: tpl.end_date || null,
+            send_cycle: tpl.send_cycle || 'DAILY',
+            cycle_detail: tpl.cycle_detail || '매일',
+            send_cycle_desc: tpl.send_cycle_desc || '매일 | 2026-11-01 ~ 무기한',
+            send_time: tpl.send_time || '10:00',
+            target_category: tpl.target_category || '전체',
+            title: tpl.title || '',
+            content: tpl.content,
+            buttons: tpl.buttons || [],
+            variables: tpl.variables || [],
+            testmode_yn: 'Y',
+            fallback_sms_yn: tpl.fallback_sms_yn || 'N',
+            dup_prevent_days: 30,
+            last_run_at: null,
+            last_run_status: '가동 준비 완료 (승인완료)',
+            use_yn: 'Y',
+            source_created_at: tpl.source_created_at || null,
+            updated_at: new Date().toISOString().replace('T', ' ').substring(0, 19)
+          });
+        }
+        syncedCount++;
+      }
+    }
+
+    const updatedList = await this.getAlimtalkTemplates();
+    return { syncedCount, templates: updatedList };
+  },
+
+  /**
+   * 템플릿/스케줄 상태(USE / HIDE) 토글 (문자 및 알림톡 공용)
+   * 알림톡의 경우 kakao_status === '승인완료'인 템플릿만 USE(가동) 허용
+   */
+  async toggleTemplateStatus(id, channel = 'SMS') {
+    await this.initTables();
+    const isAlimtalk = channel === 'ALIMTALK';
+    const table = isAlimtalk ? 'alimtalk_template' : 'sms_template';
+
+    if (db.getDbStatus().connected) {
+      const cols = isAlimtalk ? 'use_yn, kakao_status' : 'use_yn';
+      const [rows] = await db.query(`SELECT ${cols} FROM ${table} WHERE id = ?`, [id]);
       if (rows && rows.length > 0) {
+        if (isAlimtalk && rows[0].use_yn !== 'Y' && rows[0].kakao_status !== '승인완료') {
+          throw new Error(`카카오 검수 상태가 [${rows[0].kakao_status}]인 템플릿은 스케줄 가동(USE)이 불가합니다. '승인완료'된 템플릿만 발송할 수 있습니다.`);
+        }
         const nextStatus = rows[0].use_yn === 'Y' ? 'N' : 'Y';
-        await db.query('UPDATE sms_template SET use_yn = ?, updated_at = NOW() WHERE id = ?', [nextStatus, id]);
+        await db.query(`UPDATE ${table} SET use_yn = ?, updated_at = NOW() WHERE id = ?`, [nextStatus, id]);
         return { success: true, use_yn: nextStatus };
       }
       throw new Error('해당 템플릿을 찾을 수 없습니다.');
     } else {
-      const t = mockSmsTemplates.find(item => item.id === parseInt(id, 10));
+      const list = isAlimtalk ? mockAlimtalkTemplates : mockSmsTemplates;
+      const t = list.find(item => item.id === parseInt(id, 10));
       if (t) {
+        if (isAlimtalk && t.use_yn !== 'Y' && t.kakao_status !== '승인완료') {
+          throw new Error(`카카오 검수 상태가 [${t.kakao_status}]인 템플릿은 스케줄 가동(USE)이 불가합니다. '승인완료'된 템플릿만 발송할 수 있습니다.`);
+        }
         t.use_yn = t.use_yn === 'Y' ? 'N' : 'Y';
         return { success: true, use_yn: t.use_yn };
       }
@@ -603,21 +1227,167 @@ const NotificationModel = {
   },
 
   /**
-   * 템플릿 삭제
+   * 스케줄 테스트모드(Y: 테스트 시뮬레이션 / N: 실제 발송) 토글
    */
-  async deleteTemplate(id) {
+  async toggleScheduleTestmode(id, channel = 'SMS') {
     await this.initTables();
+    const isAlimtalk = channel === 'ALIMTALK';
+    const table = isAlimtalk ? 'alimtalk_template' : 'sms_template';
+
     if (db.getDbStatus().connected) {
-      await db.query('DELETE FROM sms_template WHERE id = ?', [id]);
+      const [rows] = await db.query(`SELECT testmode_yn FROM ${table} WHERE id = ?`, [id]);
+      if (rows && rows.length > 0) {
+        const nextMode = rows[0].testmode_yn === 'N' ? 'Y' : 'N';
+        await db.query(`UPDATE ${table} SET testmode_yn = ?, updated_at = NOW() WHERE id = ?`, [nextMode, id]);
+        return { success: true, testmode_yn: nextMode };
+      }
+      throw new Error('해당 스케줄을 찾을 수 없습니다.');
+    } else {
+      const list = isAlimtalk ? mockAlimtalkTemplates : mockSmsTemplates;
+      const t = list.find(item => item.id === parseInt(id, 10));
+      if (t) {
+        t.testmode_yn = t.testmode_yn === 'N' ? 'Y' : 'N';
+        return { success: true, testmode_yn: t.testmode_yn };
+      }
+      throw new Error('해당 스케줄을 찾을 수 없습니다.');
+    }
+  },
+
+  /**
+   * 템플릿 삭제 (문자 및 알림톡 공용)
+   */
+  async deleteTemplate(id, channel = 'SMS') {
+    await this.initTables();
+    const isAlimtalk = channel === 'ALIMTALK';
+    const table = isAlimtalk ? 'alimtalk_template' : 'sms_template';
+
+    if (db.getDbStatus().connected) {
+      await db.query(`DELETE FROM ${table} WHERE id = ?`, [id]);
       return { success: true };
     } else {
-      const idx = mockSmsTemplates.findIndex(item => item.id === parseInt(id, 10));
+      const list = isAlimtalk ? mockAlimtalkTemplates : mockSmsTemplates;
+      const idx = list.findIndex(item => item.id === parseInt(id, 10));
       if (idx !== -1) {
-        mockSmsTemplates.splice(idx, 1);
+        list.splice(idx, 1);
         return { success: true };
       }
       throw new Error('해당 템플릿을 찾을 수 없습니다.');
     }
+  },
+
+  /**
+   * 배치 실행 결과 기록 및 스케줄 최근 실행 상태 업데이트
+   */
+  async recordBatchExecution({
+    schedule_id,
+    slot_key = null,
+    channel_type = 'SMS',
+    template_code = '',
+    template_name = '',
+    trigger_type = 'MANUAL',
+    condition_summary = '',
+    target_count = 0,
+    success_count = 0,
+    fail_count = 0,
+    is_test = 'Y',
+    status = 'SUCCESS',
+    result_summary = ''
+  }) {
+    await this.initTables();
+    const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    const lastStatusStr = `성공 ${success_count}건 / 실패 ${fail_count}건 (${is_test === 'Y' ? '테스트' : '실제'})`;
+
+    if (db.getDbStatus().connected) {
+      try {
+        await db.query(`
+          INSERT INTO notification_batch_log
+            (schedule_id, slot_key, channel_type, template_code, template_name, trigger_type, condition_summary, target_count, success_count, fail_count, is_test, status, result_summary, executed_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+        `, [
+          schedule_id, slot_key, channel_type, template_code, template_name,
+          trigger_type, condition_summary, target_count, success_count, fail_count,
+          is_test, status, result_summary
+        ]);
+
+        const table = channel_type === 'ALIMTALK' ? 'alimtalk_template' : 'sms_template';
+        await db.query(`
+          UPDATE ${table}
+          SET last_run_at = NOW(), last_run_status = ?
+          WHERE id = ?
+        `, [lastStatusStr, schedule_id]);
+      } catch (err) {
+        console.error('recordBatchExecution DB Error:', err.message);
+      }
+    }
+
+    // In-memory 업데이트
+    const list = channel_type === 'ALIMTALK' ? mockAlimtalkTemplates : mockSmsTemplates;
+    const targetTpl = list.find(t => t.id === parseInt(schedule_id, 10));
+    if (targetTpl) {
+      targetTpl.last_run_at = nowStr;
+      targetTpl.last_run_status = lastStatusStr;
+    }
+
+    mockBatchLogs.unshift({
+      id: (mockBatchLogs.length > 0 ? Math.max(...mockBatchLogs.map(b => b.id)) : 0) + 1,
+      schedule_id,
+      slot_key,
+      channel_type,
+      template_code,
+      template_name,
+      trigger_type,
+      condition_summary,
+      target_count,
+      success_count,
+      fail_count,
+      is_test,
+      status,
+      result_summary,
+      executed_at: nowStr
+    });
+  },
+
+  /**
+   * 최근 배치 실행 로그 목록 조회
+   */
+  async getBatchLogs({ channel = '', limit = 15 } = {}) {
+    await this.initTables();
+
+    if (db.getDbStatus().connected) {
+      try {
+        let whereSql = '';
+        let params = [];
+        if (channel === 'SMS') {
+          whereSql = "WHERE channel_type IN ('SMS', 'LMS')";
+        } else if (channel === 'ALIMTALK') {
+          whereSql = "WHERE channel_type = 'ALIMTALK'";
+        }
+        params.push(parseInt(limit, 10) || 15);
+
+        const [rows] = await db.query(`
+          SELECT
+            id, schedule_id, slot_key, channel_type, template_code, template_name,
+            trigger_type, condition_summary, target_count, success_count, fail_count,
+            is_test, status, result_summary,
+            DATE_FORMAT(executed_at, '%Y-%m-%d %H:%i:%s') as executed_at
+          FROM notification_batch_log
+          ${whereSql}
+          ORDER BY id DESC
+          LIMIT ?
+        `, params);
+        return rows;
+      } catch (err) {
+        console.error('getBatchLogs Error:', err.message);
+      }
+    }
+
+    let logs = [...mockBatchLogs];
+    if (channel === 'SMS') {
+      logs = logs.filter(l => l.channel_type === 'SMS' || l.channel_type === 'LMS');
+    } else if (channel === 'ALIMTALK') {
+      logs = logs.filter(l => l.channel_type === 'ALIMTALK');
+    }
+    return logs.slice(0, limit);
   },
 
   /**
@@ -637,7 +1407,9 @@ const NotificationModel = {
     result_code = '1',
     msg_id = null,
     carrier = null,
-    is_test = 'N'
+    is_test = 'N',
+    send_source = 'MANUAL',
+    schedule_id = null
   }) {
     await this.initTables();
 
@@ -646,8 +1418,8 @@ const NotificationModel = {
         const sql = `
           INSERT INTO sms_log (
             msg_type, sender_phone, receiver_name, receiver_phone, title, content,
-            template_code, reservation_dt, status, status_desc, result_code, msg_id, carrier, is_test
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            template_code, reservation_dt, status, status_desc, result_code, msg_id, carrier, is_test, send_source, schedule_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
         const [result] = await db.query(sql, [
           msg_type,
@@ -663,7 +1435,9 @@ const NotificationModel = {
           result_code,
           msg_id,
           carrier,
-          is_test
+          is_test,
+          send_source,
+          schedule_id
         ]);
         return { log_id: result.insertId };
       } catch (err) {
@@ -690,11 +1464,64 @@ const NotificationModel = {
       msg_id: msg_id || `MOCK_${Date.now()}`,
       carrier: carrier || 'KT',
       is_test,
+      send_source,
+      schedule_id,
       sent_at: nowStr,
       created_at: nowStr
     };
     mockSmsLogs.unshift(logItem);
     return { log_id: newId };
+  },
+
+  /**
+   * 외부 API Polling 결과로 발송 이력 최종 수신 상태/에러코드 갱신 (msg_id 매칭)
+   */
+  async updateLogDeliveryResult(msgId, { status, result_code, status_desc, carrier } = {}) {
+    if (!msgId) return { updated: false };
+    await this.initTables();
+
+    if (db.getDbStatus().connected) {
+      try {
+        const fields = [];
+        const params = [];
+        if (status) {
+          fields.push('status = ?');
+          params.push(status);
+        }
+        if (result_code !== undefined) {
+          fields.push('result_code = ?');
+          params.push(String(result_code));
+        }
+        if (status_desc !== undefined) {
+          fields.push('status_desc = ?');
+          params.push(String(status_desc).slice(0, 255));
+        }
+        if (carrier) {
+          fields.push('carrier = ?');
+          params.push(String(carrier).slice(0, 30));
+        }
+        if (fields.length === 0) return { updated: false };
+        params.push(String(msgId));
+        const [result] = await db.query(
+          `UPDATE sms_log SET ${fields.join(', ')} WHERE msg_id = ?`,
+          params
+        );
+        return { updated: (result.affectedRows || 0) > 0 };
+      } catch (err) {
+        console.error('updateLogDeliveryResult Error:', err.message);
+        return { updated: false };
+      }
+    }
+
+    const target = mockSmsLogs.find(l => String(l.msg_id) === String(msgId));
+    if (target) {
+      if (status) target.status = status;
+      if (result_code !== undefined) target.result_code = String(result_code);
+      if (status_desc !== undefined) target.status_desc = String(status_desc);
+      if (carrier) target.carrier = String(carrier);
+      return { updated: true };
+    }
+    return { updated: false };
   },
 
   /**
@@ -727,8 +1554,14 @@ const NotificationModel = {
         }
         if (keyword) {
           const pattern = `%${keyword}%`;
-          where.push('(receiver_name LIKE ? OR receiver_phone LIKE ? OR title LIKE ? OR content LIKE ?)');
-          params.push(pattern, pattern, pattern, pattern);
+          const digits = String(keyword).replace(/[^0-9]/g, '');
+          if (digits) {
+            where.push("(receiver_name LIKE ? OR receiver_phone LIKE ? OR REPLACE(receiver_phone, '-', '') LIKE ? OR title LIKE ? OR content LIKE ?)");
+            params.push(pattern, pattern, `%${digits}%`, pattern, pattern);
+          } else {
+            where.push('(receiver_name LIKE ? OR receiver_phone LIKE ? OR title LIKE ? OR content LIKE ?)');
+            params.push(pattern, pattern, pattern, pattern);
+          }
         }
 
         const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
@@ -739,7 +1572,7 @@ const NotificationModel = {
         const [rows] = await db.query(`
           SELECT 
             id, msg_type, sender_phone, receiver_name, receiver_phone, title, content,
-            template_code, reservation_dt, status, status_desc, result_code, msg_id, carrier, is_test,
+            template_code, reservation_dt, status, status_desc, result_code, msg_id, carrier, is_test, send_source,
             DATE_FORMAT(sent_at, '%Y-%m-%d %H:%i:%s') as sent_dt
           FROM sms_log
           ${whereSql}
@@ -788,13 +1621,21 @@ const NotificationModel = {
   },
 
   /**
-   * 발송 통계 집계
+   * 발송 통계 집계 (channel 지정 시 'SMS'는 SMS/LMS만, 'ALIMTALK'은 알림톡만, 미지정 시 전체 집계)
    */
-  async getHistoryStats() {
+  async getHistoryStats(channel = '') {
     await this.initTables();
+    const normChannel = (channel || '').toUpperCase();
 
     if (db.getDbStatus().connected) {
       try {
+        let whereClause = '';
+        if (normChannel === 'SMS') {
+          whereClause = "WHERE msg_type IN ('SMS', 'LMS')";
+        } else if (normChannel === 'ALIMTALK') {
+          whereClause = "WHERE msg_type = 'ALIMTALK'";
+        }
+
         const [rows] = await db.query(`
           SELECT 
             COUNT(*) as totalCount,
@@ -805,6 +1646,7 @@ const NotificationModel = {
             COUNT(CASE WHEN msg_type = 'LMS' THEN 1 END) as lmsCount,
             COUNT(CASE WHEN msg_type = 'ALIMTALK' THEN 1 END) as alimtalkCount
           FROM sms_log
+          ${whereClause}
         `);
         const s = rows[0] || {};
         const total = Number(s.totalCount) || 0;
@@ -826,94 +1668,270 @@ const NotificationModel = {
       }
     }
 
-    const total = mockSmsLogs.length;
-    const success = mockSmsLogs.filter(l => l.status === 'SUCCESS').length;
+    let targetLogs = mockSmsLogs;
+    if (normChannel === 'SMS') {
+      targetLogs = mockSmsLogs.filter(l => l.msg_type === 'SMS' || l.msg_type === 'LMS');
+    } else if (normChannel === 'ALIMTALK') {
+      targetLogs = mockSmsLogs.filter(l => l.msg_type === 'ALIMTALK');
+    }
+
+    const total = targetLogs.length;
+    const success = targetLogs.filter(l => l.status === 'SUCCESS').length;
     const rate = total > 0 ? ((success / total) * 100).toFixed(1) + '%' : '100.0%';
 
     return {
       totalCount: total,
-      todayCount: mockSmsLogs.filter(l => l.sent_at && l.sent_at.startsWith('2026-11-06')).length,
+      todayCount: targetLogs.filter(l => l.sent_at && l.sent_at.startsWith('2026-11-12')).length,
       successCount: success,
-      failCount: mockSmsLogs.filter(l => l.status === 'FAIL').length,
-      smsCount: mockSmsLogs.filter(l => l.msg_type === 'SMS').length,
-      lmsCount: mockSmsLogs.filter(l => l.msg_type === 'LMS').length,
-      alimtalkCount: mockSmsLogs.filter(l => l.msg_type === 'ALIMTALK').length,
+      failCount: targetLogs.filter(l => l.status === 'FAIL').length,
+      smsCount: targetLogs.filter(l => l.msg_type === 'SMS').length,
+      lmsCount: targetLogs.filter(l => l.msg_type === 'LMS').length,
+      alimtalkCount: targetLogs.filter(l => l.msg_type === 'ALIMTALK').length,
       successRate: rate
     };
   },
 
   /**
-   * 개통일 및 조건 기준 단체 발송 대상 고객 목록 조회
-   * @param {Object} options
-   * @param {string} options.condition - 타겟팅 조건 (기본: 'AFTER_183D' 개통 183일 경과)
-   * @param {number} options.days - 경과 일수 기준 (기본: 183)
-   * @param {string} options.keyword - 고객명/번호 필터
-   * @param {number} options.limit - 최대 조회 건수 (기본: 100)
+   * 동일 템플릿 중복 발송 방지: 기발송(성공)된 수신번호(숫자 정규화) Set 조회
+   * - dupPreventDays가 0 또는 미지정(기본값)이면 기간 제한 없이 영구 1회 발송으로 중복 차단
    */
-  async getTargetRecipients({ condition = 'AFTER_183D', days = 183, keyword = '', limit = 100 } = {}) {
-    await this.initTables();
-    const targetDays = parseInt(days, 10) || 183;
+  async getRecentlySentPhones(templateCode, dupPreventDays = 0) {
+    const days = parseInt(dupPreventDays, 10) || 0;
+    const sentSet = new Set();
+    if (!templateCode || days < 0) return sentSet;
 
-    // 1. 실제 MySQL 연결 시 DB 쿼리
+    await this.initTables();
+    const normPhone = (p) => String(p || '').replace(/[^0-9]/g, '');
+
     if (db.getDbStatus().connected) {
       try {
-        let whereClauses = ["opening_dt IS NOT NULL AND opening_dt != ''"];
+        const dateFilter = days > 0 ? 'AND sent_at >= DATE_SUB(NOW(), INTERVAL ? DAY)' : '';
+        const params = days > 0 ? [templateCode, days] : [templateCode];
+        const [rows] = await db.query(`
+          SELECT DISTINCT receiver_phone
+          FROM sms_log
+          WHERE template_code = ?
+            AND status = 'SUCCESS'
+            AND (is_test = 'N' OR send_source = 'BATCH')
+            ${dateFilter}
+        `, params);
+        for (const r of rows) {
+          const clean = normPhone(r.receiver_phone);
+          if (clean) sentSet.add(clean);
+        }
+        return sentSet;
+      } catch (err) {
+        console.error('getRecentlySentPhones Error:', err.message);
+      }
+    }
+
+    const cutoff = days > 0 ? Date.now() - days * 86400 * 1000 : 0;
+    for (const l of mockSmsLogs) {
+      if (l.template_code !== templateCode || l.status !== 'SUCCESS') continue;
+      if (l.is_test === 'Y' && l.send_source !== 'BATCH') continue;
+      if (cutoff > 0) {
+        const t = l.sent_at ? new Date(String(l.sent_at).replace(' ', 'T')).getTime() : Date.now();
+        if (isNaN(t) || t < cutoff) continue;
+      }
+      const clean = normPhone(l.receiver_phone);
+      if (clean) sentSet.add(clean);
+    }
+    return sentSet;
+  },
+
+  /**
+   * 특정 스케줄 ID + 슬롯 키(YYYY-MM-DD_HH:MM)가 이미 실행되었는지 확인
+   */
+  async hasBatchSlotExecuted(scheduleId, slotKey, channelType = 'ALIMTALK') {
+    await this.initTables();
+    if (db.getDbStatus().connected) {
+      try {
+        const [rows] = await db.query(
+          'SELECT id FROM notification_batch_log WHERE schedule_id = ? AND slot_key = ? AND channel_type = ? LIMIT 1',
+          [scheduleId, slotKey, channelType]
+        );
+        return rows && rows.length > 0;
+      } catch (e) {
+        return false;
+      }
+    }
+    return mockBatchLogs.some(b => Number(b.schedule_id) === Number(scheduleId) && b.slot_key === slotKey && b.channel_type === channelType);
+  },
+
+  /**
+   * 6종 발송 조건 기준 대상 고객 목록 조회 (activation_log + app_user 연동)
+   * @param {Object} options
+   * @param {string} options.condition - 'D_DAY' | 'AFTER_D' | 'AFTER_OVER' | 'BEFORE_D' | 'APP_UNJOINED' | 'ALL'
+   * @param {number} options.days - 기준 일수 (예: 0, 3, 30, 100, 183)
+   * @param {string} options.appJoinYn - 추가 회원구분 필터 ('Y' 어플 가입 회원 / 'N' 어플 미가입 고객 / '' 전체)
+   * @param {string} options.keyword - 고객명/번호/단말기 검색어
+   * @param {number} options.limit - 최대 조회 건수 (기본: 100)
+   */
+  async getTargetRecipients({ condition = 'AFTER_OVER', days = 183, appJoinYn = '', keyword = '', page = 1, limit = 50 } = {}) {
+    await this.initTables();
+    await this.getSendConditions();
+
+    // 레거시 및 공통코드(SEND_CONDITION) 조건 호환 매핑
+    const origCond = condition || 'AFTER_OVER';
+    let normCond = origCond;
+    let targetDays = days !== undefined && days !== '' ? parseInt(days, 10) : 183;
+    if (isNaN(targetDays)) targetDays = 0;
+
+    let customKeywordFilter = '';
+    const customCfg = this._condMap && this._condMap[origCond];
+    if (customCfg && !['D_DAY', 'AFTER_D', 'AFTER_OVER', 'BEFORE_D', 'APP_UNJOINED', 'ALL'].includes(origCond)) {
+      const valStr = String(customCfg.item_value || '').trim();
+      if (/^\d+$/.test(valStr)) {
+        if (!days || targetDays === 0) targetDays = parseInt(valStr, 10);
+        normCond = origCond.includes('OVER') ? 'AFTER_OVER' : (origCond.includes('BEFORE') ? 'BEFORE_D' : 'AFTER_D');
+      } else if (valStr.includes(':')) {
+        const [ruleKey, ruleVal] = valStr.split(':').map(s => s.trim());
+        if (['D_DAY', 'AFTER_D', 'AFTER_OVER', 'BEFORE_D', 'APP_UNJOINED', 'ALL'].includes(ruleKey.toUpperCase())) {
+          normCond = ruleKey.toUpperCase();
+          if ((!days || targetDays === 0) && /^\d+$/.test(ruleVal)) targetDays = parseInt(ruleVal, 10);
+        } else {
+          normCond = 'CUSTOM_FILTER';
+          customKeywordFilter = ruleVal || valStr;
+        }
+      } else if (valStr && valStr !== '-') {
+        normCond = 'CUSTOM_FILTER';
+        customKeywordFilter = valStr;
+      } else {
+        normCond = 'ALL';
+      }
+    }
+
+    if (normCond === 'AFTER_183D') {
+      normCond = 'AFTER_OVER';
+      if (!days || targetDays === 0) targetDays = 183;
+    } else if (normCond === 'AFTER_3D') {
+      normCond = 'AFTER_D';
+      targetDays = 3;
+    } else if (normCond === 'AFTER_100D') {
+      normCond = 'AFTER_D';
+      targetDays = 100;
+    } else if (normCond === 'D_DAY') {
+      targetDays = 0;
+    }
+
+    // 1. 실제 MySQL 연결 시 DB 쿼리 (activation_log 와 app_user 연동)
+    if (db.getDbStatus().connected) {
+      try {
+        let whereClauses = ["a.opening_dt IS NOT NULL AND a.opening_dt != ''", "IFNULL(a.test_yn, 'N') = 'N'"];
         let params = [];
 
-        if (condition === 'AFTER_183D' || condition === 'AFTER_D') {
-          whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(opening_dt, "%Y-%m-%d")) >= ?');
+        if (normCond === 'D_DAY') {
+          whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(a.opening_dt, "%Y-%m-%d")) = 0');
+        } else if (normCond === 'AFTER_D') {
+          whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(a.opening_dt, "%Y-%m-%d")) = ?');
           params.push(targetDays);
-        } else if (condition === 'D_DAY') {
-          whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(opening_dt, "%Y-%m-%d")) = 0');
-        } else if (condition === 'AFTER_3D') {
-          whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(opening_dt, "%Y-%m-%d")) = 3');
-        } else if (condition === 'AFTER_100D') {
-          whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(opening_dt, "%Y-%m-%d")) = 100');
+        } else if (normCond === 'AFTER_OVER') {
+          whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(a.opening_dt, "%Y-%m-%d")) >= ?');
+          params.push(targetDays);
+        } else if (normCond === 'BEFORE_D') {
+          // 24개월(730일) 약정 기준 만료 N일 전 (730 - N일 이상 ~ 730일 이하 도래자)
+          const expireElapsed = Math.max(0, 730 - (targetDays || 30));
+          whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(a.opening_dt, "%Y-%m-%d")) BETWEEN ? AND 730');
+          params.push(expireElapsed);
+        } else if (normCond === 'APP_UNJOINED') {
+          whereClauses.push("IFNULL(u.app_join_yn, 'N') = 'N'");
+          if (targetDays > 0) {
+            whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(a.opening_dt, "%Y-%m-%d")) >= ?');
+            params.push(targetDays);
+          }
+        } else if (normCond === 'CUSTOM_FILTER' && customKeywordFilter) {
+          whereClauses.push('(a.join_category LIKE ? OR a.model_nm LIKE ? OR a.plan_nm LIKE ? OR a.agreement_opt LIKE ?)');
+          const pat = `%${customKeywordFilter}%`;
+          params.push(pat, pat, pat, pat);
+          if (targetDays > 0) {
+            whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(a.opening_dt, "%Y-%m-%d")) >= ?');
+            params.push(targetDays);
+          }
+        }
+
+        if (appJoinYn === 'Y' || appJoinYn === 'N') {
+          whereClauses.push("IFNULL(u.app_join_yn, 'N') = ?");
+          params.push(appJoinYn);
         }
 
         if (keyword) {
-          whereClauses.push('(cust_nm LIKE ? OR phone_num LIKE ? OR model_nm LIKE ?)');
+          whereClauses.push('(a.cust_nm LIKE ? OR a.phone_num LIKE ? OR a.model_nm LIKE ?)');
           params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
         }
 
+        const whereSql = whereClauses.join(' AND ');
+        const joinSql = `
+          FROM activation_log a
+          LEFT JOIN app_user u
+            ON REPLACE(IFNULL(a.phone_num, ''), '-', '') = REPLACE(IFNULL(u.phone, ''), '-', '')
+           AND REPLACE(IFNULL(a.birth_dt, ''), '-', '') = REPLACE(IFNULL(u.birth_dt, ''), '-', '')
+          WHERE ${whereSql}
+        `;
+        const [countRows] = await db.query(`SELECT COUNT(*) AS total ${joinSql}`, params);
+        const totalMatched = Number(countRows[0]?.total) || 0;
+
+        const currentPage = Math.max(1, parseInt(page, 10) || 1);
+        const parsedLimit = (limit === null || limit === undefined || limit === '' || String(limit).toLowerCase() === 'all' || Number(limit) === 0)
+          ? 0
+          : Math.max(1, parseInt(limit, 10) || 50);
+        const offset = (currentPage - 1) * parsedLimit;
+        const limitSql = parsedLimit > 0 ? 'LIMIT ? OFFSET ?' : '';
+        const queryParams = parsedLimit > 0 ? [...params, parsedLimit, offset] : [...params];
+
         const sql = `
           SELECT 
-            id,
-            cust_nm,
-            phone_num,
-            opening_dt,
-            DATEDIFF(CURDATE(), STR_TO_DATE(opening_dt, '%Y-%m-%d')) AS elapsed_days,
-            model_nm,
-            plan_nm,
-            installment_principal,
-            join_category,
-            agency_cd
-          FROM activation_log
-          WHERE ${whereClauses.join(' AND ')}
-          ORDER BY opening_dt ASC
-          LIMIT ?
+            a.id,
+            a.cust_nm,
+            a.phone_num,
+            a.opening_dt,
+            DATEDIFF(CURDATE(), STR_TO_DATE(a.opening_dt, '%Y-%m-%d')) AS elapsed_days,
+            a.model_nm,
+            a.plan_nm,
+            a.installment_principal,
+            a.join_category,
+            a.agency_cd,
+            IFNULL(u.app_join_yn, 'N') AS app_join_yn
+          ${joinSql}
+          ORDER BY a.opening_dt DESC
+          ${limitSql}
         `;
-        params.push(parseInt(limit, 10));
 
-        const [rows] = await db.query(sql, params);
-        if (rows && rows.length > 0) {
-          return {
-            condition,
-            days: targetDays,
-            total: rows.length,
-            items: rows
-          };
-        }
+        const [rows] = await db.query(sql, queryParams);
+        return {
+          condition: origCond,
+          days: targetDays,
+          condition_desc: this.formatConditionDesc(origCond, targetDays),
+          total: totalMatched,
+          page: currentPage,
+          limit: parsedLimit,
+          totalPages: parsedLimit > 0 ? Math.max(1, Math.ceil(totalMatched / parsedLimit)) : 1,
+          items: rows || []
+        };
       } catch (err) {
         console.warn('getTargetRecipients DB query warning, falling back to mock:', err.message);
       }
     }
 
-    // 2. Mock Fallback 데이터셋 (183일 이상 경과 고객 필터링)
+    // 2. Mock Fallback 데이터셋 (6종 조건 모두 대응)
     let filtered = [...mockTargetRecipients];
 
-    if (condition === 'AFTER_183D' || condition === 'AFTER_D') {
+    if (normCond === 'D_DAY') {
+      filtered = filtered.filter(item => item.elapsed_days === 0);
+    } else if (normCond === 'AFTER_D') {
+      const exactMatches = filtered.filter(item => item.elapsed_days === targetDays);
+      filtered = exactMatches.length > 0 ? exactMatches : filtered.filter(item => item.elapsed_days >= targetDays);
+    } else if (normCond === 'AFTER_OVER') {
       filtered = filtered.filter(item => item.elapsed_days >= targetDays);
+    } else if (normCond === 'BEFORE_D') {
+      const expireElapsed = Math.max(0, 730 - (targetDays || 30));
+      const expireMatches = filtered.filter(item => item.elapsed_days >= expireElapsed);
+      filtered = expireMatches.length > 0 ? expireMatches : filtered.slice(-3);
+    } else if (normCond === 'APP_UNJOINED') {
+      filtered = filtered.filter(item => item.app_join_yn === 'N' && (targetDays <= 0 || item.elapsed_days >= targetDays));
+    }
+
+    if (appJoinYn === 'Y' || appJoinYn === 'N') {
+      filtered = filtered.filter(item => (item.app_join_yn || 'N') === appJoinYn);
     }
 
     if (keyword) {
@@ -926,8 +1944,9 @@ const NotificationModel = {
     }
 
     return {
-      condition,
+      condition: normCond,
       days: targetDays,
+      condition_desc: this.formatConditionDesc(normCond, targetDays),
       total: filtered.length,
       items: filtered.slice(0, limit)
     };

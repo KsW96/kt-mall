@@ -6,7 +6,7 @@
   <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-2 mb-4 border-bottom">
     <div>
       <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-        <h1 class="h3 fw-bold mb-0"><%= (typeof currentMenu !== 'undefined' && currentMenu && currentMenu.menu_name) ? currentMenu.menu_name : '어플 회원 개통 이력' %></h1>
+        <h1 class="h3 fw-bold mb-0"><%= (typeof currentMenu !== 'undefined' && currentMenu && currentMenu.menu_name) ? currentMenu.menu_name : '회원 개통 이력' %></h1>
         <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-2.5 py-1.5 font-monospace">
           <i class="bi bi-clock-history me-1"></i>개통 최신 업로드 일자: <strong><%= stats.lastUploadDt || stats.openLastUpload || '-' %></strong>
         </span>
@@ -15,14 +15,14 @@
         </span>
       </div>
       <p class="text-muted small mb-0">
-        회원 정보와 개통 이력</code>을 
+        회원 정보와 개통 이력을 
         <strong>[생년월일]</strong>과 <strong>[전화번호]</strong> 기준으로 결합하여 분석·조회합니다.
       </p>
     </div>
     <div class="btn-toolbar mb-2 mb-md-0 gap-2">
       <a href="/users" class="btn btn-sm btn-outline-primary d-flex align-items-center gap-1">
         <i class="bi bi-people"></i>
-        <span>회원 관리</span>
+        <span>회원관리</span>
       </a>
       <a href="/activations" class="btn btn-sm btn-outline-success d-flex align-items-center gap-1">
         <i class="bi bi-phone"></i>
@@ -59,9 +59,9 @@
             <i class="bi bi-person-check fs-4"></i>
           </div>
           <div class="flex-grow-1 min-w-0">
-            <div class="text-secondary small fw-medium text-truncate">일치 확인 회원</div>
-            <div class="fs-4 fw-bold text-dark mb-0 lh-1 mt-1">
-              <%= (stats.uniqueUsers || 0).toLocaleString() %><span class="fs-6 fw-normal text-muted ms-1">명</span>
+            <div class="text-secondary small fw-medium text-truncate">어플 가입 / 미가입 건수</div>
+            <div class="fs-5 fw-bold text-dark mb-0 lh-1 mt-1">
+              <span class="text-success"><%= (stats.appJoinedMatched || 0).toLocaleString() %></span><span class="fs-6 fw-normal text-muted mx-1">/</span><span class="text-secondary"><%= (stats.appNotJoinedMatched || 0).toLocaleString() %></span><span class="fs-6 fw-normal text-muted ms-1">건</span>
             </div>
           </div>
         </div>
@@ -107,7 +107,7 @@
       <form method="GET" action="/user-activations">
         <input type="hidden" name="limit" value="<%= pagination.limit %>">
 
-        <!-- 1행: 검색 조건 및 검색어 -->
+        <!-- 1행: 검색 조건, 검색어, 어플 가입 여부 -->
         <div class="row g-2 align-items-center mb-2">
           <div class="col-md-3">
             <select name="searchType" class="form-select form-select-sm">
@@ -120,8 +120,16 @@
             </select>
           </div>
 
-          <div class="col-md-9">
+          <div class="col-md-6">
             <input type="text" name="keyword" class="form-control form-control-sm" placeholder="고객명, 개통번호(하이픈 포함/제외), 모델명 등을 검색하세요..." value="<%= filters.keyword || '' %>">
+          </div>
+
+          <div class="col-md-3">
+            <select name="appJoinYn" class="form-select form-select-sm">
+              <option value="">전체</option>
+              <option value="Y" <%= filters.appJoinYn === 'Y' ? 'selected' : '' %>>어플 가입 회원</option>
+              <option value="N" <%= filters.appJoinYn === 'N' ? 'selected' : '' %>>어플 미가입 고객</option>
+            </select>
           </div>
         </div>
 
@@ -153,13 +161,13 @@
   <div class="card border-0 shadow-sm rounded-3">
     <div class="card-header bg-white border-0 pt-3 pb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
       <div class="small text-muted d-flex align-items-center gap-2 flex-wrap">
-        <span>검색 결과: <strong class="text-dark"><%= pagination.total.toLocaleString() %></strong>건 | 현재 <strong class="text-primary"><%= pagination.page %></strong> / 최대 <strong class="text-dark"><%= pagination.totalPages || 1 %></strong> 페이지</span>
+        <span>표시 <strong class="text-primary"><%= (items || []).length %></strong> / 전체 <strong class="text-dark"><%= pagination.total.toLocaleString() %></strong>건 | 현재 <strong class="text-primary"><%= pagination.page %></strong> / 최대 <strong class="text-dark"><%= pagination.totalPages || 1 %></strong> 페이지</span>
         <span class="text-secondary opacity-50">|</span>
         <span>개통 최신 업로드: <strong class="text-success font-monospace"><%= stats.lastUploadDt || stats.openLastUpload || '-' %></strong></span>
       </div>
       <div class="d-flex align-items-center gap-2">
         <span class="badge bg-light text-secondary border">
-          <i class="bi bi-cursor-fill text-primary me-1"></i>행(Row)을 클릭하면 개통 및 회원 전체 상세 수정이 가능합니다.
+          <i class="bi bi-cursor-fill text-primary me-1"></i>각 행을 클릭하면 개통 및 회원 전체 상세 수정이 가능합니다.
         </span>
         <label class="small text-muted mb-0 ms-1">표시 개수:</label>
         <select class="form-select form-select-sm" style="width: auto;" onchange="changeLimit(this.value)">
@@ -177,16 +185,17 @@
         <table class="table table-hover align-middle mb-0 user-table no-scroll-table">
           <colgroup>
             <col style="width: 3.5%;">
-            <col style="width: 7.5%;">
-            <col style="width: 6.5%;">
-            <col style="width: 10.5%;">
             <col style="width: 7%;">
-            <col style="width: 8.5%;">
-            <col style="width: 14.5%;">
-            <col style="width: 6.5%;">
-            <col style="width: 11%;">
             <col style="width: 6.5%;">
             <col style="width: 6%;">
+            <col style="width: 10%;">
+            <col style="width: 6.5%;">
+            <col style="width: 8%;">
+            <col style="width: 13%;">
+            <col style="width: 6%;">
+            <col style="width: 10%;">
+            <col style="width: 6%;">
+            <col style="width: 5.5%;">
             <col style="width: 7.5%;">
             <col style="width: 4.5%;">
           </colgroup>
@@ -194,6 +203,7 @@
             <tr>
               <th scope="col" class="text-center col-w-no">No</th>
               <th scope="col" class="text-center col-w-name">고객명</th>
+              <th scope="col" class="text-center">어플 가입</th>
               <th scope="col" class="text-center col-w-birth">생년월일</th>
               <th scope="col" class="text-center col-w-phone">개통번호</th>
               <th scope="col" class="text-center col-w-join-category">가입유형</th>
@@ -212,8 +222,10 @@
               <% items.forEach((row, idx) => { %>
                 <tr class="clickable-row join-row-item"
                     data-activation-id="<%= row.activation_id %>"
-                    data-user-un="<%= row.user_un %>"
+                    data-user-no="<%= row.user_no %>"
+                    data-user-un="<%= row.user_un || '' %>"
                     data-user-nm="<%= row.cust_nm || row.user_nm || '' %>"
+                    data-app-join-yn="<%= row.app_join_yn || 'N' %>"
                     data-birth="<%= row.birth_dt || '' %>"
                     onclick="handleJoinRowClick(this, event)">
                   <!-- 1. No -->
@@ -223,19 +235,28 @@
 
                   <!-- 2. 고객명 (클릭 시 회원 상세 팝업 오픈) -->
                   <td class="text-center col-w-name">
-                    <span class="fw-semibold text-primary text-decoration-underline" onclick="openUserEditModal(<%= row.user_un %>, event)" title="회원 상세 정보 및 수정 (클릭)">
+                    <span class="fw-semibold text-primary text-decoration-underline" onclick="openUserEditModal(<%= row.user_no %>, event)" title="회원 상세 정보 및 수정 (클릭)">
                       <%= row.cust_nm || row.user_nm || row.raw_name || '-' %>
                     </span>
                   </td>
 
+                  <!-- 2-1. 어플 가입 여부 -->
+                  <td class="text-center small">
+                    <% if (row.app_join_yn === 'Y') { %>
+                      <span class="badge bg-success-subtle text-success border border-success">어플 가입 회원</span>
+                    <% } else { %>
+                      <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">어플 미가입 고객</span>
+                    <% } %>
+                  </td>
+
                   <!-- 3. 생년월일 (YYMMDD) -->
                   <td class="text-center text-secondary small col-w-birth">
-                    <%= row.birth_dt || '-' %>
+                    <%= formatBirth(row.birth_dt) %>
                   </td>
 
                   <!-- 4. 개통번호 (010-XXXX-XXXX) -->
                   <td class="text-center font-monospace small col-w-phone">
-                    <%= row.phone_num || row.phone || '-' %>
+                    <%= formatPhone(row.phone_num || row.phone) %>
                   </td>
 
                   <!-- 5. 가입유형 -->
@@ -249,7 +270,7 @@
 
                   <!-- 6. 개통일자 -->
                   <td class="text-center text-muted small col-w-opening-dt">
-                    <%= row.opening_dt || '-' %>
+                    <%= formatDate(row.opening_dt) %>
                   </td>
 
                   <!-- 7. 모델명 -->
@@ -288,7 +309,7 @@
                       <button type="button" class="btn btn-outline-primary py-0 px-2" title="개통 80개 컬럼 전체 상세 및 수정" onclick="handleJoinRowClick(this.closest('tr'), event)">
                         <i class="bi bi-phone"></i>
                       </button>
-                      <button type="button" class="btn btn-outline-info py-0 px-2" title="회원 정보 상세 및 수정" onclick="openUserEditModal(<%= row.user_un %>, event)">
+                      <button type="button" class="btn btn-outline-info py-0 px-2" title="회원 정보 상세 및 수정" onclick="openUserEditModal(<%= row.user_no %>, event)">
                         <i class="bi bi-person"></i>
                       </button>
                     </div>
@@ -297,7 +318,7 @@
               <% }); %>
             <% } else { %>
               <tr>
-                <td colspan="13" class="text-center py-5 text-muted">
+                <td colspan="14" class="text-center py-5 text-muted">
                   <i class="bi bi-link-45deg fs-2 d-block mb-2 text-secondary"></i>
                   회원 정보와 개통 이력이 [생년월일] 및 [전화번호] 기준으로 일치하는 조인 데이터가 없습니다.<br>
                   <span class="small text-secondary mt-1 d-inline-block">
@@ -334,12 +355,14 @@
     if (event) event.stopPropagation();
     if (!rowEl) return;
     const actId = rowEl.dataset.activationId;
+    const userNo = rowEl.dataset.userNo;
     const userUn = rowEl.dataset.userUn;
     const userNm = rowEl.dataset.userNm;
+    const appJoinYn = rowEl.dataset.appJoinYn;
     const birth = rowEl.dataset.birth;
 
     if (typeof openActivationEditModal === 'function') {
-      openActivationEditModal(actId, event, { un: userUn, nm: userNm, birth_dt: birth });
+      openActivationEditModal(actId, event, { no: userNo, un: userUn, nm: userNm, app_join_yn: appJoinYn, birth_dt: birth });
     }
   }
 

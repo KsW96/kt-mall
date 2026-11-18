@@ -1,5 +1,6 @@
 const fs = require('fs');
 const UserModel = require('../models/userModel');
+const ActivationModel = require('../models/activationModel');
 const SystemModel = require('../models/systemModel');
 const ErrorLogModel = require('../models/errorLogModel');
 const { scanRowsForInjection } = require('../utils/security');
@@ -16,16 +17,17 @@ const userController = {
       const limit = parseInt(req.query.limit, 10) || 20;
       const keyword = (req.query.keyword || '').trim();
       const searchType = (req.query.searchType || 'all').trim();
+      const appJoinYn = (req.query.appJoinYn || '').trim();
       const status = (req.query.status || '').trim();
       const startDate = (req.query.startDate || '').trim();
       const endDate = (req.query.endDate || '').trim();
 
-      const result = await UserModel.findAll({ page, limit, keyword, searchType, status, startDate, endDate });
+      const result = await UserModel.findAll({ page, limit, keyword, searchType, appJoinYn, status, startDate, endDate });
       const stats = await UserModel.getStats();
       const dbStatus = db.getDbStatus();
 
       res.render('users', {
-        title: '회원 관리 (app_user)',
+        title: '회원관리',
         activeMenu: 'users',
         baseUrl: '/users',
         items: result.items,
@@ -35,7 +37,7 @@ const userController = {
           total: result.total,
           totalPages: result.totalPages
         },
-        filters: { keyword, searchType, status, startDate, endDate },
+        filters: { keyword, searchType, appJoinYn, status, startDate, endDate },
         stats,
         dbStatus
       });
@@ -179,7 +181,7 @@ const userController = {
   },
 
   /**
-   * 단건 회원 상세 조회
+   * 단건 회원 상세 조회 (해당 고객의 누적 개통 이력 목록 포함)
    */
   async getUserDetail(req, res) {
     try {
@@ -188,7 +190,11 @@ const userController = {
       if (!user) {
         return res.status(404).json({ success: false, message: '회원 정보를 찾을 수 없습니다.' });
       }
-      return res.json({ success: true, user });
+      const activations = await ActivationModel.findByCustomer({
+        phone: user.phone,
+        birth_dt: user.birth_dt
+      });
+      return res.json({ success: true, user, activations });
     } catch (err) {
       console.error('회원 상세 조회 오류:', err);
       return res.status(500).json({ success: false, message: err.message });
@@ -201,7 +207,7 @@ const userController = {
   async updateUser(req, res) {
     try {
       const { un } = req.params;
-      const { nm, birth_dt, phone, point, memo, approval_yn, status } = req.body;
+      const { nm, birth_dt, phone, point, memo, app_join_yn, approval_yn, status } = req.body;
 
       if (!nm || !nm.trim()) {
         return res.status(400).json({ success: false, message: '회원 이름은 필수입니다.' });
@@ -213,11 +219,12 @@ const userController = {
         phone: phone || null,
         point: parseInt(point, 10) || 0,
         memo: memo || null,
+        app_join_yn: app_join_yn === 'Y' ? 'Y' : (app_join_yn === 'N' ? 'N' : undefined),
         approval_yn: approval_yn || 'Y',
         status: status === 'O' ? 'O' : 'I'
       });
 
-      return res.json({ success: true, message: `회원 [${nm}](고유번호: ${un}) 정보가 성공적으로 수정되었습니다.` });
+      return res.json({ success: true, message: `회원 [${nm}] 정보가 성공적으로 수정되었습니다.` });
     } catch (err) {
       console.error('회원 수정 오류:', err);
       return res.status(500).json({ success: false, message: '회원 정보 수정 실패: ' + err.message });
