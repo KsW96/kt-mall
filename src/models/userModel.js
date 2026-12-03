@@ -49,14 +49,14 @@ const UserModel = {
               );
               if (dupCheck.length > 0) {
                 await connection.query(
-                  `DELETE FROM app_user WHERE un IS NULL AND birth_dt IS NULL AND phone = ?`,
+                  `DELETE FROM app_user WHERE un IS NULL AND birth_dt IS NULL AND phone = ? AND IFNULL(test_yn, 'N') = 'N'`,
                   [u.phone]
                 );
               } else {
                 await connection.query(`
                   UPDATE app_user
                   SET birth_dt = ?
-                  WHERE un IS NULL AND birth_dt IS NULL AND phone = ?
+                  WHERE un IS NULL AND birth_dt IS NULL AND phone = ? AND IFNULL(test_yn, 'N') = 'N'
                   LIMIT 1
                 `, [u.birth_dt, u.phone]);
               }
@@ -64,7 +64,7 @@ const UserModel = {
               // 회원 엑셀에 생년월일이 비어있고 기존 개통 고객(un IS NULL)에 생년월일이 있으면 승계 후 중복 더미 정리
               const [stubRows] = await connection.query(
                 `SELECT no, birth_dt FROM app_user
-                 WHERE un IS NULL AND phone = ? AND birth_dt IS NOT NULL AND birth_dt != ''
+                 WHERE un IS NULL AND phone = ? AND birth_dt IS NOT NULL AND birth_dt != '' AND IFNULL(test_yn, 'N') = 'N'
                  ORDER BY (nm = ?) DESC, no DESC LIMIT 1`,
                 [u.phone, u.nm || '']
               );
@@ -211,7 +211,7 @@ const UserModel = {
           if (chunkPhones.length > 0) {
             // 기존에 생년월일 없이(NULL) 등록된 미가입 개통 고객 더미 행이 있으면 중복 방지를 위해 정리
             await connection.query(
-              `DELETE FROM app_user WHERE un IS NULL AND (birth_dt IS NULL OR birth_dt = '') AND phone IN (?)`,
+              `DELETE FROM app_user WHERE un IS NULL AND (birth_dt IS NULL OR birth_dt = '') AND phone IN (?) AND IFNULL(test_yn, 'N') = 'N'`,
               [chunkPhones]
             );
           }

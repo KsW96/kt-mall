@@ -62,8 +62,26 @@
       <button type="button" class="btn btn-sm btn-outline-secondary" onclick="location.reload()">
         <i class="bi bi-arrow-clockwise"></i> 새로고침
       </button>
+      <% const isGlobalLocked = Boolean(typeof globalSendLocked !== 'undefined' && globalSendLocked); %>
+      <button type="button"
+              class="btn btn-sm <%= isGlobalLocked ? 'btn-danger fw-bold shadow-sm' : 'btn-outline-danger fw-semibold' %>"
+              onclick="toggleGlobalSendLock(<%= !isGlobalLocked %>)">
+        <i class="bi <%= isGlobalLocked ? 'bi-lock-fill' : 'bi-octagon-fill' %> me-1"></i><%= isGlobalLocked ? '발송 차단중 (해제)' : '긴급 발송 중단' %>
+      </button>
     </div>
   </div>
+
+  <% if (typeof globalSendLocked !== 'undefined' && globalSendLocked) { %>
+    <div class="alert alert-danger border-danger shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2 py-2.5 px-3 mb-4" role="alert">
+      <div class="d-flex align-items-center gap-2 small fw-semibold">
+        <i class="bi bi-shield-fill-exclamation fs-5"></i>
+        <span>현재 <strong>긴급 발송 전체 중단(Kill Switch)</strong>이 활성화되어 모든 문자·알림톡 외부 발송 및 자동 배치 스케줄러가 즉시 차단된 상태입니다.</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-danger fw-bold px-3" onclick="toggleGlobalSendLock(false)">
+        <i class="bi bi-unlock-fill me-1"></i>차단 해제
+      </button>
+    </div>
+  <% } %>
 
   <style>
     /* 연두빛 초록색 Aligo 연동 상태 버튼 */
@@ -114,33 +132,83 @@
       }
     }
 
-    /* 실제 스마트폰 1:1 표준 규격 (갤럭시 360px 액정 스크린 1:1 매칭) */
+    /* 실제 스마트폰 표준 비율 (문자·알림톡 동일 규격) */
     .compact-phone-mockup {
       width: 100%;
-      max-width: 384px;
-      min-height: 560px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2), 0 4px 16px rgba(0, 0, 0, 0.08) !important;
-      border-radius: 40px !important;
-      padding: 12px !important;
+      max-width: 372px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+      border-radius: 34px !important;
+      padding: 10px !important;
       background: #1e293b !important;
       border: 3px solid #0f172a !important;
     }
     .compact-screen {
-      width: 360px;
-      max-width: 100%;
-      min-height: 530px;
-      border-radius: 30px !important;
-      padding: 16px 14px !important;
+      width: 100%;
+      min-height: 490px;
+      border-radius: 26px !important;
+      padding: 14px !important;
     }
     .compact-bubble {
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       line-height: 1.55;
-      min-height: 280px;
-      max-height: 370px;
+      min-height: 240px;
+      max-height: 360px;
       overflow-y: auto;
       border-radius: 14px;
       word-break: break-all;
-      padding: 14px !important;
+      padding: 12px !important;
+    }
+
+    /* 발송 유형 선택: 대형 2단 카드형 토글 */
+    .dispatch-card-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.85rem;
+      width: 100%;
+      padding: 0.9rem 1.05rem;
+      border-radius: 0.5rem;
+      border: 2px solid #e2e8f0;
+      background-color: #ffffff;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.16s ease-in-out;
+      text-align: left;
+    }
+    .dispatch-card-option:hover {
+      border-color: #93c5fd;
+      background-color: #f8fbff;
+    }
+    .dispatch-card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 0.65rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      flex-shrink: 0;
+      background-color: #f1f5f9;
+      color: #64748b;
+      transition: all 0.16s ease-in-out;
+    }
+    .dispatch-card-check {
+      margin-left: auto;
+      font-size: 1.1rem;
+      color: #cbd5e1;
+      transition: all 0.16s ease-in-out;
+    }
+    .btn-check:checked + .dispatch-card-option {
+      border-color: #0d6efd;
+      background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+      box-shadow: 0 4px 14px rgba(13, 110, 253, 0.16);
+      color: #0f172a;
+    }
+    .btn-check:checked + .dispatch-card-option .dispatch-card-icon {
+      background-color: #0d6efd;
+      color: #ffffff;
+    }
+    .btn-check:checked + .dispatch-card-option .dispatch-card-check {
+      color: #0d6efd;
     }
 
     /* 테이블 행 호버 및 여유로운 패딩 시인성 */
@@ -151,16 +219,16 @@
       padding-right: 0.85rem;
     }
 
-    /* 메인 컴포넌트 간격 시스템 (컴포넌트 간 뚜렷한 분리) */
+    /* 메인 컴포넌트 간격 시스템 (좌우 그리드 간격 g-4와 1.5rem 통일) */
     .sms-main-card {
-      margin-bottom: 2.25rem !important;
+      margin-bottom: 1.5rem !important;
     }
     .builder-section {
-      margin-bottom: 1.85rem !important;
+      margin-bottom: 1.25rem !important;
     }
     .builder-box {
-      padding: 1.4rem 1.6rem !important;
-      border-radius: 0.75rem !important;
+      padding: 1.15rem 1.25rem !important;
+      border-radius: 0.5rem !important;
     }
 
     /* 커스텀 간격 유틸리티 정의 (Bootstrap 5 확장) */
@@ -523,6 +591,45 @@
           <input type="hidden" id="activeTemplateId" value="<%= (templates && templates.length > 0) ? templates[0].id : '' %>">
           <input type="hidden" id="activeTemplateCode" value="<%= (templates && templates.length > 0) ? templates[0].template_code : 'TEST_DIRECT' %>">
 
+          <!-- 0. 실행 방식 선택 (1회 발송 vs 정기 스케줄) -->
+          <div class="builder-box bg-light border builder-section">
+            <div class="d-flex justify-content-between align-items-center mb-2.5">
+              <div class="fw-bold text-dark fs-6 d-flex align-items-center gap-2">
+                <span class="badge bg-primary text-white">실행 방식</span>
+                <span>발송 유형 선택</span>
+              </div>
+              <small class="text-muted">단발성 발송인지, 자동 반복 스케줄인지 먼저 선택하세요.</small>
+            </div>
+            <div class="row g-2.5" role="group" aria-label="발송 방식 선택">
+              <div class="col-md-6">
+                <input type="radio" class="btn-check" name="smsDispatchType" id="smsTypeSingle" value="SINGLE" checked onchange="switchSmsDispatchType('SINGLE')">
+                <label class="dispatch-card-option" for="smsTypeSingle">
+                  <div class="dispatch-card-icon">
+                    <i class="bi bi-lightning-charge-fill"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="fw-bold fs-6 text-dark">1회 발송 (즉시 · 예약)</div>
+                    <div class="small text-secondary text-wrap mt-0.5" style="line-height: 1.35;">현재 대상에게 즉시 발송하거나 1회 예약</div>
+                  </div>
+                  <i class="bi bi-check-circle-fill dispatch-card-check"></i>
+                </label>
+              </div>
+              <div class="col-md-6">
+                <input type="radio" class="btn-check" name="smsDispatchType" id="smsTypeSchedule" value="SCHEDULE" onchange="switchSmsDispatchType('SCHEDULE')">
+                <label class="dispatch-card-option" for="smsTypeSchedule">
+                  <div class="dispatch-card-icon">
+                    <i class="bi bi-calendar2-week-fill"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="fw-bold fs-6 text-dark">정기 스케줄 (반복)</div>
+                    <div class="small text-secondary text-wrap mt-0.5" style="line-height: 1.35;">매일·매주·매월 조건 대상 자동 반복 발송</div>
+                  </div>
+                  <i class="bi bi-check-circle-fill dispatch-card-check"></i>
+                </label>
+              </div>
+            </div>
+          </div>
+
           <!-- 1. 헤더 (Header): 제목(수정 가능) + (광고)KT몰_화인지에스티(고정) -->
           <div class="builder-box bg-white border builder-section" id="titleGroupWrapper">
             <div class="d-flex justify-content-between align-items-center mb-2.5 pb-2 border-bottom">
@@ -587,60 +694,47 @@
                 <span class="badge bg-secondary text-white">바텀</span>
                 <span>하단 수신거부 문구</span>
               </label>
-              <span class="badge bg-secondary-subtle text-secondary border">하단 고정</span>
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle">수정 가능</span>
             </div>
             <div>
-              <input type="text" class="form-control bg-light text-secondary font-monospace py-2 px-3" id="sendBottomFixedInput" value="무료거부 080-****-****" readonly>
+              <input type="text" class="form-control font-monospace py-2 px-3" id="sendBottomFixedInput" value="무료거부 080-****-****" oninput="updateMobileMockup()" placeholder="예: 무료거부 080-1234-5678 (미사용 시 비워두기)">
             </div>
           </div>
 
           <!-- Aligo 발송 설정: 예약 발송 & 발송 모드 (좌우 여백 넉넉한 분할 레이아웃) -->
           <div class="builder-box bg-light border builder-section">
             <div class="row g-4 align-items-center">
-              <!-- 좌측: 예약 발송 설정 (왼쪽 벽에서 넉넉하게 이격) -->
-              <div class="col-md-6 border-end-md ps-md-3 pe-md-3">
+              <!-- 좌측: 1회 예약 발송 설정 -->
+              <div class="col-md-6 border-end-md ps-md-3 pe-md-3" id="smsSingleReservePanel">
                 <div class="d-flex align-items-center gap-2 mb-2">
                   <div class="form-check form-switch ps-0 m-0 d-flex align-items-center">
                     <input class="form-check-input ms-0 me-2.5 float-none" type="checkbox" id="chkReservation" role="switch" onchange="toggleReservationInputs(this.checked)" style="width: 2.4rem; height: 1.25rem; cursor: pointer;">
                     <label class="form-check-label fw-bold text-dark fs-6" for="chkReservation" style="cursor: pointer;">
-                      예약 발송 설정 (지정 일시 발송)
+                      예약 발송 <span class="badge bg-light text-secondary border fw-normal ms-1" style="font-size: 0.72rem;">1회성 단발 발송</span>
                     </label>
                   </div>
                 </div>
-                <div class="row g-3 d-none mt-2" id="reservationInputArea">
+                <div class="row g-2 mt-2 opacity-50" id="reservationInputArea">
                   <div class="col-6">
                     <label class="form-label small fw-semibold text-secondary mb-1">예약 날짜</label>
-                    <input type="date" class="form-control font-monospace py-2 px-3" id="sendRdate" onchange="onReservationDateChange(this.value)">
+                    <input type="date" class="form-control form-control-sm font-monospace py-1.5 px-2.5" id="sendRdate" onchange="onReservationDateChange(this.value)" disabled>
                   </div>
                   <div class="col-6">
                     <label class="form-label small fw-semibold text-secondary mb-1">예약 시간</label>
-                    <select class="form-select font-monospace py-2 px-3" id="sendRtime">
+                    <select class="form-select form-select-sm font-monospace py-1.5 px-2.5" id="sendRtime" disabled>
                     </select>
                   </div>
                   <div class="col-12 mt-1">
-                    <small class="text-muted" style="font-size: 0.74rem;">* 현재 시간 기준 다음 15분 단위(00/15/30/45분)로 발송 시간이 설정됩니다.</small>
+                    <small class="text-muted" style="font-size: 0.74rem;">* 스위치 활성화 시 지정 일시(15분 단위)로 예약 발송됩니다.</small>
                   </div>
                 </div>
               </div>
 
-              <!-- 우측: 발송 모드 설정 (테스트 vs 실제 발송) -->
-              <div class="col-md-6 ps-md-3 pe-md-3">
-                <label class="form-label fw-bold text-dark fs-6 mb-2.5 d-block">
-                  <i class="bi bi-shield-check text-primary me-1"></i>발송 모드 선택
-                </label>
-                <div class="d-flex gap-4 align-items-center flex-wrap">
-                  <div class="form-check ps-0 m-0 d-flex align-items-center gap-1.5">
-                    <input class="form-check-input ms-0 me-1.5 float-none" type="radio" name="sendTestmodeRadio" id="modeTest" value="Y" checked style="width: 1.2rem; height: 1.2rem; cursor: pointer;">
-                    <label class="form-check-label fs-6" for="modeTest" style="cursor: pointer;">
-                      <strong>테스트 모드</strong> <span class="text-muted small">(건수 미차감)</span>
-                    </label>
-                  </div>
-                  <div class="form-check ps-0 m-0 d-flex align-items-center gap-1.5">
-                    <input class="form-check-input ms-0 me-1.5 float-none" type="radio" name="sendTestmodeRadio" id="modeProd" value="N" style="width: 1.2rem; height: 1.2rem; cursor: pointer;">
-                    <label class="form-check-label fs-6 text-danger" for="modeProd" style="cursor: pointer;">
-                      <strong>실제 발송</strong> <span class="text-muted small">(1건 차감)</span>
-                    </label>
-                  </div>
+              <!-- 우측: 발송 기준 안내 (대상 범위 기반 실발송 + 발송 전 미리보기 확인) -->
+              <div class="col-md-6 ps-md-3 pe-md-3 d-flex align-items-center">
+                <div class="w-100 p-2.5 rounded-3 bg-light border small text-secondary" style="line-height: 1.55;">
+                  <div class="fw-bold text-dark mb-0.5"><i class="bi bi-shield-check text-primary me-1"></i>발송 확인 프로세스</div>
+                  <div>하단 <strong>대상 구분(운영 고객 / 테스트 계정 / 직접 입력)</strong> 기준으로 발송되며, 발송 직전 <strong>실제 발송 문구 미리보기와 대상 인원 수</strong> 확인 팝업이 표시됩니다.</div>
                 </div>
               </div>
             </div>
@@ -657,12 +751,12 @@
                 <div class="d-inline-flex gap-2 flex-nowrap" role="group">
                   <input type="radio" class="btn-check" name="sendTargetMode" id="targetModeDirect" value="DIRECT" onchange="switchTargetSendMode('DIRECT')">
                   <label class="btn btn-sm btn-outline-secondary fw-bold px-3 py-2 rounded-2 text-nowrap" for="targetModeDirect">
-                    <i class="bi bi-telephone-plus me-1"></i>직접 입력 (1건 테스트)
+                    <i class="bi bi-telephone-plus me-1"></i>직접 입력 (테스트용)
                   </label>
 
                   <input type="radio" class="btn-check" name="sendTargetMode" id="targetModeBulk" value="BULK" checked onchange="switchTargetSendMode('BULK')">
                   <label class="btn btn-sm btn-outline-primary fw-bold px-3 py-2 rounded-2 text-nowrap" for="targetModeBulk">
-                    <i class="bi bi-people-fill me-1"></i>단체 발송 (하단 고객 대상)
+                    <i class="bi bi-people-fill me-1"></i>단체 발송
                   </label>
                 </div>
               </div>
@@ -670,16 +764,13 @@
               <!-- 단체 발송 모드 안내 요약 바 (기본 표출) -->
               <div id="targetBulkSummaryArea" class="d-flex align-items-center gap-2 flex-nowrap">
                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-2 px-3 fw-semibold" style="font-size: 0.88rem;">
-                  발송 대상: <strong class="font-monospace" id="summarySelectedTargetCount"><%= (typeof targetCount !== 'undefined') ? targetCount : 12 %></strong>명 선택됨
+                  발송 대상: <strong class="font-monospace" id="summarySelectedTargetCount"><%= Number(typeof targetCount !== 'undefined' ? targetCount : 0).toLocaleString() %> / <%= Number(typeof targetCount !== 'undefined' ? targetCount : 0).toLocaleString() %></strong>명
                 </span>
-                <a href="#targetRecipientsCard" class="btn btn-sm btn-outline-secondary py-1.5 px-2.5 text-decoration-none text-nowrap">
-                  <i class="bi bi-arrow-down-circle me-1"></i>명단 보기
-                </a>
               </div>
             </div>
 
             <!-- 직접 번호 입력 폼 (DIRECT 토글 시 표출) -->
-            <div id="targetDirectInputArea" class="row g-3 align-items-center d-none mt-2 pt-3 border-top">
+            <div id="targetDirectInputArea" class="row g-3 align-items-start d-none mt-2 pt-3 border-top">
               <div class="col-md-7">
                 <label class="form-label small fw-bold text-secondary mb-1">
                   직접 수신 번호 입력 <span class="text-danger">*</span>
@@ -687,12 +778,15 @@
                 <div class="input-group">
                   <span class="input-group-text bg-white text-secondary px-3"><i class="bi bi-telephone-fill"></i></span>
                   <input type="text" class="form-control font-monospace py-2" id="sendReceiverInput" value="010-0000-0000" 
-                         placeholder="수신 번호 입력 (예: 01012345678)" 
+                         placeholder="수신 번호 입력 (예: 010-****-****)" 
                          data-format="phone"
                          oninput="onReceiverInputChange()"
-                         onchange="onReceiverBlur(this, true)"
-                         onblur="onReceiverBlur(this, true)"
-                         onkeydown="if(event.key==='Enter'){event.preventDefault();onReceiverBlur(this, true);this.blur();}">
+                         onchange="onReceiverBlur(this, false)"
+                         onblur="onReceiverBlur(this, false)"
+                         onkeydown="if(event.key==='Enter'){event.preventDefault();addSmsDirectRecipient();}">
+                  <button type="button" class="btn btn-outline-primary fw-semibold px-3 text-nowrap" onclick="addSmsDirectRecipient()" title="여러 명에게 테스트 발송 시 목록에 추가">
+                    <i class="bi bi-person-plus-fill me-1"></i>인원 추가
+                  </button>
                 </div>
                 <div id="sendReceiverFeedback" class="invalid-feedback d-none" style="font-size: 0.74rem;"></div>
               </div>
@@ -703,44 +797,10 @@
                   <input type="text" class="form-control font-monospace bg-light py-2" id="sendSenderInput" value="02-805-1999" readonly>
                 </div>
               </div>
-            </div>
-          </div>
-
-          <!-- 치환 변수 샘플 매핑 값 (우측 모바일 화면에 즉시 치환 반영) -->
-          <div class="builder-box bg-light border builder-section mt-2">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-              <span class="fw-bold text-dark fs-6">
-                <i class="bi bi-magic text-primary me-1"></i>치환 변수 미리보기 값 (하단 고객 선택 시 자동 갱신)
-              </span>
-            </div>
-            <div class="row g-4">
-              <div class="col-6 col-sm-3">
-                <label class="form-label small fw-bold text-secondary mb-1.5">#{고객명}</label>
-                <input type="text" class="form-control py-2 px-3" id="varSampleName" value="홍길동" placeholder="고객명 입력" oninput="updateMobileMockup()">
-              </div>
-              <div class="col-6 col-sm-3">
-                <label class="form-label small fw-bold text-secondary mb-1.5">#{단말기명}</label>
-                <input type="text" class="form-control py-2 px-3" id="varSampleModel" value="갤럭시 S25 Ultra" placeholder="단말기명" oninput="updateMobileMockup()">
-              </div>
-              <div class="col-6 col-sm-3">
-                <label class="form-label small fw-bold text-secondary mb-1.5 d-flex justify-content-between">
-                  <span>#{개통일자}</span>
-                </label>
-                <input type="date" class="form-control font-monospace py-2 px-3" id="varSampleDate" value="2026-11-17"
-                       onchange="updateMobileMockup()"
-                       oninput="updateMobileMockup()">
-              </div>
-              <div class="col-6 col-sm-3">
-                <label class="form-label small fw-bold text-secondary mb-1.5 d-flex justify-content-between">
-                  <span>#{할부원금}</span>
-                  <span class="text-muted fw-normal" style="font-size: 0.7rem;">원단위 쉼표</span>
-                </label>
-                <input type="text" class="form-control font-monospace text-end py-2 px-3" id="varSamplePrice" value="850,000" 
-                       placeholder="예: 7000 또는 850000" 
-                       data-format="currency"
-                       onfocus="this.value = AppFormatters.rawDigits(this.value)"
-                       onblur="this.value = AppFormatters.formatCurrency(this.value, false); updateMobileMockup();"
-                       oninput="updateMobileMockup()">
+              <div class="col-12 mt-2">
+                <div id="smsDirectRecipientList" class="p-2 rounded border bg-white d-flex flex-wrap align-items-center gap-1.5" style="min-height: 36px;">
+                  <span class="text-muted small"><i class="bi bi-info-circle me-1"></i>여러 명에게 보내려면 번호 입력 후 <strong>[인원 추가]</strong> 또는 <strong>Enter</strong>를 누르세요.</span>
+                </div>
               </div>
             </div>
           </div>
@@ -764,9 +824,6 @@
             <span class="badge bg-light text-secondary border small d-none d-xl-inline-block py-1.5 px-2.5">
               <i class="bi bi-phone-flip me-1 text-primary"></i>고객 클릭 시 우측 미리보기에 즉시 반영됩니다
             </span>
-            <button type="button" class="btn btn-sm btn-outline-warning text-dark py-1 px-2.5 text-nowrap" onclick="addSmsCustomTestRecipient()">
-              <i class="bi bi-person-plus-fill text-warning-emphasis me-1"></i>테스트 인원 추가
-            </button>
             <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2.5 text-nowrap" onclick="refreshTargetRecipients()">
               <i class="bi bi-arrow-clockwise me-1"></i>새로고침
             </button>
@@ -774,43 +831,44 @@
         </div>
 
         <div class="card-body p-4 pt-3">
-          <!-- 타겟팅 조건 셀렉트 바 (6종 발송조건 기준 + 기준일수 + 회원구분 연동) -->
-          <div class="builder-box bg-light border mb-3.5">
-            <div class="row g-2 align-items-center">
-              <div class="col-xl-5 col-lg-6 col-md-12">
-                <div class="input-group input-group-sm">
-                  <span class="input-group-text bg-white fw-bold text-dark px-2.5">
-                    <i class="bi bi-funnel-fill text-primary me-1"></i>발송조건
-                  </span>
-                  <select class="form-select fw-semibold border-primary text-primary" id="selectTargetCondition" onchange="onTargetConditionSelectChange(this.value)">
-                    <% smsCondCodeList.forEach(c => { %>
-                      <option value="<%= c.item_code %>" data-default-days="<%= parseInt(c.item_value, 10) || 0 %>" <%= (typeof initialCondition !== 'undefined' && initialCondition === c.item_code) ? 'selected' : '' %>><%= c.item_name %></option>
-                    <% }) %>
-                  </select>
+          <!-- 타겟팅 조건 셀렉트 바 (1줄 컴팩트 배치: 발송조건 + 일수 + 회원 + 대상 + 조회) -->
+          <div class="builder-box bg-light border mb-3.5 p-2.5">
+            <div class="d-flex flex-wrap align-items-center gap-1.5 w-100">
+              <div class="input-group input-group-sm" style="flex: 3.5 1 0%; min-width: 165px;">
+                <span class="input-group-text bg-white fw-bold text-dark px-2 text-nowrap">조건</span>
+                <select class="form-select fw-semibold border-primary text-primary px-2" id="selectTargetCondition" onchange="onTargetConditionSelectChange(this.value)">
+                  <% smsCondCodeList.forEach(c => { %>
+                    <option value="<%= c.item_code %>" data-default-days="<%= parseInt(c.item_value, 10) || 0 %>" <%= (typeof initialCondition !== 'undefined' && initialCondition === c.item_code) ? 'selected' : '' %>><%= c.item_name %></option>
+                  <% }) %>
+                </select>
+              </div>
+              <div id="targetDaysInputCol" style="flex: 0 0 auto;">
+                <div class="input-group input-group-sm" style="width: auto;">
+                  <span class="input-group-text bg-white text-secondary fw-semibold px-2 text-nowrap">기준일수</span>
+                  <input type="number" class="form-control font-monospace text-center px-1" id="inputTargetConditionDays" min="0" value="<%= (typeof initialDays !== 'undefined') ? initialDays : 183 %>" style="width: 56px;" onchange="refreshTargetRecipients()" onkeydown="if(event.key==='Enter'){event.preventDefault();refreshTargetRecipients();}">
+                  <span class="input-group-text bg-white text-muted px-1 d-none" id="inputTargetConditionDaysMaxSep">~</span>
+                  <input type="number" class="form-control font-monospace text-center px-1 d-none" id="inputTargetConditionDaysMax" min="0" value="365" placeholder="최대" style="width: 56px;" onchange="refreshTargetRecipients()" onkeydown="if(event.key==='Enter'){event.preventDefault();refreshTargetRecipients();}">
+                  <span class="input-group-text bg-white text-muted px-1.5">일</span>
                 </div>
               </div>
-              <div class="col-xl-3 col-lg-6 col-md-5" id="targetDaysInputCol">
-                <div class="input-group input-group-sm">
-                  <span class="input-group-text bg-white text-secondary fw-semibold px-2.5">일수</span>
-                  <input type="number" class="form-control font-monospace text-end" id="inputTargetConditionDays" min="0" value="<%= (typeof initialDays !== 'undefined') ? initialDays : 183 %>" onchange="refreshTargetRecipients()" onkeydown="if(event.key==='Enter'){event.preventDefault();refreshTargetRecipients();}">
-                  <span class="input-group-text bg-white text-muted px-2">일</span>
-                </div>
+              <div class="input-group input-group-sm" style="flex: 1 1 0%; min-width: 96px;">
+                <span class="input-group-text bg-white text-secondary fw-semibold px-1.5 text-nowrap">회원</span>
+                <select class="form-select px-1" id="selectTargetAppJoin" onchange="refreshTargetRecipients()">
+                  <option value="">전체</option>
+                  <option value="Y">가입</option>
+                  <option value="N">미가입</option>
+                </select>
               </div>
-              <div class="col-xl-4 col-lg-12 col-md-7">
-                <div class="d-flex gap-2 align-items-center">
-                  <div class="input-group input-group-sm flex-grow-1">
-                    <span class="input-group-text bg-white text-secondary fw-semibold px-2.5">회원</span>
-                    <select class="form-select" id="selectTargetAppJoin" onchange="refreshTargetRecipients()">
-                      <option value="">전체 고객</option>
-                      <option value="Y">어플 가입</option>
-                      <option value="N">어플 미가입</option>
-                    </select>
-                  </div>
-                  <button type="button" class="btn btn-sm btn-primary fw-semibold px-3 text-nowrap flex-shrink-0" onclick="refreshTargetRecipients()">
-                    <i class="bi bi-search me-1"></i>조회
-                  </button>
-                </div>
+              <div class="input-group input-group-sm" style="flex: 1.5 1 0%; min-width: 140px;">
+                <span class="input-group-text bg-white text-secondary fw-semibold px-1.5 text-nowrap">대상</span>
+                <select class="form-select px-1.5" id="selectTargetScope" onchange="refreshTargetRecipients()">
+                  <option value="REAL" selected>운영 고객</option>
+                  <option value="TEST_ONLY">테스트 계정</option>
+                </select>
               </div>
+              <button type="button" class="btn btn-sm btn-primary fw-semibold px-3 text-nowrap" style="flex: 0 0 auto;" onclick="refreshTargetRecipients()">
+                <i class="bi bi-search me-1"></i>조회
+              </button>
             </div>
             <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top small">
               <span class="text-muted" id="targetConditionDescText">
@@ -821,13 +879,16 @@
 
           <!-- 테이블 상단: 일괄 선택 체크박스 & 검색창 -->
           <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <div class="d-flex align-items-center gap-2.5">
+            <div class="d-flex align-items-center gap-2.5 flex-wrap">
               <div class="form-check mb-0">
                 <input class="form-check-input" type="checkbox" id="chkAllRecipients" checked onchange="toggleSelectAllRecipients(this.checked)">
                 <label class="form-check-label small fw-semibold text-secondary" for="chkAllRecipients">
-                  전체 선택 (<span id="selectedCountText"><%= (typeof targetCount !== 'undefined') ? targetCount : 12 %></span>/<span id="totalCountText"><%= (typeof targetCount !== 'undefined') ? targetCount : 12 %></span>명)
+                  전체 선택 (<span id="selectedCountText"><%= Number(typeof targetCount !== 'undefined' ? targetCount : 0).toLocaleString() %></span>/<span id="totalCountText"><%= Number(typeof targetCount !== 'undefined' ? targetCount : 0).toLocaleString() %></span>명)
                 </label>
               </div>
+              <button type="button" id="btnSmsSelectAllMatching" class="btn btn-xs btn-primary py-1 px-2.5 text-nowrap fw-semibold" onclick="toggleSmsSelectAllMatching()">
+                전체 선택중
+              </button>
               <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2.5 text-nowrap" onclick="deselectAllRecipients()">선택 해제</button>
             </div>
 
@@ -841,18 +902,18 @@
 
           <!-- 발송 대상 고객 목록 테이블 -->
           <div class="table-responsive border rounded-3" style="max-height: 350px; overflow-y: auto;">
-            <table class="table table-hover table-sm align-middle mb-0 user-table" style="font-size: 0.82rem;">
+            <table class="table table-hover table-sm align-middle mb-0 small" style="min-width: 780px; font-size: 0.82rem;">
               <thead class="table-light sticky-top">
                 <tr>
-                  <th scope="col" class="text-center py-2" style="width: 44px;">선택</th>
-                  <th scope="col" class="py-2" style="width: 85px;">고객명</th>
-                  <th scope="col" class="py-2" style="width: 130px;">휴대폰번호</th>
-                  <th scope="col" class="py-2" style="width: 100px;">개통일자</th>
-                  <th scope="col" class="text-center py-2" style="width: 90px;">경과일수</th>
-                  <th scope="col" class="py-2" style="min-width: 135px;">개통 단말기 모델명</th>
-                  <th scope="col" class="py-2" style="min-width: 120px;">가입 요금제</th>
-                  <th scope="col" class="text-end py-2" style="width: 105px;">할부원금</th>
-                  <th scope="col" class="text-center py-2" style="width: 85px;">미리보기</th>
+                  <th scope="col" class="text-center py-2 text-nowrap" style="width: 44px;">선택</th>
+                  <th scope="col" class="py-2 text-nowrap" style="width: 85px;">고객명</th>
+                  <th scope="col" class="py-2 text-nowrap" style="width: 120px;">휴대폰번호</th>
+                  <th scope="col" class="py-2 text-nowrap" style="width: 96px;">개통일자</th>
+                  <th scope="col" class="text-center py-2 text-nowrap" style="width: 76px;">경과일수</th>
+                  <th scope="col" class="py-2 text-nowrap" style="min-width: 130px;">개통 단말기 모델명</th>
+                  <th scope="col" class="py-2 text-nowrap" style="min-width: 110px;">가입 요금제</th>
+                  <th scope="col" class="text-end py-2 text-nowrap" style="width: 96px;">할부원금</th>
+                  <th scope="col" class="text-center py-2 text-nowrap" style="width: 76px;">미리보기</th>
                 </tr>
               </thead>
               <tbody id="targetRecipientsBody">
@@ -905,7 +966,6 @@
               </tbody>
             </table>
           </div>
-          <div id="smsTargetPagination" class="d-flex justify-content-center align-items-center flex-wrap gap-2 py-2.5 px-3 border-top bg-light-subtle mt-1"></div>
 
           <!-- 하단 요약 및 바로가기 바 -->
           <div class="d-flex justify-content-between align-items-center pt-2 mt-1">
@@ -927,60 +987,62 @@
     <!-- ====================================================== -->
     <!-- RIGHT COLUMN (35%): 컴팩트 모바일 Sample 디바이스 목업 & 즉시 발송 컨트롤 -->
     <!-- ====================================================== -->
-    <div class="col-sms-right" style="position: sticky; top: 1.5rem;">
-      <div class="card border-0 shadow-sm rounded-3">
-        <div class="card-header bg-white border-0 py-3.5 px-4 d-flex justify-content-between align-items-center">
+    <div class="col-sms-right" style="position: sticky; top: 4rem;">
+      <div class="card border-0 shadow-sm rounded-3" id="smsPreviewOuterCard">
+        <div class="card-header bg-white border-0 py-3 px-4 d-flex justify-content-between align-items-center">
           <h5 class="fw-bold mb-0 fs-6 d-flex align-items-center gap-2">
             <i class="bi bi-phone text-primary"></i>
             <span>모바일 미리보기</span>
           </h5>
-          <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle font-monospace py-1 px-2.5" id="mockupBadge" style="font-size: 0.72rem;">SMS</span>
+          <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle font-monospace py-1 px-2" id="mockupBadge" style="font-size: 0.72rem;">SMS</span>
         </div>
 
-        <div class="card-body p-4 d-flex flex-column align-items-center justify-content-center bg-light-subtle rounded-bottom-3">
+        <div class="card-body p-3.5 d-flex flex-column align-items-center justify-content-start bg-light-subtle rounded-bottom-3" id="smsPreviewCardBody">
           
-          <!-- 스마트폰 실물 디바이스 목업 (실제 스마트폰 표준 360px 스크린 1:1 규격) -->
-          <div class="compact-phone-mockup mb-3.5" data-bs-theme="light">
+          <!-- 스마트폰 실물 디바이스 목업 -->
+          <div class="compact-phone-mockup mb-2.5" data-bs-theme="light">
             <!-- Notch & Speaker -->
-            <div class="d-flex justify-content-center align-items-center gap-2 mb-2.5">
-              <div class="bg-secondary rounded-pill" style="width: 56px; height: 4px;"></div>
-              <div class="rounded-circle bg-secondary" style="width: 6px; height: 6px;"></div>
+            <div class="d-flex justify-content-center align-items-center gap-2 mb-1.5">
+              <div class="bg-secondary rounded-pill" style="width: 48px; height: 3px;"></div>
+              <div class="rounded-circle bg-secondary" style="width: 5px; height: 5px;"></div>
             </div>
 
-            <!-- Phone Screen Content (실제 모바일 360px 뷰포트) -->
+            <!-- Phone Screen Content -->
             <div class="compact-screen bg-white d-flex flex-column">
               
               <!-- Screen Header (Carrier & Sender Info) -->
-              <div class="border-bottom pb-2 mb-2.5 text-center">
-                <div class="d-flex justify-content-between text-muted mb-1.5" style="font-size: 0.74rem;">
+              <div class="border-bottom pb-1.5 mb-2 text-center">
+                <div class="d-flex justify-content-between text-muted mb-1" style="font-size: 0.7rem;">
                   <span><i class="bi bi-reception-4 me-0.5"></i>KT</span>
                   <span id="mockupClock">오후 12:00</span>
                   <span><i class="bi bi-battery-full"></i> 100%</span>
                 </div>
-                <div class="fw-bold text-dark mt-1" style="font-size: 0.95rem;">
-                  <i class="bi bi-chat-fill text-primary me-1"></i>KT몰 메시지
-                </div>
-                <div class="badge bg-light text-dark border small mt-1 py-1 px-2.5" style="font-size: 0.76rem;" id="mockupSenderDisplay">
-                  발신: <%= (aligoConfig && aligoConfig.sender) ? aligoConfig.sender : '02-805-1999' %>
+                <div class="d-flex justify-content-center align-items-center gap-2">
+                  <span class="fw-bold text-dark" style="font-size: 0.88rem;">
+                    <i class="bi bi-chat-fill text-primary me-1"></i>KT몰 메시지
+                  </span>
+                  <span class="badge bg-light text-dark border py-0.5 px-2" style="font-size: 0.72rem;" id="mockupSenderDisplay">
+                    발신: <%= (aligoConfig && aligoConfig.sender) ? aligoConfig.sender : '02-805-1999' %>
+                  </span>
                 </div>
               </div>
 
-              <!-- Message Bubble (실제 폰 수신 화면과 동일하게 내부 최상단 제목 + 광고 문구 + 본문 + 최하단 무료거부 통합 표출) -->
-              <div class="compact-bubble bg-light rounded-3 border mb-2.5 text-start flex-grow-1 d-flex flex-column" 
+              <!-- Message Bubble -->
+              <div class="compact-bubble bg-light rounded-3 border mb-2 text-start flex-grow-1 d-flex flex-column" 
                    id="mockupContentBubble">
-                <div class="fw-bold text-dark mb-1" id="mockupTitleBox" style="font-size: 0.93rem; word-break: break-all;">[KT몰] 개통 안내</div>
-                <div class="text-dark mb-3" id="mockupAdHeader">(광고)KT몰_화인지에스티</div>
+                <div class="fw-bold text-dark mb-1" id="mockupTitleBox" style="font-size: 0.88rem; word-break: break-all;">[KT몰] 개통 안내</div>
+                <div class="text-dark mb-2" id="mockupAdHeader">(광고)KT몰_화인지에스티</div>
                 <div class="text-dark flex-grow-1" id="mockupBodyText" style="white-space: pre-wrap; word-break: break-all;">문자 메시지 내용이 여기에 실시간으로 표시됩니다.</div>
-                <div class="text-secondary mt-3 pt-1" id="mockupOptOutFooter" style="font-size: 0.86rem;">무료거부 080-****-****</div>
+                <div class="text-secondary mt-2 pt-1" id="mockupOptOutFooter" style="font-size: 0.8rem;">무료거부 080-****-****</div>
               </div>
 
               <!-- Bottom Byte Meter Bar -->
-              <div class="mt-auto pt-2.5 border-top">
-                <div class="d-flex justify-content-between align-items-center small mb-1" style="font-size: 0.74rem;">
+              <div class="mt-auto pt-1.5 border-top">
+                <div class="d-flex justify-content-between align-items-center small mb-1" style="font-size: 0.72rem;">
                   <span class="text-muted">용량:</span>
                   <span class="fw-bold text-dark" id="mockupByteStatus">0 / 90 Byte (SMS)</span>
                 </div>
-                <div class="progress" style="height: 5px;">
+                <div class="progress" style="height: 4px;">
                   <div class="progress-bar bg-primary" role="progressbar" id="mockupProgressBar" style="width: 10%;"></div>
                 </div>
               </div>
@@ -988,20 +1050,46 @@
             </div>
           </div>
 
-          <!-- 발송 실행 버튼 (목업 너비 384px 매칭) -->
-          <div class="w-100" style="max-width: 384px;">
-            <button type="button" class="btn btn-primary w-100 py-2.5 shadow-sm fw-bold fs-6 d-flex align-items-center justify-content-center gap-2 mt-2" 
-                    id="btnExecuteSend" onclick="executeAligoSend()">
-              <i class="bi bi-send-fill"></i>
-              <span id="btnExecuteSendText">Aligo 문자 발송 실행</span>
-            </button>
+          <!-- 발송 및 스케줄 등록 버튼 (목업 너비 384px 매칭) -->
+          <style>
+            .sms-action-btn {
+              transition: all 0.16s ease-in-out;
+            }
+            .sms-action-btn:hover:not(:disabled),
+            .sms-action-btn:focus-visible:not(:disabled) {
+              background-color: #0d6efd !important;
+              border-color: #0d6efd !important;
+              color: #ffffff !important;
+              transform: translateY(-2px);
+              box-shadow: 0 6px 16px rgba(13, 110, 253, 0.3) !important;
+            }
+          </style>
+          <div class="w-100 mt-1" style="max-width: 372px;">
+            <div id="smsSingleActionBox">
+              <button type="button" class="btn btn-outline-primary sms-action-btn w-100 py-2 shadow-sm fw-bold fs-6 rounded-3 d-flex align-items-center justify-content-center gap-2" 
+                      id="btnExecuteSend" onclick="executeAligoSend()">
+                <i class="bi bi-send-fill"></i>
+                <span id="btnExecuteSendText">Aligo 문자 발송 (1회)</span>
+              </button>
+            </div>
+
+            <div id="smsScheduleActionBox" class="d-none">
+              <div class="p-2 rounded-3 bg-light border small text-secondary mb-2" style="line-height: 1.45;">
+                <i class="bi bi-arrow-repeat text-primary me-1"></i>선택한 <strong>템플릿·발송조건·대상</strong> 기준으로 매일/매주/매월 자동 반복 발송되는 정기 스케줄을 등록합니다.
+              </div>
+              <button type="button" class="btn btn-outline-primary sms-action-btn w-100 py-2 shadow-sm fw-bold fs-6 rounded-3 d-flex align-items-center justify-content-center gap-2"
+                      onclick="openSelectedSmsScheduleModal()">
+                <i class="bi bi-calendar-plus"></i>
+                <span>정기 스케줄 설정 · 등록</span>
+              </button>
+            </div>
 
             <!-- 발송 결과 피드백 카드 영역 -->
-            <div id="sendResultFeedbackArea" class="mt-3.5 d-none"></div>
+            <div id="sendResultFeedbackArea" class="mt-2 d-none"></div>
 
             <!-- 하단 알리고 계정 잔여량 위젯 카드 -->
-            <div class="card border bg-white mt-3.5 shadow-xs">
-              <div class="card-body p-3 d-flex justify-content-between align-items-center">
+            <div class="card border bg-white mt-2 shadow-xs">
+              <div class="card-body p-2 d-flex justify-content-between align-items-center">
                 <div>
                   <small class="text-muted d-block" style="font-size: 0.72rem;">Aligo 잔여 발송 건수</small>
                   <span class="fw-bold text-dark font-monospace" id="cardRemainDisplay" style="font-size: 0.82rem;">
@@ -1059,7 +1147,7 @@
               <i class="bi bi-calendar2-range-fill text-primary"></i>
               <span>주기·시간대별 배치 스케줄표</span>
             </h5>
-            <p class="text-muted small mb-0">각 스케줄 카드를 클릭하면 발송 기간·주기·시간 및 조건을 즉시 수정할 수 있습니다.</p>
+            <p class="text-muted small mb-0">각 스케줄 카드를 클릭하면 대략적인 발송 내용과 전송 대상자를 바로 확인할 수 있습니다. (수정은 아래 상세 제어에서 진행)</p>
           </div>
           <div class="d-flex align-items-center gap-2">
             <button type="button" class="btn btn-sm btn-primary fw-semibold d-flex align-items-center gap-1.5" onclick="openTemplateModal()">
@@ -1089,8 +1177,8 @@
                         <div class="d-flex flex-wrap gap-3">
                           <% group.items.forEach(s => { %>
                             <div class="schedule-slot-card border p-3 shadow-xs <%= s.use_yn === 'Y' ? 'bg-white border-primary-subtle' : 'bg-light opacity-75' %>"
-                                 onclick="editTemplateModal(<%= s.id %>)"
-                                 title="클릭하여 스케줄/템플릿 수정">
+                                 onclick="openSmsScheduleSummaryModal(<%= s.id %>)"
+                                 title="클릭하여 대략적인 내용 및 전송 대상자 확인">
                               <div class="d-flex justify-content-between align-items-center mb-1.5">
                                 <span class="badge <%= s.use_yn === 'Y' ? 'bg-primary' : 'bg-secondary' %> font-monospace fs-6 px-2.5 py-1">
                                   <i class="bi bi-clock me-1"></i><%= s.slot_time %>
@@ -1105,6 +1193,7 @@
                               <div class="d-flex flex-wrap gap-1 mb-1.5">
                                 <span class="badge bg-light text-dark border font-monospace" style="font-size: 0.68rem;"><%= s.cycle_badge %></span>
                                 <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size: 0.68rem;"><%= s.condition_desc %></span>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style="font-size: 0.68rem;">대상 <%= Number(s.target_count || 0).toLocaleString() %>명</span>
                               </div>
                               <div class="text-muted font-monospace" style="font-size: 0.68rem;">
                                 기간: <%= s.period_badge %>
@@ -1147,6 +1236,12 @@
             <span class="small text-muted d-none d-lg-inline">
               <i class="bi bi-shield-check text-success me-1"></i>중복 실행 방지 · 야간(21:00~08:00) 감지
             </span>
+            <button type="button"
+                    class="btn btn-sm btn-outline-warning text-dark fw-semibold text-nowrap"
+                    onclick="pauseAllChannelSchedules('SMS')"
+                    <%= registeredSmsSchedules.length === 0 ? 'disabled' : '' %>>
+              <i class="bi bi-pause-circle-fill me-1 text-warning-emphasis"></i>전체 스케줄 일시 중지
+            </button>
           </div>
         </div>
         <div class="card-body p-0">
@@ -1191,6 +1286,7 @@
                       </td>
                       <td class="cell-nowrap">
                         <span class="badge bg-light text-dark border font-monospace py-1 px-2"><%= s.condition_desc %></span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace py-1 px-1.5 ms-1"><%= Number(s.target_count || 0).toLocaleString() %>명</span>
                       </td>
                       <td class="font-monospace text-secondary cell-nowrap" style="font-size: 0.76rem;">
                         <%= s.period_badge %>
@@ -1404,7 +1500,7 @@
             </div>
           </div>
 
-          <div class="row g-3 mb-3">
+          <div class="row g-3 mb-3 align-items-end">
             <div class="col-md-4">
               <div class="d-flex justify-content-between align-items-center mb-1">
                 <label class="form-label small fw-semibold text-secondary text-nowrap mb-0">발송 조건 기준</label>
@@ -1416,26 +1512,46 @@
                 <% smsCondCodeList.forEach(c => { %>
                   <option value="<%= c.item_code %>" data-default-days="<%= parseInt(c.item_value, 10) || 0 %>"><%= c.item_name %></option>
                 <% }) %>
+                <option value="DIRECT_TEST" data-default-days="0">직접 입력 (테스트용)</option>
               </select>
             </div>
-            <div class="col-md-2">
-              <label class="form-label small fw-semibold text-secondary text-nowrap" id="editConditionDaysLabel">일수</label>
-              <input type="number" class="form-control form-control-sm font-monospace" id="editConditionDays" min="0" value="0">
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold text-secondary text-nowrap mb-1" id="editConditionDaysLabel">일수</label>
+              <div class="input-group input-group-sm">
+                <input type="number" class="form-control font-monospace" id="editConditionDays" min="0" value="0">
+                <span class="input-group-text bg-light text-muted px-1.5 d-none" id="editConditionDaysMaxSep">~</span>
+                <input type="number" class="form-control font-monospace d-none" id="editConditionDaysMax" min="0" value="" placeholder="최대">
+                <span class="input-group-text bg-light text-muted px-2">일</span>
+              </div>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-5">
               <div class="d-flex justify-content-between align-items-center mb-1">
                 <label class="form-label small fw-semibold text-secondary mb-0 text-nowrap">발송 기간 (시작 ~ 종료)</label>
                 <div class="form-check form-check-inline m-0">
-                  <input class="form-check-input" type="checkbox" id="chkEndlessPeriod" onchange="toggleEndlessPeriod(this.checked)">
+                  <input class="form-check-input" type="checkbox" id="chkEndlessPeriod" checked onchange="toggleEndlessPeriod(this.checked)">
                   <label class="form-check-label text-muted" for="chkEndlessPeriod" style="font-size: 0.75rem; cursor: pointer;">종료일 없음(무기한)</label>
                 </div>
               </div>
               <div class="input-group input-group-sm">
                 <input type="date" class="form-control font-monospace" id="editStartDate" title="발송 시작일자" onchange="onEditStartDateChange(this.value)">
                 <span class="input-group-text bg-light text-muted">~</span>
-                <input type="date" class="form-control font-monospace" id="editEndDate" max="9999-12-31" title="발송 종료일자 (제한 없음)">
+                <input type="date" class="form-control font-monospace" id="editEndDate" max="9999-12-31" title="발송 종료일자 (제한 없음)" disabled>
               </div>
             </div>
+          </div>
+
+          <div id="smsEditDirectTestBox" class="d-none mb-3 p-2.5 rounded border bg-light">
+            <label class="form-label small fw-semibold text-secondary mb-1">
+              테스트 수신 번호 목록 <span class="text-danger">*</span>
+            </label>
+            <div class="input-group input-group-sm mb-2">
+              <input type="text" class="form-control font-monospace" id="smsEditDirectTestPhoneInput" placeholder="전화번호 입력 (예: 010-****-****)" data-format="phone"
+                     onkeydown="if(event.key==='Enter'){event.preventDefault();addSmsScheduleDirectRecipient();}">
+              <button type="button" class="btn btn-outline-primary fw-semibold px-3 text-nowrap" onclick="addSmsScheduleDirectRecipient()">
+                <i class="bi bi-person-plus-fill me-1"></i>인원 추가
+              </button>
+            </div>
+            <div id="smsEditDirectTestRecipientList" class="p-2 rounded border bg-white d-flex flex-wrap align-items-center gap-1.5" style="min-height: 36px;"></div>
           </div>
 
           <div class="row g-3 mb-3">
@@ -1478,13 +1594,29 @@
                 </select>
 
                 <span class="input-group-text bg-light text-secondary fw-semibold">시간</span>
-                <select class="form-select font-monospace" id="editSendTime" style="max-width: 115px;">
+                <select class="form-select font-monospace" id="editSendTime" onchange="onEditSendTimeChange(this.value)" style="max-width: 115px;">
                 </select>
                 <button type="button" class="btn btn-outline-primary fw-semibold px-2.5" onclick="addSmsScheduleTimeSlot()">
                   <i class="bi bi-plus-lg me-0.5"></i>시각 추가
                 </button>
               </div>
               <div class="d-flex flex-wrap align-items-center gap-1.5 mt-2" id="smsSelectedTimesBox">
+              </div>
+              <div class="row g-2 mt-2">
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold text-secondary mb-1">대상 범위 (운영 / 테스트)</label>
+                  <select class="form-select form-select-sm fw-semibold" id="editTargetScope">
+                    <option value="REAL">운영 고객 전용</option>
+                    <option value="TEST_ONLY">테스트 계정 전용</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold text-secondary mb-1">중복 발송 방지</label>
+                  <select class="form-select form-select-sm fw-semibold" id="editDupPreventDays">
+                    <option value="0">1회만 발송 (기발송 고객 영구 제외)</option>
+                    <option value="-1">중복 발송 허용 (매번 발송)</option>
+                  </select>
+                </div>
               </div>
               <input type="hidden" id="editTestmodeYn" value="N">
             </div>
@@ -1531,9 +1663,9 @@
                   <span class="badge bg-secondary">바텀</span>
                   <span>하단 수신거부 문구</span>
                 </span>
-                <span class="badge bg-secondary-subtle text-secondary border">하단 고정</span>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">수정 가능</span>
               </div>
-              <input type="text" class="form-control form-control-sm bg-light text-secondary font-monospace" id="editModalBottomFixed" value="무료거부 080-****-****" readonly>
+              <input type="text" class="form-control form-control-sm font-monospace" id="editModalBottomFixed" value="무료거부 080-****-****" placeholder="예: 무료거부 080-1234-5678">
             </div>
           </div>
 
@@ -1544,6 +1676,63 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- MODAL 1-B: 상단 스케줄표 요약 및 전송 대상자 확인 모달 -->
+<!-- ======================================================== -->
+<div class="modal fade" id="modalSmsScheduleSummary" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold fs-6 d-flex align-items-center gap-2">
+          <i class="bi bi-card-checklist text-primary"></i>
+          <span id="smsSummaryModalTitle">스케줄 요약 및 전송 대상자</span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3" id="smsSummaryMetaBadges"></div>
+
+        <div class="card border bg-light-subtle mb-3">
+          <div class="card-body p-3">
+            <div class="small fw-bold text-secondary mb-1">
+              <i class="bi bi-chat-left-text me-1 text-primary"></i>발송 내용 요약
+              <span class="ms-2 fw-normal text-muted" id="smsSummaryTitlePreview"></span>
+            </div>
+            <div class="bg-white border rounded p-2.5 small text-dark" id="smsSummaryContentPreview" style="white-space: pre-wrap; max-height: 160px; overflow-y: auto; line-height: 1.55;"></div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold small mb-0 text-dark">
+            <i class="bi bi-people-fill text-primary me-1"></i>전송 대상자 목록
+            <span class="badge bg-primary-subtle text-primary ms-1 font-monospace" id="smsSummaryTargetCountBadge">조회중...</span>
+          </h6>
+          <span class="text-muted" style="font-size: 0.72rem;">* 최대 50명까지 미리보기 노출</span>
+        </div>
+        <div class="table-responsive border rounded" style="max-height: 260px; overflow-y: auto;">
+          <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead class="table-light sticky-top">
+              <tr>
+                <th class="ps-3">고객명</th>
+                <th>개통번호</th>
+                <th>개통일자</th>
+                <th>단말기명</th>
+                <th class="text-center pe-3">어플가입</th>
+              </tr>
+            </thead>
+            <tbody id="smsSummaryTargetBody">
+              <tr><td colspan="5" class="text-center py-4 text-muted">불러오는 중...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer bg-light py-2">
+        <button type="button" class="btn btn-sm btn-secondary px-3" data-bs-dismiss="modal">닫기</button>
       </div>
     </div>
   </div>
@@ -1664,6 +1853,10 @@
     }
   })();
   let selectedRecipientIds = new Set(recipientsData.map(r => r.id));
+  const smsManualSelectionMap = new Map();
+  let lastSmsQueryKey = '';
+  let smsTotalMatchedCount = <%= Number(typeof targetCount !== 'undefined' ? targetCount : (initialRecipients ? initialRecipients.length : 0)) %>;
+  let smsSelectAllMatching = false;
   let activeRecipient = recipientsData.length > 0 ? recipientsData[0] : null;
   let currentSendMode = 'BULK'; // 'BULK' (단체 발송) 또는 'DIRECT' (직접 입력)
 
@@ -1749,21 +1942,35 @@
 
   function updateSendModeUI() {
     const btnText = document.getElementById('btnExecuteSendText');
-    const selectedCount = selectedRecipientIds.size;
+    const isAllMatching = Boolean(smsSelectAllMatching && smsTotalMatchedCount > 0);
+    const effectiveCount = isAllMatching ? smsTotalMatchedCount : smsManualSelectionMap.size;
 
     if (currentSendMode === 'BULK') {
-      if (btnText) btnText.textContent = `Aligo 단체 발송 실행 (선택 ${selectedCount}명)`;
+      if (btnText) btnText.textContent = `Aligo 단체 발송 (${isAllMatching ? '조건 전체 ' : '선택 '}${effectiveCount.toLocaleString()}명)`;
     } else {
-      if (btnText) btnText.textContent = 'Aligo 문자 발송 실행 (단일)';
+      if (btnText) btnText.textContent = 'Aligo 문자 발송 (단일)';
     }
 
     // 상단 요약 카운트 갱신
     const summarySelected = document.getElementById('summarySelectedTargetCount');
-    if (summarySelected) summarySelected.textContent = selectedCount;
+    if (summarySelected) summarySelected.textContent = `${effectiveCount.toLocaleString()} / ${smsTotalMatchedCount.toLocaleString()}`;
     const summaryNum = document.getElementById('summarySelectedNumber');
-    if (summaryNum) summaryNum.textContent = selectedCount;
+    if (summaryNum) summaryNum.textContent = effectiveCount.toLocaleString();
     const selectedCountText = document.getElementById('selectedCountText');
-    if (selectedCountText) selectedCountText.textContent = selectedCount;
+    if (selectedCountText) selectedCountText.textContent = effectiveCount.toLocaleString();
+    const totalCountText = document.getElementById('totalCountText');
+    if (totalCountText) totalCountText.textContent = smsTotalMatchedCount.toLocaleString();
+
+    const btnAll = document.getElementById('btnSmsSelectAllMatching');
+    if (btnAll) {
+      if (isAllMatching) {
+        btnAll.className = 'btn btn-xs btn-primary py-1 px-2.5 text-nowrap fw-semibold';
+        btnAll.textContent = '전체 선택중';
+      } else {
+        btnAll.className = 'btn btn-xs btn-outline-primary py-1 px-2.5 text-nowrap fw-semibold';
+        btnAll.textContent = '전체 선택';
+      }
+    }
   }
 
   // ========================================================
@@ -1813,15 +2020,27 @@
 
   // 체크박스 단일 변경
   function onRecipientCheckChange() {
-    selectedRecipientIds.clear();
-    document.querySelectorAll('.recipient-checkbox:checked').forEach(chk => {
-      selectedRecipientIds.add(Number(chk.value));
+    if (smsSelectAllMatching) {
+      smsSelectAllMatching = false;
+      smsManualSelectionMap.clear();
+    }
+    const pageChks = Array.from(document.querySelectorAll('.recipient-checkbox'));
+    pageChks.forEach(chk => {
+      const id = Number(chk.value);
+      const row = recipientsData.find(r => Number(r.id) === id);
+      if (chk.checked) {
+        selectedRecipientIds.add(id);
+        if (row) smsManualSelectionMap.set(id, row);
+      } else {
+        selectedRecipientIds.delete(id);
+        smsManualSelectionMap.delete(id);
+      }
     });
 
-    const totalCheckboxes = document.querySelectorAll('.recipient-checkbox').length;
+    const checkedOnPage = pageChks.filter(chk => chk.checked).length;
     const allChk = document.getElementById('chkAllRecipients');
     if (allChk) {
-      allChk.checked = (selectedRecipientIds.size === totalCheckboxes && totalCheckboxes > 0);
+      allChk.checked = (checkedOnPage === pageChks.length && pageChks.length > 0);
     }
 
     updateSendModeUI();
@@ -1830,12 +2049,51 @@
 
   // 전체 선택 / 해제 토글
   function toggleSelectAllRecipients(checked) {
-    selectedRecipientIds.clear();
-    document.querySelectorAll('.recipient-checkbox').forEach(chk => {
-      chk.checked = checked;
-      if (checked) {
-        selectedRecipientIds.add(Number(chk.value));
+    const pageChks = Array.from(document.querySelectorAll('.recipient-checkbox'));
+    if (checked) {
+      if (smsManualSelectionMap.size === 0) {
+        smsSelectAllMatching = Boolean(smsTotalMatchedCount > 0);
       }
+      pageChks.forEach(chk => {
+        chk.checked = true;
+        const id = Number(chk.value);
+        selectedRecipientIds.add(id);
+        if (!smsSelectAllMatching) {
+          const row = recipientsData.find(r => Number(r.id) === id);
+          if (row) smsManualSelectionMap.set(id, row);
+        }
+      });
+    } else {
+      if (smsSelectAllMatching) {
+        smsSelectAllMatching = false;
+        smsManualSelectionMap.clear();
+        selectedRecipientIds.clear();
+      } else {
+        pageChks.forEach(chk => {
+          const id = Number(chk.value);
+          selectedRecipientIds.delete(id);
+          smsManualSelectionMap.delete(id);
+        });
+      }
+      pageChks.forEach(chk => { chk.checked = false; });
+    }
+    updateSendModeUI();
+    updateMobileMockup();
+  }
+
+  function toggleSmsSelectAllMatching() {
+    if (smsTotalMatchedCount <= 0) return;
+    const nextState = !smsSelectAllMatching;
+    smsSelectAllMatching = nextState;
+    if (!nextState) {
+      smsManualSelectionMap.clear();
+      selectedRecipientIds.clear();
+    }
+    const allChk = document.getElementById('chkAllRecipients');
+    if (allChk) allChk.checked = nextState;
+    document.querySelectorAll('.recipient-checkbox').forEach(chk => {
+      chk.checked = nextState;
+      if (nextState) selectedRecipientIds.add(Number(chk.value));
     });
     updateSendModeUI();
     updateMobileMockup();
@@ -1862,15 +2120,34 @@
 
     const badge = document.getElementById('recipientCountBadge');
     if (badge) badge.textContent = `${visible}명 매칭`;
+
+    const tbody = document.getElementById('targetRecipientsBody');
+    if (tbody && rows.length > 0) {
+      let emptyRow = document.getElementById('smsRecipientFilterEmptyRow');
+      if (visible === 0) {
+        if (!emptyRow) {
+          emptyRow = document.createElement('tr');
+          emptyRow.id = 'smsRecipientFilterEmptyRow';
+          emptyRow.innerHTML = '<td colspan="9" class="text-center py-4 text-muted"><i class="bi bi-search me-1"></i>검색어에 일치하는 대상 고객이 없습니다.</td>';
+          tbody.appendChild(emptyRow);
+        }
+        emptyRow.style.display = '';
+      } else if (emptyRow) {
+        emptyRow.style.display = 'none';
+      }
+    }
   }
 
   // 발송 대상 조건 셀렉트 변경 시 (6종 조건 + 일수 입력칸 활성 제어 + API 조회)
-  function syncTargetDaysInputVisibility(condition, preferredDays = null) {
+  function syncTargetDaysInputVisibility(condition, preferredDays = null, preferredMaxDays = null) {
     const daysInput = document.getElementById('inputTargetConditionDays');
+    const maxSep = document.getElementById('inputTargetConditionDaysMaxSep');
+    const maxInput = document.getElementById('inputTargetConditionDaysMax');
     const appJoinSelect = document.getElementById('selectTargetAppJoin');
     if (!daysInput) return;
 
-    if (condition === 'D_DAY' || condition === 'ALL') {
+    const isRange = condition === 'AFTER_RANGE';
+    if (condition === 'D_DAY' || condition === 'ALL' || condition === 'TEST_ACCOUNTS') {
       daysInput.value = 0;
       daysInput.disabled = true;
     } else {
@@ -1879,10 +2156,19 @@
         daysInput.value = preferredDays;
       } else if (condition === 'AFTER_D' && Number(daysInput.value) === 0) {
         daysInput.value = 3;
-      } else if (condition === 'AFTER_OVER' && Number(daysInput.value) === 0) {
+      } else if ((condition === 'AFTER_OVER' || condition === 'AFTER_RANGE') && Number(daysInput.value) === 0) {
         daysInput.value = 183;
       } else if (condition === 'BEFORE_D' && Number(daysInput.value) === 0) {
         daysInput.value = 30;
+      }
+    }
+    if (maxSep) maxSep.classList.toggle('d-none', !isRange);
+    if (maxInput) {
+      maxInput.classList.toggle('d-none', !isRange);
+      if (preferredMaxDays !== null && preferredMaxDays !== undefined && preferredMaxDays !== '') {
+        maxInput.value = preferredMaxDays;
+      } else if (isRange && !maxInput.value) {
+        maxInput.value = 365;
       }
     }
 
@@ -1899,8 +2185,9 @@
   async function refreshTargetRecipients() {
     const cond = document.getElementById('selectTargetCondition').value;
     const daysVal = document.getElementById('inputTargetConditionDays') ? document.getElementById('inputTargetConditionDays').value : 0;
+    const maxDaysVal = cond === 'AFTER_RANGE' && document.getElementById('inputTargetConditionDaysMax') ? document.getElementById('inputTargetConditionDaysMax').value : '';
     const appJoinVal = document.getElementById('selectTargetAppJoin') ? document.getElementById('selectTargetAppJoin').value : '';
-    await loadTargetRecipientsData(cond, daysVal, appJoinVal);
+    await loadTargetRecipientsData(cond, daysVal, appJoinVal, 1, maxDaysVal);
   }
 
   function renderSmsTargetPagination(currentPage, totalPages, totalCount) {
@@ -1908,10 +2195,12 @@
     if (!el) return;
     const cur = Math.max(1, Number(currentPage) || 1);
     const tot = Math.max(1, Number(totalPages) || 1);
-    if (!totalCount || totalCount <= 0) {
+    if (!totalCount || totalCount <= 0 || tot <= 1) {
       el.innerHTML = '';
+      el.classList.add('d-none');
       return;
     }
+    el.classList.remove('d-none');
     const maxButtons = 5;
     let startPage = Math.max(1, cur - Math.floor(maxButtons / 2));
     let endPage = startPage + maxButtons - 1;
@@ -1946,72 +2235,58 @@
     loadTargetRecipientsData(lastSmsTargetQuery.condition, lastSmsTargetQuery.days, lastSmsTargetQuery.appJoinYn, page);
   }
 
-  function addSmsCustomTestRecipient() {
-    const rawPhone = prompt('추가할 테스트 인원의 휴대폰 번호를 입력하세요 (예: 010-6656-3795):', '010-6656-3795');
-    if (rawPhone === null) return;
-    const digits = rawPhone.replace(/[^0-9]/g, '');
-    if (!/^0\d{8,10}$/.test(digits)) {
-      alert('올바른 휴대폰 번호 형식(예: 010-6656-3795)으로 입력해 주세요.');
+  const smsDirectRecipients = [];
+  function renderSmsDirectRecipients() {
+    const box = document.getElementById('smsDirectRecipientList');
+    if (!box) return;
+    if (smsDirectRecipients.length === 0) {
+      box.innerHTML = '<span class="text-muted small"><i class="bi bi-info-circle me-1"></i>여러 명에게 보내려면 번호 입력 후 <strong>[인원 추가]</strong> 또는 <strong>Enter</strong>를 누르세요.</span>';
       return;
     }
-    const formattedPhone = window.AppFormatters ? window.AppFormatters.formatPhone(digits) : rawPhone.trim();
-    const rawName = prompt('테스트 인원의 이름을 입력하세요:', '테스트 수신자');
-    if (rawName === null) return;
-    const custName = rawName.trim() || '테스트 수신자';
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const customId = -Date.now();
-
-    const newItem = {
-      id: customId,
-      cust_nm: custName,
-      phone_num: formattedPhone,
-      opening_dt: todayStr,
-      elapsed_days: 0,
-      model_nm: '테스트 단말기',
-      plan_nm: '직접 추가 테스트',
-      installment_principal: 0
-    };
-    recipientsData.unshift(newItem);
-    selectedRecipientIds.add(customId);
-
-    const tbody = document.getElementById('targetRecipientsBody');
-    if (tbody) {
-      if (tbody.querySelector('td[colspan]')) {
-        tbody.innerHTML = '';
-      }
-      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const tr = document.createElement('tr');
-      tr.className = 'recipient-row table-warning-subtle';
-      tr.id = `recRow_${customId}`;
-      tr.style.cursor = 'pointer';
-      tr.onclick = () => onSelectRecipientRow(customId);
-      tr.innerHTML = `
-        <td class="text-center cell-nowrap" onclick="event.stopPropagation()">
-          <input class="form-check-input recipient-checkbox" type="checkbox" value="${customId}" id="chkRec_${customId}" checked onchange="onRecipientCheckChange()">
-        </td>
-        <td class="cell-nowrap"><strong class="text-dark">${esc(custName)}</strong> <span class="badge bg-warning text-dark ms-1" style="font-size:0.62rem;">TEST</span></td>
-        <td class="font-monospace text-secondary cell-nowrap">${esc(formattedPhone)}</td>
-        <td class="font-monospace text-muted cell-nowrap">${todayStr}</td>
-        <td class="text-center cell-nowrap"><span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace py-0.5 px-1.5" style="font-size: 0.7rem;">D+0일</span></td>
-        <td class="text-dark fw-medium text-truncate" style="max-width: 180px;">테스트 단말기</td>
-        <td class="text-muted small text-truncate" style="max-width: 130px;">직접 추가 테스트</td>
-        <td class="text-end font-monospace fw-semibold text-dark cell-nowrap">0원</td>
-        <td class="text-center cell-nowrap" onclick="event.stopPropagation()">
-          <button type="button" class="btn btn-xs btn-outline-primary py-1 px-2 text-nowrap" onclick="onSelectRecipientRow(${customId})">
-            <i class="bi bi-eye me-0.5"></i>보기
-          </button>
-        </td>
-      `;
-      tbody.prepend(tr);
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    box.innerHTML = `<span class="small fw-bold text-primary me-1">추가된 인원 (${smsDirectRecipients.length}명):</span>` + smsDirectRecipients.map((r, idx) => `
+      <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle d-inline-flex align-items-center gap-1.5 py-1.5 px-2 font-monospace" style="font-size: 0.76rem;">
+        <span>${esc(r.name)} (${esc(r.phone)})</span>
+        <button type="button" class="btn-close" style="font-size: 0.55rem;" onclick="removeSmsDirectRecipient(${idx})" aria-label="삭제"></button>
+      </span>
+    `).join('');
+  }
+  function addSmsDirectRecipient() {
+    const el = document.getElementById('sendReceiverInput');
+    if (!onReceiverBlur(el, true)) {
+      if (el) el.focus();
+      return;
     }
-
-    onRecipientCheckChange();
-    onSelectRecipientRow(customId);
+    const phone = el.value.trim();
+    const nameInput = prompt('추가할 수신자 이름을 입력하세요 (선택):', '테스트 수신자');
+    if (nameInput === null) return;
+    const name = nameInput.trim() || '테스트 수신자';
+    if (!smsDirectRecipients.some(r => r.phone === phone)) {
+      smsDirectRecipients.push({ phone, name });
+    }
+    el.value = '';
+    el.classList.remove('is-invalid');
+    const fb = document.getElementById('sendReceiverFeedback');
+    if (fb) fb.classList.add('d-none');
+    renderSmsDirectRecipients();
+    el.focus();
+  }
+  function removeSmsDirectRecipient(idx) {
+    smsDirectRecipients.splice(idx, 1);
+    renderSmsDirectRecipients();
   }
 
   // API 호출하여 대상자 목록 재렌더링
-  async function loadTargetRecipientsData(condition, days = 0, appJoinYn = '', page = 1) {
-    lastSmsTargetQuery = { condition, days, appJoinYn };
+  async function loadTargetRecipientsData(condition, days = 0, appJoinYn = '', page = 1, maxDays = null) {
+    const effectiveMaxDays = maxDays !== null ? maxDays : (condition === 'AFTER_RANGE' ? (document.getElementById('inputTargetConditionDaysMax')?.value || '') : '');
+    const targetScope = document.getElementById('selectTargetScope')?.value || 'REAL';
+    const queryKey = `${condition}|${days}|${effectiveMaxDays}|${appJoinYn}|${targetScope}`;
+    if (lastSmsQueryKey && lastSmsQueryKey !== queryKey) {
+      smsManualSelectionMap.clear();
+      selectedRecipientIds.clear();
+    }
+    lastSmsQueryKey = queryKey;
+    lastSmsTargetQuery = { condition, days, maxDays: effectiveMaxDays, appJoinYn, targetScope };
     const tbody = document.getElementById('targetRecipientsBody');
     if (!tbody) return;
 
@@ -2025,7 +2300,7 @@
     `;
 
     try {
-      const url = `/api/notifications/sms/target-recipients?condition=${encodeURIComponent(condition)}&days=${encodeURIComponent(days)}&appJoinYn=${encodeURIComponent(appJoinYn || '')}&page=${encodeURIComponent(page)}&limit=50`;
+      const url = `/api/notifications/sms/target-recipients?condition=${encodeURIComponent(condition)}&days=${encodeURIComponent(days)}&maxDays=${encodeURIComponent(effectiveMaxDays || '')}&appJoinYn=${encodeURIComponent(appJoinYn || '')}&targetScope=${encodeURIComponent(targetScope)}&page=${encodeURIComponent(page)}&limit=50`;
       const res = await fetch(url);
       const data = await res.json();
 
@@ -2036,19 +2311,29 @@
 
       renderSmsTargetPagination(data.page || page, data.totalPages || 1, data.total || 0);
 
+      const totalMatched = Number(data.total || 0);
+      smsTotalMatchedCount = totalMatched;
+      if (totalMatched === 0) smsSelectAllMatching = false;
+
       if (data.success && data.items && data.items.length > 0) {
         recipientsData = data.items;
-        selectedRecipientIds = new Set(recipientsData.map(r => r.id));
+        selectedRecipientIds = new Set(
+          recipientsData
+            .filter(r => smsSelectAllMatching || smsManualSelectionMap.has(Number(r.id)))
+            .map(r => Number(r.id))
+        );
         activeRecipient = recipientsData[0];
 
         // 테이블 행 렌더링
-        tbody.innerHTML = recipientsData.map((c, idx) => `
+        tbody.innerHTML = recipientsData.map((c, idx) => {
+          const rowChecked = smsSelectAllMatching || smsManualSelectionMap.has(Number(c.id));
+          return `
           <tr class="recipient-row ${idx === 0 ? 'table-primary border-primary' : ''}" 
               id="recRow_${c.id}" 
               style="cursor: pointer;" 
               onclick="onSelectRecipientRow(${c.id})">
             <td class="text-center cell-nowrap" onclick="event.stopPropagation()">
-              <input class="form-check-input recipient-checkbox" type="checkbox" value="${c.id}" id="chkRec_${c.id}" checked onchange="onRecipientCheckChange()">
+              <input class="form-check-input recipient-checkbox" type="checkbox" value="${c.id}" id="chkRec_${c.id}" ${rowChecked ? 'checked' : ''} onchange="onRecipientCheckChange()">
             </td>
             <td class="cell-nowrap"><strong class="text-dark">${c.cust_nm}</strong></td>
             <td class="font-monospace text-secondary cell-nowrap">${c.phone_num}</td>
@@ -2067,7 +2352,8 @@
               </button>
             </td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
 
         // 첫 번째 고객 정보를 입력란 및 목업에 적용
         applyRecipientToInputs(activeRecipient);
@@ -2075,11 +2361,11 @@
 
         // 뱃지 및 카운트 갱신
         const badge = document.getElementById('recipientCountBadge');
-        if (badge) badge.textContent = `현재 ${recipientsData.length} / 전체 ${Number(data.total || recipientsData.length).toLocaleString()}명`;
+        if (badge) badge.textContent = `현재 ${recipientsData.length} / 전체 ${totalMatched.toLocaleString()}명`;
         const totalText = document.getElementById('totalCountText');
-        if (totalText) totalText.textContent = recipientsData.length;
+        if (totalText) totalText.textContent = totalMatched.toLocaleString();
         const allChk = document.getElementById('chkAllRecipients');
-        if (allChk) allChk.checked = true;
+        if (allChk) allChk.checked = smsSelectAllMatching || (recipientsData.length > 0 && recipientsData.every(r => smsManualSelectionMap.has(Number(r.id))));
 
         updateSendModeUI();
       } else {
@@ -2094,6 +2380,8 @@
         if (badge) badge.textContent = '0명 매칭';
         const totalText = document.getElementById('totalCountText');
         if (totalText) totalText.textContent = '0';
+        const allChk = document.getElementById('chkAllRecipients');
+        if (allChk) allChk.checked = false;
         recipientsData = [];
         selectedRecipientIds.clear();
         updateSendModeUI();
@@ -2127,20 +2415,6 @@
     if (radio) radio.checked = true;
 
     loadTemplateIntoBuilder(t);
-
-    // 선택한 템플릿의 발송조건 기준으로 하단 대상 고객 리스트 자동 연동 조회
-    const condSelect = document.getElementById('selectTargetCondition');
-    const appJoinSelect = document.getElementById('selectTargetAppJoin');
-    const tplCond = t.condition_type || 'D_DAY';
-    const tplDays = t.condition_days !== undefined ? t.condition_days : 0;
-    if (condSelect) {
-      condSelect.value = tplCond;
-    }
-    if (appJoinSelect) {
-      appJoinSelect.value = tplCond === 'APP_UNJOINED' ? 'N' : '';
-    }
-    syncTargetDaysInputVisibility(tplCond, tplDays);
-    loadTargetRecipientsData(tplCond, tplDays, tplCond === 'APP_UNJOINED' ? 'N' : '');
   }
 
   function loadTemplateIntoBuilder(t) {
@@ -2190,13 +2464,16 @@
       if (showEmptyError) {
         el.classList.add('is-invalid');
         if (fb) { fb.textContent = '수신 전화번호를 입력해 주세요.'; fb.classList.remove('d-none'); }
+      } else {
+        el.classList.remove('is-invalid');
+        if (fb) fb.classList.add('d-none');
       }
       updateMobileMockup();
       return false;
     }
     if (!/^0\d{8,10}$/.test(digits)) {
       el.classList.add('is-invalid');
-      if (fb) { fb.textContent = '올바른 전화번호 형식(예: 010-1234-5678)으로 입력해 주세요.'; fb.classList.remove('d-none'); }
+      if (fb) { fb.textContent = '올바른 전화번호 형식(예: 010-****-****)으로 입력해 주세요.'; fb.classList.remove('d-none'); }
       updateMobileMockup();
       return false;
     }
@@ -2291,13 +2568,13 @@
     document.getElementById('titleByteCount').textContent = titleBytes;
 
     // 치환 변수 값 매핑 (선택된 고객 데이터 우선)
-    const sampleName = document.getElementById('varSampleName').value.trim() || (currentTarget ? currentTarget.cust_nm : '홍길동');
-    const sampleModel = document.getElementById('varSampleModel').value.trim() || (currentTarget ? currentTarget.model_nm : '갤럭시 S25 Ultra');
-    
-    const rawDate = document.getElementById('varSampleDate').value.trim() || (currentTarget ? currentTarget.opening_dt : '2026-04-12');
+    const sampleName = (currentTarget ? currentTarget.cust_nm : '') || document.getElementById('varSampleName')?.value?.trim() || '홍길동';
+    const sampleModel = (currentTarget ? currentTarget.model_nm : '') || document.getElementById('varSampleModel')?.value?.trim() || '갤럭시 S25 Ultra';
+
+    const rawDate = (currentTarget ? currentTarget.opening_dt : '') || document.getElementById('varSampleDate')?.value?.trim() || '2026-11-17';
     const sampleDate = window.AppFormatters ? AppFormatters.formatBirthOrDate(rawDate) : rawDate;
 
-    const rawPrice = document.getElementById('varSamplePrice').value.trim() || (currentTarget ? currentTarget.installment_principal : '650,000');
+    const rawPrice = (currentTarget && currentTarget.installment_principal !== undefined ? currentTarget.installment_principal : '') || document.getElementById('varSamplePrice')?.value?.trim() || '850,000';
     const samplePrice = window.AppFormatters ? AppFormatters.formatCurrency(rawPrice, false) : rawPrice;
 
     // 본문 내 변수 치환
@@ -2495,10 +2772,10 @@
       endDateEl.removeAttribute('max');
       endDateEl.max = '9999-12-31';
       endDateEl.value = '';
-      endDateEl.disabled = false;
+      endDateEl.disabled = true;
     }
     if (chkEndlessEl) {
-      chkEndlessEl.checked = false;
+      chkEndlessEl.checked = true;
     }
     if (cycleEl) {
       cycleEl.value = 'DAILY';
@@ -2528,21 +2805,62 @@
     populateHalfHourTimeSelect(timeSelect, dateVal, timeSelect ? timeSelect.value : '');
   }
 
-  // 예약 발송 체크박스 토글
+  function syncSmsPreviewBounds() {
+    const leftCol = document.querySelector('#tabPaneSendBuilder .col-sms-left');
+    const outerCard = document.getElementById('smsPreviewOuterCard');
+    const cardBody = document.getElementById('smsPreviewCardBody');
+    if (!leftCol || !outerCard || !cardBody) return;
+    if (window.innerWidth < 992) {
+      outerCard.style.maxHeight = '';
+      cardBody.style.overflowY = '';
+      return;
+    }
+    const leftH = leftCol.offsetHeight;
+    if (leftH > 0) {
+      outerCard.style.maxHeight = leftH + 'px';
+      outerCard.style.display = 'flex';
+      outerCard.style.flexDirection = 'column';
+      cardBody.style.overflowY = outerCard.scrollHeight > leftH ? 'auto' : 'visible';
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    syncSmsPreviewBounds();
+    const leftCol = document.querySelector('#tabPaneSendBuilder .col-sms-left');
+    if (leftCol && window.ResizeObserver) {
+      new ResizeObserver(syncSmsPreviewBounds).observe(leftCol);
+    }
+  });
+  window.addEventListener('resize', syncSmsPreviewBounds);
+
+  function switchSmsDispatchType(type) {
+    const singleBox = document.getElementById('smsSingleActionBox');
+    const schedBox = document.getElementById('smsScheduleActionBox');
+    const reservePanel = document.getElementById('smsSingleReservePanel');
+    const isSched = type === 'SCHEDULE';
+    if (singleBox) singleBox.classList.toggle('d-none', isSched);
+    if (schedBox) schedBox.classList.toggle('d-none', !isSched);
+    if (reservePanel) reservePanel.classList.toggle('opacity-50', isSched);
+    syncSmsPreviewBounds();
+  }
+
+  // 예약 발송 체크박스 토글 (숨기지 않고 비활성화/활성화 전환)
   function toggleReservationInputs(checked) {
     const area = document.getElementById('reservationInputArea');
     const dateInput = document.getElementById('sendRdate');
     const timeSelect = document.getElementById('sendRtime');
     if (checked) {
-      area.classList.remove('d-none');
+      if (area) area.classList.remove('opacity-50');
       const { todayStr, nextTimeStr } = getNextHalfHourSlotInfo();
+      dateInput.disabled = false;
+      timeSelect.disabled = false;
       dateInput.min = todayStr;
-      dateInput.value = todayStr;
-      populateHalfHourTimeSelect(timeSelect, todayStr, nextTimeStr);
+      if (!dateInput.value) dateInput.value = todayStr;
+      populateHalfHourTimeSelect(timeSelect, dateInput.value, timeSelect.value || nextTimeStr);
     } else {
-      area.classList.add('d-none');
-      dateInput.value = '';
-      timeSelect.innerHTML = '';
+      if (area) area.classList.add('opacity-50');
+      dateInput.disabled = true;
+      timeSelect.disabled = true;
     }
   }
 
@@ -2565,6 +2883,22 @@
     });
 
     document.getElementById('templateCountBadge').textContent = `${visibleCount}건`;
+
+    const tbody = document.getElementById('templateListBody');
+    if (tbody && rows.length > 0) {
+      let emptyRow = document.getElementById('smsTemplateFilterEmptyRow');
+      if (visibleCount === 0) {
+        if (!emptyRow) {
+          emptyRow = document.createElement('tr');
+          emptyRow.id = 'smsTemplateFilterEmptyRow';
+          emptyRow.innerHTML = '<td colspan="6" class="text-center py-5 text-muted"><i class="bi bi-search fs-4 d-block mb-1 text-secondary"></i>선택한 조건 또는 검색어에 일치하는 템플릿이 없습니다.</td>';
+          tbody.appendChild(emptyRow);
+        }
+        emptyRow.style.display = '';
+      } else if (emptyRow) {
+        emptyRow.style.display = 'none';
+      }
+    }
   }
 
   // ========================================================
@@ -2594,14 +2928,23 @@
       }
     }
 
-    // 발송 모드 (Y: 테스트, N: 실제)
-    const testmode = document.querySelector('input[name="sendTestmodeRadio"]:checked').value;
+    const testmode = 'N';
     const isDummyPhone = (p) => /^0100{4}\d{4}$/.test(String(p || '').replace(/[^0-9]/g, ''));
-    const buildRealSmsConfirm = (targetDesc) => {
-      if (isReserved) {
-        return `⚠️ [실제 예약 발송 대기 확인]\n\n현재 '실제 발송' + '예약 발송' 설정 상태입니다.\n확인 시 지정하신 일시(${rdate} ${rtime})에 발송 대기 상태로 접수되어 실제 문자가 발송됩니다.\n\n• 발송 대상: ${targetDesc}\n• 예약 일시: ${rdate} ${rtime}\n\n정말로 예약 발송 대기를 접수하시겠습니까?`;
-      }
-      return `⚠️ [실제 발송 확인]\n\n현재 '실제 발송' 설정 상태입니다.\n확인 시 즉시 실제 문자가 발송되며(건수 차감) 발송 후 취소할 수 없습니다.\n\n• 발송 대상: ${targetDesc}\n• 발송 방식: 즉시 실발송\n\n정말로 실제 발송을 진행하시겠습니까?`;
+    const buildSmsConfirmPreview = (sampleItem = null) => {
+      const payload = resolveSmsPayload(rawContent, title);
+      let body = payload.finalMsg || '';
+      const nm = sampleItem?.cust_nm || sampleItem?.name || document.getElementById('varSampleName')?.value?.trim() || '홍길동';
+      const ph = sampleItem?.phone_num || sampleItem?.phone || '010-1234-5678';
+      const md = sampleItem?.model_nm || sampleItem?.model || document.getElementById('varSampleModel')?.value?.trim() || '갤럭시 S25 Ultra';
+      const dt = sampleItem?.opening_dt || sampleItem?.date || document.getElementById('varSampleDate')?.value?.trim() || '2026-11-07';
+      const pr = Number(sampleItem?.installment_principal ?? sampleItem?.price ?? 850000).toLocaleString();
+      body = body
+        .replace(/#\{고객명\}|\{NAME\}|\{고객명\}/gi, nm)
+        .replace(/#\{개통번호\}|\{PHONE\}|\{개통번호\}/gi, ph)
+        .replace(/#\{단말기명\}|\{MODEL\}|\{단말기명\}/gi, md)
+        .replace(/#\{개통일자\}|\{DATE\}|\{개통일자\}/gi, dt)
+        .replace(/#\{할부원금\}|\{PRICE\}|\{할부원금\}/gi, pr);
+      return (payload.finalTitle ? `[제목] ${payload.finalTitle}\n` : '') + body;
     };
 
     const btn = document.getElementById('btnExecuteSend');
@@ -2612,57 +2955,92 @@
     // CASE 1: 단체 발송 모드 (타겟 조건 매칭 대상자)
     // ----------------------------------------------------
     if (currentSendMode === 'BULK') {
-      const selectedList = recipientsData.filter(r => selectedRecipientIds.has(r.id));
-      if (selectedList.length === 0) {
-        alert('발송할 대상 고객이 선택되지 않았습니다. 하단 고객 리스트에서 최소 1명 이상 체크해 주세요.');
+      const selectedList = Array.from(smsManualSelectionMap.values());
+      const isAllMatching = Boolean(smsSelectAllMatching && smsTotalMatchedCount > 0);
+      if (!isAllMatching && selectedList.length === 0) {
+        alert('발송할 대상 고객이 선택되지 않았습니다. 하단 고객 리스트에서 최소 1명 이상 체크하거나 [조건 전체 선택]을 활성화해 주세요.');
         return;
       }
 
-      const firstCustomer = selectedList[0];
-      const othersCount = selectedList.length - 1;
-      const targetSummaryStr = othersCount > 0 
-        ? `${firstCustomer.cust_nm} 님 외 ${othersCount}명 (총 ${selectedList.length}명)` 
-        : `${firstCustomer.cust_nm} 님 (1명)`;
-
-      const hasRealTarget = selectedList.some(item => !isDummyPhone(item.phone_num));
-      if (testmode === 'N' && hasRealTarget) {
-        if (!confirm(buildRealSmsConfirm(targetSummaryStr))) {
-          return;
-        }
+      const targetCountToSend = isAllMatching ? smsTotalMatchedCount : selectedList.length;
+      let targetSummaryStr = '';
+      if (isAllMatching) {
+        targetSummaryStr = `조건 매칭 전체 고객 ${smsTotalMatchedCount.toLocaleString()}명`;
       } else {
-        const confirmMsg = `[Aligo 단체 발송 확인]\n\n• 발송 대상: ${targetSummaryStr}\n• 발송 모드: 테스트모드 (건수 미차감 · 실발송 없음)\n${isReserved ? `• 예약 일시: ${rdate} ${rtime}\n` : '• 발송 방식: 즉시 테스트\n'}\n테스트 시뮬레이션을 진행하시겠습니까?`;
-        if (!confirm(confirmMsg)) {
+        const firstCustomer = selectedList[0];
+        const othersCount = selectedList.length - 1;
+        targetSummaryStr = othersCount > 0 
+          ? `${firstCustomer.cust_nm} 님 외 ${othersCount}명 (총 ${selectedList.length}명)` 
+          : `${firstCustomer.cust_nm} 님 (1명)`;
+      }
+
+      const scopeVal = lastSmsTargetQuery.targetScope || document.getElementById('selectTargetScope')?.value || 'REAL';
+      const scopeLabel = scopeVal === 'TEST_ONLY' ? '테스트 계정' : '운영 고객';
+      const condEl = document.getElementById('selectTargetCondition');
+      const condLabel = condEl && condEl.selectedIndex >= 0 ? condEl.options[condEl.selectedIndex].text : (lastSmsTargetQuery.condition || '');
+      const sampleTarget = selectedList[0] || (Array.isArray(currentTargetList) && currentTargetList[0]) || null;
+      const previewText = buildSmsConfirmPreview(sampleTarget);
+
+      const ok = await appConfirm({
+        title: isReserved ? '문자 예약 발송 최종 확인' : '문자 발송 최종 확인',
+        subtitle: `${scopeLabel} · 총 ${targetCountToSend.toLocaleString()}명 대상`,
+        message: isReserved
+          ? `아래 내용으로 총 ${targetCountToSend.toLocaleString()}명에게 예약 발송을 접수하시겠습니까?`
+          : `아래 내용으로 총 ${targetCountToSend.toLocaleString()}명에게 즉시 문자를 발송하시겠습니까?`,
+        metaText: `• 대상 구분: ${scopeLabel} (${condLabel})\n• 발송 인원: ${targetSummaryStr}\n• 발송 방식: ${isReserved ? `예약 발송 (${rdate} ${rtime})` : '즉시 발송'}`,
+        previewTitle: sampleTarget ? `발송 문구 미리보기 (예: ${sampleTarget.cust_nm || '고객'} 님 기준)` : '발송 문구 미리보기',
+        previewText,
+        variant: scopeVal === 'TEST_ONLY' ? 'primary' : 'danger',
+        confirmText: isReserved ? '예약 발송 접수' : `${targetCountToSend.toLocaleString()}명 발송 진행`
+      });
+      if (!ok) {
+        return;
+      }
+      if (scopeVal !== 'TEST_ONLY' && (isAllMatching || lastSmsTargetQuery.condition === 'ALL' || targetCountToSend >= 50)) {
+        const typed = prompt(`🚨 [대량/전체 실발송 2차 안전 확인]\n\n운영 고객 총 ${targetCountToSend.toLocaleString()}명에게 실제 문자가 발송됩니다.\n실수로 발송되는 것을 막기 위해 아래 입력칸에 "실발송" 을 정확히 입력해 주세요.`);
+        if (typed !== '실발송') {
+          await appAlert({ title: '발송 취소', message: '확인 문구("실발송")가 일치하지 않아 발송이 취소되었습니다.', variant: 'warning' });
           return;
         }
       }
 
       btn.disabled = true;
-      btnText.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span>단체 발송 처리 중 (${selectedList.length}명)...`;
+      btnText.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status"></span>단체 발송 처리 중 (${targetCountToSend.toLocaleString()}명)...`;
 
       try {
         // 단체 발송 API 호출
-        const receiverList = selectedList.map(item => ({
-          receiver: item.phone_num,
-          name: item.cust_nm,
-          model: item.model_nm,
-          date: item.opening_dt,
-          price: item.installment_principal,
-          plan: item.plan_nm
-        }));
-
         const bulkPayload = resolveSmsPayload(rawContent, title);
+        const requestBody = {
+          title: bulkPayload.finalTitle,
+          templateContent: bulkPayload.finalMsg,
+          templateCode,
+          rdate,
+          rtime,
+          testmode
+        };
+        if (isAllMatching) {
+          requestBody.sendAllMatching = true;
+          if (testmode === 'N') requestBody.confirmRealBulk = true;
+          requestBody.condition = lastSmsTargetQuery.condition;
+          requestBody.days = lastSmsTargetQuery.days;
+          requestBody.maxDays = lastSmsTargetQuery.maxDays || '';
+          requestBody.appJoinYn = lastSmsTargetQuery.appJoinYn;
+          requestBody.targetScope = lastSmsTargetQuery.targetScope || 'REAL';
+        } else {
+          requestBody.receiverList = selectedList.map(item => ({
+            receiver: item.phone_num,
+            name: item.cust_nm,
+            model: item.model_nm,
+            date: item.opening_dt,
+            price: item.installment_principal,
+            plan: item.plan_nm
+          }));
+        }
+
         const res = await fetch('/api/notifications/sms/send-bulk', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            receiverList,
-            title: bulkPayload.finalTitle,
-            templateContent: bulkPayload.finalMsg,
-            templateCode,
-            rdate,
-            rtime,
-            testmode
-          })
+          body: JSON.stringify(requestBody)
         });
 
         const data = await res.json();
@@ -2673,9 +3051,9 @@
             <div class="alert alert-success border-0 shadow-sm py-2.5 px-3 mb-0 rounded-3">
               <div class="d-flex align-items-center justify-content-between mb-1">
                 <strong class="d-flex align-items-center gap-1.5 text-success">
-                  <i class="bi bi-check-circle-fill"></i> 단체 발송 성공 (${selectedList.length}명 요청)
+                  <i class="bi bi-check-circle-fill"></i> 단체 발송 성공 (${targetCountToSend.toLocaleString()}명 요청)
                 </strong>
-                <span class="badge bg-success-subtle text-success border border-success-subtle">총 ${selectedList.length}건 처리</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle">총 ${targetCountToSend.toLocaleString()}건 처리</span>
               </div>
               <div class="small text-dark mb-1">
                 ${targetSummaryStr} 대상 Aligo 문자 발송 요청이 성공적으로 접수되었습니다.
@@ -2718,58 +3096,104 @@
     }
 
     // ----------------------------------------------------
-    // CASE 2: 단일 직접 입력 발송 모드
+    // CASE 2: 직접 입력 발송 모드 (단건 또는 인원 추가 다건)
     // ----------------------------------------------------
     const receiverEl = document.getElementById('sendReceiverInput');
-    if (!onReceiverBlur(receiverEl, true)) {
-      alert('올바른 수신 번호 형식(예: 010-1234-5678)으로 입력해 주세요.');
+    const typedRaw = receiverEl ? receiverEl.value.trim() : '';
+    const sendTargets = [...smsDirectRecipients];
+
+    if (typedRaw) {
+      if (!onReceiverBlur(receiverEl, true)) {
+        alert('올바른 수신 번호 형식(예: 010-****-****)으로 입력해 주세요.');
+        if (receiverEl) receiverEl.focus();
+        return;
+      }
+      const typedPhone = receiverEl.value.trim();
+      if (!sendTargets.some(r => r.phone === typedPhone)) {
+        sendTargets.push({ phone: typedPhone, name: '' });
+      }
+    }
+
+    if (sendTargets.length === 0) {
+      onReceiverBlur(receiverEl, true);
+      alert('수신 번호를 입력하거나 [인원 추가] 버튼으로 대상자를 추가해 주세요.');
       if (receiverEl) receiverEl.focus();
       return;
     }
-    const receiver = receiverEl.value.trim();
 
-    const sampleName = document.getElementById('varSampleName').value.trim() || '홍길동';
-    if (testmode === 'N' && !isDummyPhone(receiver)) {
-      if (!confirm(buildRealSmsConfirm(`${sampleName} (${receiver})`))) {
-        return;
-      }
+    const sampleName = document.getElementById('varSampleName')?.value?.trim() || '홍길동';
+    const hasRealDirect = sendTargets.some(t => !isDummyPhone(t.phone));
+    const directDesc = sendTargets.length === 1
+      ? `${sendTargets[0].name || sampleName} (${sendTargets[0].phone})`
+      : `${sendTargets[0].name || sampleName} 외 ${sendTargets.length - 1}명 (총 ${sendTargets.length}명)`;
+
+    const directPreviewText = buildSmsConfirmPreview(sendTargets[0] || null);
+    const okDirect = await appConfirm({
+      title: isReserved ? '직접 입력 예약 발송 확인' : '직접 입력 문자 발송 확인',
+      subtitle: `직접 입력 · 총 ${sendTargets.length}명 대상`,
+      message: isReserved
+        ? `아래 내용으로 총 ${sendTargets.length}명에게 예약 발송을 접수하시겠습니까?`
+        : `아래 내용으로 총 ${sendTargets.length}명에게 즉시 문자를 발송하시겠습니까?`,
+      metaText: `• 대상 구분: 직접 입력\n• 발송 대상: ${directDesc}\n• 발송 방식: ${isReserved ? `예약 발송 (${rdate} ${rtime})` : '즉시 발송'}`,
+      previewTitle: `발송 문구 미리보기 (${sendTargets[0]?.name || sampleName} 님 기준)`,
+      previewText: directPreviewText,
+      variant: hasRealDirect ? 'danger' : 'primary',
+      confirmText: isReserved ? '예약 발송 접수' : `${sendTargets.length}명 발송 진행`
+    });
+    if (!okDirect) {
+      return;
     }
-    const sampleModel = document.getElementById('varSampleModel').value.trim() || '갤럭시 S25 Ultra';
-    const sampleDate = document.getElementById('varSampleDate').value.trim() || '2026-11-07';
-    const samplePrice = document.getElementById('varSamplePrice').value.trim() || '850,000';
-
-    const finalContent = rawContent
-      .replace(/#\{고객명\}|\{NAME\}|\{고객명\}/gi, sampleName)
-      .replace(/#\{개통번호\}|\{PHONE\}|\{개통번호\}/gi, receiver)
-      .replace(/#\{단말기명\}|\{MODEL\}|\{단말기명\}/gi, sampleModel)
-      .replace(/#\{개통일자\}|\{DATE\}|\{개통일자\}/gi, sampleDate)
-      .replace(/#\{할부원금\}|\{PRICE\}|\{할부원금\}/gi, samplePrice)
-      .replace(/#\{요금제\}|\{PLAN\}|\{요금제\}/gi, '5G 베이직');
+    const sampleModel = document.getElementById('varSampleModel')?.value?.trim() || '갤럭시 S25 Ultra';
+    const sampleDate = document.getElementById('varSampleDate')?.value?.trim() || '2026-11-07';
+    const samplePrice = document.getElementById('varSamplePrice')?.value?.trim() || '850,000';
 
     btn.disabled = true;
     btnText.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Aligo 전송 중...';
 
     try {
-      const singlePayload = resolveSmsPayload(finalContent, title);
-      const res = await fetch('/api/notifications/sms/send-test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          receiver,
-          receiverName: sampleName,
-          title: singlePayload.finalTitle,
-          content: singlePayload.finalMsg,
-          templateCode,
-          rdate,
-          rtime,
-          testmode
-        })
-      });
+      let okCount = 0;
+      let data = null;
+      let lastReceiver = sendTargets[0].phone;
+      for (const target of sendTargets) {
+        const rName = target.name || sampleName;
+        lastReceiver = target.phone;
+        const finalContent = rawContent
+          .replace(/#\{고객명\}|\{NAME\}|\{고객명\}/gi, rName)
+          .replace(/#\{개통번호\}|\{PHONE\}|\{개통번호\}/gi, target.phone)
+          .replace(/#\{단말기명\}|\{MODEL\}|\{단말기명\}/gi, sampleModel)
+          .replace(/#\{개통일자\}|\{DATE\}|\{개통일자\}/gi, sampleDate)
+          .replace(/#\{할부원금\}|\{PRICE\}|\{할부원금\}/gi, samplePrice)
+          .replace(/#\{요금제\}|\{PLAN\}|\{요금제\}/gi, '5G 베이직');
+        const singlePayload = resolveSmsPayload(finalContent, title);
+        const res = await fetch('/api/notifications/sms/send-test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            receiver: target.phone,
+            receiverName: rName,
+            title: singlePayload.finalTitle,
+            content: singlePayload.finalMsg,
+            templateCode,
+            rdate,
+            rtime,
+            testmode
+          })
+        });
+        data = await res.json();
+        if (data && data.success) okCount++;
+      }
 
-      const data = await res.json();
+      const receiver = lastReceiver;
       resultArea.classList.remove('d-none');
 
-      if (data.success) {
+      if (sendTargets.length > 1) {
+        resultArea.innerHTML = `
+          <div class="alert ${okCount === sendTargets.length ? 'alert-success' : 'alert-warning'} border-0 shadow-sm py-2.5 px-3 mb-0 rounded-3">
+            <div class="fw-bold mb-1"><i class="bi bi-check-circle-fill me-1"></i>직접 입력 다건 발송 완료: 성공 ${okCount}건 / 총 ${sendTargets.length}건</div>
+          </div>
+        `;
+        checkAligoRemain(true);
+      } else if (data && data.success) {
         resultArea.innerHTML = `
           <div class="alert alert-success border-0 shadow-sm py-2.5 px-3 mb-0 rounded-3">
             <div class="d-flex align-items-center justify-content-between mb-1">
@@ -2842,7 +3266,14 @@
   async function toggleTemplateUse(id, btn, isScheduleTable = false) {
     const targetTpl = templatesData.find(t => Number(t.id) === Number(id));
     if (targetTpl && targetTpl.use_yn === 'Y') {
-      if (!confirm(`[${targetTpl.template_name || '문자 스케줄'}]\n\n중지하면 실행 중이던 해당 스케줄이 모두 정지됩니다.\n정말 중지하시겠습니까?`)) {
+      const ok = await appConfirm({
+        title: '문자 스케줄 중지 확인',
+        subtitle: targetTpl.template_name || '문자 스케줄',
+        message: '중지하면 실행 중이던 해당 자동 발송 스케줄이 모두 정지됩니다.\n정말 중지하시겠습니까?',
+        variant: 'warning',
+        confirmText: '스케줄 중지'
+      });
+      if (!ok) {
         return;
       }
     }
@@ -2919,7 +3350,14 @@
   }
 
   async function runScheduleNow(id, name, channel = 'SMS') {
-    if (!confirm(`[${name}]\n\n스케줄 시간을 기다리지 않고 지금 즉시 1회 배치를 실행하시겠습니까?`)) return;
+    const ok = await appConfirm({
+      title: '스케줄 즉시 1회 실행',
+      subtitle: name,
+      message: '정해진 스케줄 시각을 기다리지 않고 지금 즉시 1회 배치를 실행하시겠습니까?',
+      variant: 'primary',
+      confirmText: '즉시 실행'
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/notifications/schedules/${id}/run-now`, {
         method: 'POST',
@@ -2946,6 +3384,18 @@
       tabBtn.click();
     }
     onSelectTemplateRow(id);
+    const t = templatesData.find(item => Number(item.id) === Number(id));
+    if (t) {
+      const condSelect = document.getElementById('selectTargetCondition');
+      const appJoinSelect = document.getElementById('selectTargetAppJoin');
+      const tplCond = t.condition_type || 'D_DAY';
+      const tplDays = t.condition_days !== undefined ? t.condition_days : 0;
+      const tplMaxDays = t.condition_days_max || null;
+      if (condSelect) condSelect.value = tplCond;
+      if (appJoinSelect) appJoinSelect.value = tplCond === 'APP_UNJOINED' ? 'N' : '';
+      syncTargetDaysInputVisibility(tplCond, tplDays, tplMaxDays);
+      loadTargetRecipientsData(tplCond, tplDays, tplCond === 'APP_UNJOINED' ? 'N' : '', 1, tplMaxDays);
+    }
     setTimeout(() => {
       const card = document.getElementById('targetRecipientsCard');
       if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2954,7 +3404,14 @@
 
   // 템플릿 삭제
   async function deleteTemplate(id, name) {
-    if (!confirm(`'${name}' 템플릿을 정말 삭제하시겠습니까?`)) return;
+    const ok = await appConfirm({
+      title: '템플릿 및 스케줄 삭제',
+      subtitle: name,
+      message: `'${name}' 템플릿과 연결된 배치 스케줄을 정말 삭제하시겠습니까?\n삭제 후에는 복구할 수 없습니다.`,
+      variant: 'danger',
+      confirmText: '삭제하기'
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/notifications/templates/${id}?channel=SMS`, { method: 'DELETE' });
       const data = await res.json();
@@ -2972,10 +3429,57 @@
   // ========================================================
   // 템플릿 신규 등록 / 수정 모달 제어 (6종 조건 연동)
   // ========================================================
-  function onEditConditionTypeChange(condType, preferredDays = null) {
+  let smsModalDirectTestRecipients = [];
+  function renderSmsScheduleDirectRecipients() {
+    const box = document.getElementById('smsEditDirectTestRecipientList');
+    if (!box) return;
+    if (smsModalDirectTestRecipients.length === 0) {
+      box.innerHTML = '<span class="text-muted small">등록된 테스트 수신 번호가 없습니다. 위 입력창에서 번호를 추가해 주세요.</span>';
+      return;
+    }
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    box.innerHTML = smsModalDirectTestRecipients.map((r, idx) => `
+      <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle d-inline-flex align-items-center gap-1.5 py-1 px-2 font-monospace" style="font-size: 0.76rem;">
+        <span>${esc(r.name || '테스트 고객')} (${esc(r.phone)})</span>
+        <button type="button" class="btn-close" style="font-size: 0.55rem;" onclick="removeSmsScheduleDirectRecipient(${idx})" aria-label="삭제"></button>
+      </span>
+    `).join('');
+  }
+  function addSmsScheduleDirectRecipient() {
+    const el = document.getElementById('smsEditDirectTestPhoneInput');
+    if (!el) return;
+    const digits = el.value.replace(/[^0-9]/g, '');
+    if (!/^0\d{8,10}$/.test(digits)) {
+      alert('올바른 전화번호 형식(예: 010-****-****)으로 입력해 주세요.');
+      el.focus();
+      return;
+    }
+    const phone = window.AppFormatters ? AppFormatters.formatPhone(digits) : el.value.trim();
+    const nameInput = prompt('추가할 테스트 수신자 이름을 입력하세요 (선택):', '테스트 고객');
+    if (nameInput === null) return;
+    const name = nameInput.trim() || '테스트 고객';
+    if (!smsModalDirectTestRecipients.some(r => r.phone === phone)) {
+      smsModalDirectTestRecipients.push({ phone, name });
+    }
+    el.value = '';
+    renderSmsScheduleDirectRecipients();
+    el.focus();
+  }
+  function removeSmsScheduleDirectRecipient(idx) {
+    smsModalDirectTestRecipients.splice(idx, 1);
+    renderSmsScheduleDirectRecipients();
+  }
+
+  function onEditConditionTypeChange(condType, preferredDays = null, preferredMaxDays = null) {
     const daysEl = document.getElementById('editConditionDays');
+    const maxSep = document.getElementById('editConditionDaysMaxSep');
+    const maxEl = document.getElementById('editConditionDaysMax');
+    const labelEl = document.getElementById('editConditionDaysLabel');
+    const directBox = document.getElementById('smsEditDirectTestBox');
     if (!daysEl) return;
-    if (condType === 'D_DAY' || condType === 'ALL') {
+    const isRange = condType === 'AFTER_RANGE';
+    const isDirect = condType === 'DIRECT_TEST';
+    if (condType === 'D_DAY' || condType === 'ALL' || condType === 'TEST_ACCOUNTS' || isDirect) {
       daysEl.value = 0;
       daysEl.disabled = true;
     } else {
@@ -2984,16 +3488,46 @@
         daysEl.value = preferredDays;
       } else if (condType === 'AFTER_D' && Number(daysEl.value) === 0) {
         daysEl.value = 3;
-      } else if (condType === 'AFTER_OVER' && Number(daysEl.value) === 0) {
+      } else if ((condType === 'AFTER_OVER' || condType === 'AFTER_RANGE') && Number(daysEl.value) === 0) {
         daysEl.value = 183;
       } else if (condType === 'BEFORE_D' && Number(daysEl.value) === 0) {
         daysEl.value = 30;
       }
     }
+    if (maxSep) maxSep.classList.toggle('d-none', !isRange);
+    if (maxEl) {
+      maxEl.classList.toggle('d-none', !isRange);
+      if (preferredMaxDays !== null && preferredMaxDays !== undefined && preferredMaxDays !== '') {
+        maxEl.value = preferredMaxDays;
+      } else if (isRange && !maxEl.value) {
+        maxEl.value = 365;
+      }
+    }
+    if (labelEl) {
+      labelEl.textContent = isRange ? '일수 구간 (최소 ~ 최대)' : '일수';
+    }
+    if (directBox) {
+      directBox.classList.toggle('d-none', !isDirect);
+      if (isDirect) {
+        if (smsModalDirectTestRecipients.length === 0 && typeof smsDirectRecipients !== 'undefined' && smsDirectRecipients.length > 0) {
+          smsModalDirectTestRecipients = smsDirectRecipients.map(r => ({ ...r }));
+        }
+        renderSmsScheduleDirectRecipients();
+      }
+    }
   }
 
-  function formatConditionLabel(condType, days) {
+  function formatConditionLabel(condType, days, maxDays = null) {
     const d = parseInt(days, 10) || 0;
+    const md = (maxDays !== null && maxDays !== undefined && maxDays !== '') ? (parseInt(maxDays, 10) || null) : null;
+    if (condType === 'DIRECT_TEST') {
+      return smsModalDirectTestRecipients.length > 0
+        ? `직접 입력 테스트 (${smsModalDirectTestRecipients.length}명)`
+        : '직접 입력 (테스트용)';
+    }
+    if (condType === 'AFTER_RANGE') {
+      return md ? `개통 후 ${d}일 ~ ${md}일 경과` : `개통 후 ${d}일 이상 경과`;
+    }
     const sel = document.getElementById('editConditionType');
     if (sel) {
       const opt = Array.from(sel.options).find(o => o.value === condType);
@@ -3022,18 +3556,28 @@
       document.getElementById('editConditionType').value = 'D_DAY';
       onEditConditionTypeChange('D_DAY', 0);
       initTemplateScheduleDefaults();
+      const { nextTimeStr } = getNextHalfHourSlotInfo();
+      selectedSmsScheduleTimes = [nextTimeStr || '10:00'];
+      renderSelectedSmsScheduleTimeTags();
       const testEl = document.getElementById('editTestmodeYn');
       if (testEl) testEl.value = 'Y';
       document.getElementById('editModalTitleInput').value = '[KT몰] ';
       document.getElementById('editModalContentInput').value = '';
       return;
     }
-    const existingModal = bootstrap.Modal.getInstance(document.getElementById('modalTemplateEdit'));
-    if (existingModal) existingModal.hide();
     editTemplateModal(Number(val));
   }
 
   let selectedSmsScheduleTimes = ['10:00'];
+
+  function onEditSendTimeChange(val) {
+    if (!val) return;
+    // 단일 시각 상태일 때는 콤보박스만 바꿔도 별도 '시각 추가' 없이 바로 반영되도록 동기화
+    if (selectedSmsScheduleTimes.length <= 1) {
+      selectedSmsScheduleTimes = [val];
+      renderSelectedSmsScheduleTimeTags();
+    }
+  }
 
   function renderSelectedSmsScheduleTimeTags() {
     const box = document.getElementById('smsSelectedTimesBox');
@@ -3071,6 +3615,80 @@
     renderSelectedSmsScheduleTimeTags();
   }
 
+  function openSelectedSmsScheduleModal() {
+    if (typeof activeTemplate !== 'undefined' && activeTemplate && activeTemplate.id) {
+      editTemplateModal(activeTemplate.id);
+    } else {
+      openTemplateModal();
+    }
+
+    // 현재 작성 중인 제목/본문 반영
+    const curTitle = document.getElementById('sendTitleInput')?.value;
+    const curContent = document.getElementById('sendContentInput')?.value;
+    const modalTitleEl = document.getElementById('editModalTitleInput');
+    const modalContentEl = document.getElementById('editModalContentInput');
+    if (curTitle && modalTitleEl) modalTitleEl.value = curTitle;
+    if (curContent && modalContentEl) modalContentEl.value = curContent;
+
+    // 현재 선택한 발송 방식(직접 입력 테스트용 / 단체 조건) 반영
+    const isDirectMode = document.getElementById('targetModeDirect')?.checked;
+    if (isDirectMode) {
+      const prefillList = Array.isArray(smsDirectRecipients) ? smsDirectRecipients.map(r => ({ ...r })) : [];
+      const recvInput = document.getElementById('sendReceiverInput');
+      if (recvInput && recvInput.value.trim()) {
+        const digits = recvInput.value.replace(/[^0-9]/g, '');
+        if (/^0\d{8,10}$/.test(digits)) {
+          const fmtPhone = window.AppFormatters ? AppFormatters.formatPhone(digits) : recvInput.value.trim();
+          const nameVal = document.getElementById('varSampleName')?.value?.trim() || '테스트 고객';
+          if (!prefillList.some(r => r.phone === fmtPhone)) {
+            prefillList.push({ phone: fmtPhone, name: nameVal });
+          }
+        }
+      }
+      if (prefillList.length > 0 || isDirectMode) {
+        smsModalDirectTestRecipients = prefillList;
+        const condSel = document.getElementById('editConditionType');
+        if (condSel) {
+          condSel.value = 'DIRECT_TEST';
+          onEditConditionTypeChange('DIRECT_TEST');
+        }
+      }
+    } else {
+      const mainCond = document.getElementById('selectTargetCondition')?.value;
+      const mainDays = document.getElementById('inputTargetConditionDays')?.value;
+      const mainMaxDays = document.getElementById('inputTargetConditionDaysMax')?.value;
+      const condSel = document.getElementById('editConditionType');
+      if (condSel && mainCond) {
+        condSel.value = mainCond;
+        onEditConditionTypeChange(mainCond, mainDays, mainCond === 'AFTER_RANGE' ? mainMaxDays : null);
+      }
+    }
+
+    // 밖에서 선택해둔 대상 범위(운영/테스트) 및 발송 모드(테스트/실제) 반영
+    const mainScope = document.getElementById('selectTargetScope')?.value || 'REAL';
+    const modalScopeEl = document.getElementById('editTargetScope');
+    if (modalScopeEl) modalScopeEl.value = mainScope;
+
+    const checkedMode = 'N';
+    const modalModeEl = document.getElementById('editTestmodeYn');
+    if (modalModeEl) modalModeEl.value = checkedMode;
+
+    // 예약 발송 설정값 반영
+    const chkRes = document.getElementById('chkReservation');
+    if (chkRes && chkRes.checked) {
+      const rdate = document.getElementById('sendRdate')?.value;
+      const rtime = document.getElementById('sendRtime')?.value;
+      const startEl = document.getElementById('editStartDate');
+      const timeSel = document.getElementById('editSendTime');
+      if (rdate && startEl) startEl.value = rdate;
+      if (rtime && /^\d{2}:\d{2}$/.test(rtime)) {
+        selectedSmsScheduleTimes = [rtime];
+        if (timeSel) populateHalfHourTimeSelect(timeSel, rdate || startEl?.value, rtime);
+        renderSelectedSmsScheduleTimeTags();
+      }
+    }
+  }
+
   function openTemplateModal() {
     const sel = document.getElementById('smsScheduleTplSelect');
     if (sel) sel.value = '';
@@ -3093,6 +3711,112 @@
     modal.show();
   }
 
+  async function openSmsScheduleSummaryModal(id) {
+    const escapeHtml = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+    const t = templatesData.find(item => Number(item.id) === Number(id));
+    if (!t) return;
+
+    document.getElementById('smsSummaryModalTitle').textContent = `${t.template_name || '문자 스케줄'} (${t.template_code || ''})`;
+
+    const metaBox = document.getElementById('smsSummaryMetaBadges');
+    const useBadge = t.use_yn === 'Y'
+      ? '<span class="badge bg-success-subtle text-success border border-success-subtle">🟢 사용중</span>'
+      : '<span class="badge bg-secondary-subtle text-secondary border">⏸ 중지</span>';
+    const modeBadge = t.testmode_yn === 'N'
+      ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">실제 발송</span>'
+      : '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">테스트 모드</span>';
+    const cycleBadge = `<span class="badge bg-light text-dark border font-monospace">${escapeHtml(t.send_cycle_desc || t.send_cycle || 'DAILY')}</span>`;
+    const timeBadge = `<span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace"><i class="bi bi-clock me-1"></i>${escapeHtml(t.send_time || '10:00')}</span>`;
+    const condBadge = `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">${escapeHtml(t.condition_desc || t.condition_type || '-')}</span>`;
+    metaBox.innerHTML = `${useBadge}${modeBadge}${condBadge}${cycleBadge}${timeBadge}`;
+
+    document.getElementById('smsSummaryTitlePreview').textContent = t.title ? `제목: ${t.title}` : '';
+    document.getElementById('smsSummaryContentPreview').textContent = t.content || '(본문 내용 없음)';
+
+    const tbody = document.getElementById('smsSummaryTargetBody');
+    const countBadge = document.getElementById('smsSummaryTargetCountBadge');
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">전송 대상자를 조회하고 있습니다...</td></tr>';
+    countBadge.textContent = '조회중...';
+
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalSmsScheduleSummary'));
+    modal.show();
+
+    if (t.condition_type === 'DIRECT_TEST') {
+      let parsedFilter = {};
+      try {
+        parsedFilter = typeof t.filter_json === 'string' ? JSON.parse(t.filter_json || '{}') : (t.filter_json || {});
+      } catch (e) {}
+      const directList = Array.isArray(parsedFilter.directReceivers) ? parsedFilter.directReceivers : [];
+      countBadge.textContent = `총 ${directList.length}명`;
+      if (directList.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">직접 입력된 수신 번호가 없습니다.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = directList.slice(0, 50).map(r => `
+        <tr>
+          <td class="ps-3 fw-semibold text-dark">${escapeHtml(r.name || '테스트 고객')}</td>
+          <td class="font-monospace text-secondary">${escapeHtml(r.phone || '-')}</td>
+          <td class="font-monospace text-muted">직접입력</td>
+          <td class="text-muted">테스트 단말기</td>
+          <td class="text-center pe-3"><span class="badge bg-light text-secondary border">-</span></td>
+        </tr>
+      `).join('');
+      return;
+    }
+
+    try {
+      let parsedSummaryFilter = {};
+      try {
+        parsedSummaryFilter = typeof t.filter_json === 'string' ? JSON.parse(t.filter_json || '{}') : (t.filter_json || {});
+      } catch (e) {}
+      const summaryScope = t.condition_type === 'TEST_ACCOUNTS' ? 'TEST_ONLY' : (parsedSummaryFilter.targetScope || 'REAL');
+      const summaryCond = t.condition_type === 'TEST_ACCOUNTS' ? 'ALL' : (t.condition_type || 'D_DAY');
+      const qs = new URLSearchParams({
+        condition: summaryCond,
+        days: String(t.condition_days || 0),
+        targetScope: summaryScope,
+        limit: '50'
+      });
+      if (t.condition_days_max !== null && t.condition_days_max !== undefined && t.condition_days_max !== '') {
+        qs.set('maxDays', String(t.condition_days_max));
+      }
+      const res = await fetch('/api/notifications/sms/target-recipients?' + qs.toString());
+      const data = await res.json();
+      if (!data.success) {
+        countBadge.textContent = '조회 실패';
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-danger">${escapeHtml(data.message || '대상자 조회 실패')}</td></tr>`;
+        return;
+      }
+      const items = data.items || [];
+      countBadge.textContent = `총 ${Number(data.total || items.length).toLocaleString()}명`;
+      if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">현재 조건에 해당하는 전송 대상자가 없습니다.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map(r => `
+        <tr>
+          <td class="ps-3 fw-semibold text-dark text-nowrap">${escapeHtml(r.cust_nm || '-')}</td>
+          <td class="font-monospace text-secondary text-nowrap">${escapeHtml(r.phone_num || '-')}</td>
+          <td class="font-monospace text-nowrap">${escapeHtml(r.opening_dt || '-')}</td>
+          <td class="text-truncate" style="max-width: 180px;">${escapeHtml(r.model_nm || '-')}</td>
+          <td class="text-center pe-3">
+            <span class="badge ${r.app_join_yn === 'Y' ? 'bg-primary-subtle text-primary' : 'bg-secondary-subtle text-secondary'}">
+              ${r.app_join_yn === 'Y' ? '가입' : '미가입'}
+            </span>
+          </td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      countBadge.textContent = '오류';
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-danger">오류: ${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
   function editTemplateModal(id) {
     const t = templatesData.find(item => Number(item.id) === Number(id));
     if (!t) return;
@@ -3103,10 +3827,23 @@
     document.getElementById('editTplCode').value = t.template_code;
     document.getElementById('editTplName').value = t.template_name;
     const condType = t.condition_type || 'D_DAY';
+    let parsedFilter = {};
+    try {
+      parsedFilter = typeof t.filter_json === 'string' ? JSON.parse(t.filter_json || '{}') : (t.filter_json || {});
+    } catch (e) {}
+    smsModalDirectTestRecipients = Array.isArray(parsedFilter.directReceivers) ? parsedFilter.directReceivers.map(r => ({ ...r })) : [];
     document.getElementById('editConditionType').value = condType;
-    onEditConditionTypeChange(condType, t.condition_days || 0);
+    onEditConditionTypeChange(condType, t.condition_days || 0, t.condition_days_max || null);
 
     initTemplateScheduleDefaults();
+    const scopeEl = document.getElementById('editTargetScope');
+    if (scopeEl) {
+      scopeEl.value = t.condition_type === 'TEST_ACCOUNTS' ? 'TEST_ONLY' : (parsedFilter.targetScope || 'REAL');
+    }
+    const dupEl = document.getElementById('editDupPreventDays');
+    if (dupEl) {
+      dupEl.value = Number(t.dup_prevent_days) < 0 ? '-1' : '0';
+    }
     const testEl = document.getElementById('editTestmodeYn');
     if (testEl) testEl.value = t.testmode_yn || 'Y';
 
@@ -3130,8 +3867,8 @@
       if (chkEndlessEl) chkEndlessEl.checked = false;
     } else {
       endDateEl.value = '';
-      endDateEl.disabled = false;
-      if (chkEndlessEl) chkEndlessEl.checked = false;
+      endDateEl.disabled = true;
+      if (chkEndlessEl) chkEndlessEl.checked = true;
     }
 
     const validCycles = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'];
@@ -3174,6 +3911,10 @@
     const template_name = document.getElementById('editTplName').value.trim();
     const condition_type = document.getElementById('editConditionType').value;
     const condition_days = document.getElementById('editConditionDays').value;
+    const maxDaysRaw = document.getElementById('editConditionDaysMax')?.value || '';
+    const condition_days_max = condition_type === 'AFTER_RANGE' && maxDaysRaw.trim() !== ''
+      ? (parseInt(maxDaysRaw, 10) || null)
+      : null;
     const start_date = document.getElementById('editStartDate').value;
     const isEndless = document.getElementById('chkEndlessPeriod').checked;
     const end_date = isEndless ? '' : document.getElementById('editEndDate').value;
@@ -3187,9 +3928,55 @@
       ? selectedSmsScheduleTimes.join(', ')
       : singleTimeVal;
     const testmode_yn = 'N';
+    const target_scope = document.getElementById('editTargetScope')?.value || 'REAL';
+    const dup_prevent_days = parseInt(document.getElementById('editDupPreventDays')?.value || '0', 10);
     const title = document.getElementById('editModalTitleInput').value.trim();
 
-    if (!confirm(`배치 스케줄을 등록하시겠습니까?\n\n※ 등록 시 즉시 적용되며, 설정하신 주기 및 발송 시각(${send_time})에 맞춰 자동 발송됩니다.`)) {
+    if (condition_type === 'DIRECT_TEST' && (!smsModalDirectTestRecipients || smsModalDirectTestRecipients.length === 0)) {
+      alert('직접 입력 (테스트용) 스케줄에는 최소 1명 이상의 테스트 수신 번호를 추가해 주세요.');
+      return;
+    }
+    if (condition_type === 'ALL') {
+      const okAll = await appConfirm({
+        title: '전체 고객 발송 주의',
+        subtitle: '대량 발송 대상 조건 선택됨',
+        message: '발송 대상 조건이 "전체 고객"으로 설정되어 있습니다.\n저장 및 가동 시 등록된 전체 고객에게 대량 발송될 수 있습니다.\n\n정말 전체 고객 대상으로 저장하시겠습니까?',
+        variant: 'warning',
+        confirmText: '전체 고객으로 진행'
+      });
+      if (!okAll) {
+        return;
+      }
+    }
+
+    let targetCountLabel = '-';
+    if (condition_type === 'DIRECT_TEST') {
+      targetCountLabel = `${(smsModalDirectTestRecipients || []).length.toLocaleString()}명`;
+    } else {
+      try {
+        const cQs = new URLSearchParams({ condition: condition_type, days: String(condition_days || 0), targetScope: target_scope, limit: '1' });
+        if (condition_days_max !== null && condition_days_max !== undefined) cQs.set('maxDays', String(condition_days_max));
+        const cRes = await fetch('/api/notifications/sms/target-recipients?' + cQs.toString());
+        const cData = await cRes.json();
+        if (cData && cData.success) targetCountLabel = `${Number(cData.total || 0).toLocaleString()}명`;
+      } catch (e) {}
+    }
+
+    const scopeLabel = target_scope === 'TEST_ONLY' ? '테스트 계정 전용' : '운영 고객 전용';
+    const dupLabel = dup_prevent_days < 0 ? '중복 발송 허용' : '1회만 발송 (영구 제외)';
+    const modalBodyVal = document.getElementById('editModalContentInput')?.value?.trim() || '';
+    const schedulePreviewText = `${title ? `[제목] ${title}\n` : ''}(광고)KT몰_화인지에스티\n\n${modalBodyVal}\n\n무료거부 080-****-****`;
+    const okSave = await appConfirm({
+      title: '문자 배치 스케줄 저장 확인',
+      subtitle: `${template_name || template_code || '문자 스케줄'} · ${scopeLabel}`,
+      message: '설정하신 내용으로 배치 스케줄을 저장하시겠습니까?',
+      metaText: `• 대상 범위: ${scopeLabel}\n• 발송 조건: ${formatConditionLabel(condition_type, condition_days, condition_days_max)}\n• 예상 인원: ${targetCountLabel}\n• 중복 방지: ${dupLabel}\n• 발송 시각: ${send_time}`,
+      previewTitle: '발송될 문자 내용 미리보기',
+      previewText: schedulePreviewText,
+      variant: target_scope === 'TEST_ONLY' ? 'primary' : 'danger',
+      confirmText: '스케줄 저장'
+    });
+    if (!okSave) {
       return;
     }
     const content = document.getElementById('editModalContentInput').value.trim();
@@ -3213,7 +4000,7 @@
 
     const periodDesc = start_date ? `${start_date} ~ ${end_date || '무기한'}` : '상시';
     const send_cycle_desc = `${cycleLabel} | ${periodDesc}`;
-    const condition_desc = formatConditionLabel(condition_type, condition_days);
+    const condition_desc = formatConditionLabel(condition_type, condition_days, condition_days_max);
 
     const btn = document.getElementById('btnSaveTplModal');
     btn.disabled = true;
@@ -3230,6 +4017,10 @@
           msg_type,
           condition_type,
           condition_days,
+          condition_days_max,
+          direct_receivers: condition_type === 'DIRECT_TEST' ? smsModalDirectTestRecipients : null,
+          target_scope,
+          dup_prevent_days,
           condition_desc,
           start_date,
           end_date: end_date || null,

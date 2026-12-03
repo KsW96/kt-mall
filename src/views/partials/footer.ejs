@@ -1,12 +1,226 @@
     </div>
   </div>
 
+  <!-- 공용 포커싱 확인/알림 팝업 모달 (AppConfirm / AppAlert) -->
+  <div class="modal fade" id="appFocusDialogModal" tabindex="-1" data-bs-backdrop="static" style="z-index: 1080;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 500px;">
+      <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+        <div class="modal-header border-0 pt-4 pb-2 px-4 d-flex align-items-center gap-2.5" id="appFocusDialogHeader">
+          <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" id="appFocusDialogIconWrap" style="width: 42px; height: 42px;">
+            <i class="bi bi-exclamation-triangle-fill fs-5" id="appFocusDialogIcon"></i>
+          </div>
+          <div class="flex-grow-1 min-w-0">
+            <h5 class="modal-title fw-bold mb-0 fs-6 text-dark" id="appFocusDialogTitle">확인</h5>
+            <div class="small text-muted" id="appFocusDialogSubtitle"></div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body px-4 pt-2 pb-3">
+          <div class="text-dark small" id="appFocusDialogMessage" style="white-space: pre-line; line-height: 1.6;"></div>
+          <div class="mt-3 p-2.5 rounded-3 border small d-none" id="appFocusDialogMetaBox" style="white-space: pre-line; line-height: 1.55;"></div>
+          <div class="mt-3 d-none" id="appFocusDialogPreviewWrap">
+            <div class="small fw-bold text-secondary mb-1 d-flex align-items-center gap-1">
+              <i class="bi bi-phone text-primary"></i>
+              <span id="appFocusDialogPreviewTitle">실제 발송 내용 미리보기</span>
+            </div>
+            <div class="p-2.5 rounded-3 border bg-light-subtle small text-dark" id="appFocusDialogPreviewBox" style="white-space: pre-wrap; max-height: 190px; overflow-y: auto; line-height: 1.55;"></div>
+          </div>
+        </div>
+        <div class="modal-footer border-0 bg-light px-4 py-3 d-flex justify-content-end gap-2">
+          <button type="button" class="btn btn-sm btn-light border px-3 fw-semibold" id="appFocusDialogCancelBtn" data-bs-dismiss="modal">취소</button>
+          <button type="button" class="btn btn-sm btn-primary px-4 fw-bold" id="appFocusDialogConfirmBtn">확인</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Bootstrap Bundle with Popper (Local First with CDN Fallback) -->
   <script src="/js/bootstrap.bundle.min.js"></script>
   <script>
     if (typeof bootstrap === 'undefined') {
       document.write('<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"><\/script>');
     }
+  </script>
+  <script>
+    (function () {
+      function showDialog({
+        title = '확인',
+        subtitle = '',
+        message = '',
+        metaText = '',
+        previewTitle = '실제 발송 내용 미리보기',
+        previewText = '',
+        variant = 'primary',
+        confirmText = '확인',
+        cancelText = '취소',
+        showCancel = true
+      } = {}) {
+        return new Promise((resolve) => {
+          const modalEl = document.getElementById('appFocusDialogModal');
+          if (!modalEl || typeof bootstrap === 'undefined') {
+            resolve(showCancel ? window.confirm([title, message, metaText].filter(Boolean).join('\n\n')) : (window.alert(message), true));
+            return;
+          }
+
+          const iconWrap = document.getElementById('appFocusDialogIconWrap');
+          const iconEl = document.getElementById('appFocusDialogIcon');
+          const titleEl = document.getElementById('appFocusDialogTitle');
+          const subEl = document.getElementById('appFocusDialogSubtitle');
+          const msgEl = document.getElementById('appFocusDialogMessage');
+          const metaEl = document.getElementById('appFocusDialogMetaBox');
+          const previewWrapEl = document.getElementById('appFocusDialogPreviewWrap');
+          const previewTitleEl = document.getElementById('appFocusDialogPreviewTitle');
+          const previewBoxEl = document.getElementById('appFocusDialogPreviewBox');
+          const cancelBtn = document.getElementById('appFocusDialogCancelBtn');
+          const confirmBtn = document.getElementById('appFocusDialogConfirmBtn');
+
+          const themeMap = {
+            danger: {
+              wrap: 'bg-danger-subtle text-danger',
+              icon: 'bi-shield-exclamation fs-5',
+              btn: 'btn btn-sm btn-danger px-4 fw-bold',
+              meta: 'bg-danger-subtle border-danger-subtle text-danger-emphasis'
+            },
+            warning: {
+              wrap: 'bg-warning-subtle text-warning-emphasis',
+              icon: 'bi-exclamation-triangle-fill fs-5',
+              btn: 'btn btn-sm btn-warning px-4 fw-bold text-dark',
+              meta: 'bg-warning-subtle border-warning-subtle text-dark'
+            },
+            success: {
+              wrap: 'bg-success-subtle text-success',
+              icon: 'bi-check-circle-fill fs-5',
+              btn: 'btn btn-sm btn-success px-4 fw-bold',
+              meta: 'bg-success-subtle border-success-subtle text-success-emphasis'
+            },
+            primary: {
+              wrap: 'bg-primary-subtle text-primary',
+              icon: 'bi-info-circle-fill fs-5',
+              btn: 'btn btn-sm btn-primary px-4 fw-bold',
+              meta: 'bg-light border text-secondary'
+            }
+          };
+          const t = themeMap[variant] || themeMap.primary;
+
+          iconWrap.className = `rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 ${t.wrap}`;
+          iconEl.className = `bi ${t.icon}`;
+          titleEl.textContent = title;
+          subEl.textContent = subtitle || '';
+          subEl.style.display = subtitle ? 'block' : 'none';
+          msgEl.textContent = message;
+
+          if (metaText) {
+            metaEl.textContent = metaText;
+            metaEl.className = `mt-3 p-2.5 rounded-3 border small ${t.meta}`;
+          } else {
+            metaEl.textContent = '';
+            metaEl.className = 'mt-3 p-2.5 rounded-3 border small d-none';
+          }
+
+          if (previewWrapEl && previewBoxEl) {
+            if (previewText) {
+              if (previewTitleEl) previewTitleEl.textContent = previewTitle || '실제 발송 내용 미리보기';
+              previewBoxEl.textContent = previewText;
+              previewWrapEl.classList.remove('d-none');
+            } else {
+              previewBoxEl.textContent = '';
+              previewWrapEl.classList.add('d-none');
+            }
+          }
+
+          cancelBtn.textContent = cancelText;
+          cancelBtn.style.display = showCancel ? 'inline-block' : 'none';
+          confirmBtn.textContent = confirmText;
+          confirmBtn.className = t.btn;
+
+          let settled = false;
+          let resultValue = false;
+          const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+          const onConfirm = () => {
+            if (settled) return;
+            settled = true;
+            resultValue = true;
+            modal.hide();
+          };
+          const onHidden = () => {
+            cleanup();
+            if (document.querySelector('.modal.show')) {
+              document.body.classList.add('modal-open');
+            }
+            resolve(resultValue);
+          };
+          function cleanup() {
+            confirmBtn.removeEventListener('click', onConfirm);
+            modalEl.removeEventListener('hidden.bs.modal', onHidden);
+          }
+
+          confirmBtn.addEventListener('click', onConfirm);
+          modalEl.addEventListener('hidden.bs.modal', onHidden);
+          modal.show();
+          setTimeout(() => confirmBtn.focus(), 180);
+        });
+      }
+
+      window.appConfirm = (opts) => showDialog(typeof opts === 'string' ? { message: opts } : { ...opts, showCancel: true });
+      window.appAlert = (opts) => showDialog(typeof opts === 'string' ? { message: opts, showCancel: false } : { ...opts, showCancel: false });
+      window.toggleGlobalSendLock = async function (nextLocked) {
+        const isLocking = Boolean(nextLocked);
+        const ok = await window.appConfirm({
+          title: isLocking ? '긴급 발송 전체 중단' : '긴급 발송 중단 해제',
+          subtitle: isLocking ? 'Kill Switch 즉시 가동' : '정상 발송 상태 복구',
+          message: isLocking
+            ? '지금 즉시 모든 문자(Aligo)·알림톡(SureBiz) 발송을 전체 차단하시겠습니까?\n진행 중인 대량 발송 루프와 자동 배치 스케줄러까지 즉시 멈춥니다.'
+            : '긴급 발송 전체 중단을 해제하시겠습니까?\n해제 후에는 정상적인 수동/예약/자동 스케줄 발송이 다시 가능해집니다.',
+          variant: isLocking ? 'danger' : 'warning',
+          confirmText: isLocking ? '즉시 전체 중단' : '차단 해제'
+        });
+        if (!ok) return;
+        try {
+          const res = await fetch('/api/notifications/global-lock/toggle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ locked: isLocking })
+          });
+          const data = await res.json();
+          await window.appAlert({
+            title: isLocking ? '전체 발송 중단됨' : '발송 차단 해제됨',
+            message: data.message || '처리되었습니다.',
+            variant: isLocking ? 'danger' : 'success'
+          });
+          location.reload();
+        } catch (err) {
+          alert('긴급 중단 처리 중 오류: ' + err.message);
+        }
+      };
+      window.pauseAllChannelSchedules = async function (channel) {
+        const label = channel === 'ALIMTALK' ? '알림톡' : '문자';
+        const ok = await window.appConfirm({
+          title: `${label} 전체 스케줄 일시 중지`,
+          subtitle: '등록된 설정·데이터는 그대로 보존됩니다',
+          message: `현재 가동 중인 모든 ${label} 자동 스케줄을 일시 중지하시겠습니까?\n언제든 다시 개별적으로 '사용중' 상태로 재개할 수 있습니다.`,
+          variant: 'warning',
+          confirmText: '전체 일시 중지'
+        });
+        if (!ok) return;
+        try {
+          const res = await fetch('/api/notifications/schedules/pause-all', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ channel })
+          });
+          const data = await res.json();
+          await window.appAlert({
+            title: `${label} 스케줄 일시 중지 완료`,
+            message: data.message || '처리되었습니다.',
+            variant: 'success'
+          });
+          location.reload();
+        } catch (err) {
+          alert('전체 스케줄 일시 중지 중 오류: ' + err.message);
+        }
+      };
+    })();
   </script>
   <!-- Custom JS -->
   <script src="/js/main.js"></script>

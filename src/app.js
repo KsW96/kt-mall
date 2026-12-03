@@ -10,6 +10,7 @@ const { formatDateTime, formatDate, formatBirth, formatPhone } = require('./util
 const SystemModel = require('./models/systemModel');
 const SurebizService = require('./services/surebizService');
 const notificationController = require('./controllers/notificationController');
+const systemController = require('./controllers/systemController');
 const routes = require('./routes');
 
 const app = express();
@@ -68,6 +69,20 @@ app.use(async (req, res, next) => {
     }
     res.locals.currentMenu = currentMenu || null;
     res.locals.allMenus = allMenus;
+
+    // 메뉴별 접근 비밀번호가 설정된 경우(NULL/빈값 제외) 접근 시 비밀번호 확인 화면 표시
+    if (req.method === 'GET' && !currentPath.startsWith('/api/') && currentMenu) {
+      const menuPw = currentMenu.access_password ? String(currentMenu.access_password).trim() : '';
+      if (menuPw !== '' && !systemController.isMenuPasswordVerified(req, currentMenu.menu_id)) {
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        return res.render('menuLock', {
+          title: currentMenu.menu_name || '접근 제한',
+          activeMenu: '',
+          lockedMenu: currentMenu,
+          dbStatus: require('./config/db').getDbStatus()
+        });
+      }
+    }
   } catch (err) {
     res.locals.sidebarTree = [];
     res.locals.currentMenu = null;

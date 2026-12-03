@@ -2,85 +2,168 @@
 <%- include('partials/sidebar') %>
 
 <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
-  <!-- Page Header -->
-  <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-2 mb-4 border-bottom">
+  <%
+    const ds = (typeof dashboardStats !== 'undefined' && dashboardStats) ? dashboardStats : {};
+    const act = ds.activations || {};
+    const app = ds.appUsers || {};
+    const msg = ds.messaging || {};
+    const sched = ds.schedules || {};
+    const flt = (typeof filter !== 'undefined' && filter) ? filter : { period: '30d', startDate: '', endDate: '', excludeTest: true };
+  %>
+
+  <!-- Page Header & Period Filter Bar -->
+  <div class="d-flex justify-content-between flex-wrap align-items-center pb-3 mb-4 border-bottom gap-2">
     <div>
-      <h1 class="h3 fw-bold mb-1"><%= (typeof currentMenu !== 'undefined' && currentMenu && currentMenu.menu_name) ? currentMenu.menu_name : '대시보드' %></h1>
-      <p class="text-muted small mb-0">시스템의 전반적인 운영 지표와 현황을 한눈에 확인합니다.</p>
+      <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+        <i class="bi bi-speedometer2 text-primary"></i>
+        <span>통합 운영 대시보드</span>
+      </h1>
+      <p class="text-muted small mb-0">
+        개통 실적 · 어플(APP) 접속 및 가입 현황 · 알림톡/문자 발송 · 자동 배치 스케줄을 실시간 집계합니다.
+      </p>
     </div>
-    <div class="btn-toolbar mb-2 mb-md-0 gap-2">
-      <a href="/users" class="btn btn-sm btn-success">
-        <i class="bi bi-people-fill me-1"></i> 회원 관리
-      </a>
-      <a href="/data" class="btn btn-sm btn-primary">
-        <i class="bi bi-search me-1"></i> 데이터 조회
-      </a>
-      <a href="/stats" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-graph-up me-1"></i> 통계 분석
-      </a>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <div class="btn-group btn-group-sm" role="group" id="dashPeriodBtnGroup">
+        <button type="button" class="btn <%= flt.period === '7d' ? 'btn-primary' : 'btn-outline-secondary' %>" onclick="changeDashboardPeriod('7d')">7일</button>
+        <button type="button" class="btn <%= flt.period === '30d' ? 'btn-primary' : 'btn-outline-secondary' %>" onclick="changeDashboardPeriod('30d')">30일</button>
+        <button type="button" class="btn <%= flt.period === 'month' ? 'btn-primary' : 'btn-outline-secondary' %>" onclick="changeDashboardPeriod('month')">이번 달</button>
+        <button type="button" class="btn <%= flt.period === '90d' ? 'btn-primary' : 'btn-outline-secondary' %>" onclick="changeDashboardPeriod('90d')">90일</button>
+        <button type="button" class="btn <%= flt.period === 'all' ? 'btn-primary' : 'btn-outline-secondary' %>" onclick="changeDashboardPeriod('all')">전체</button>
+      </div>
+
+      <div class="input-group input-group-sm" style="width: auto;">
+        <input type="date" class="form-control font-monospace" id="dashStartDate" value="<%= flt.startDate || (ds.range && ds.range.start) || '' %>">
+        <span class="input-group-text bg-white">~</span>
+        <input type="date" class="form-control font-monospace" id="dashEndDate" value="<%= flt.endDate || (ds.range && ds.range.end) || '' %>">
+        <button type="button" class="btn btn-dark" onclick="changeDashboardPeriod('custom')">조회</button>
+      </div>
+
+      <div class="form-check form-switch mb-0 ms-1">
+        <input class="form-check-input" type="checkbox" id="chkExcludeTest" <%= flt.excludeTest !== false ? 'checked' : '' %> onchange="reloadDashboardStats()">
+        <label class="form-check-label small fw-semibold text-secondary" for="chkExcludeTest">테스트 제외</label>
+      </div>
     </div>
   </div>
 
-  <!-- Metric Summary Cards -->
+  <!-- Row 1: KPI Cards (4) -->
   <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3">
-      <div class="card h-100 border-0 shadow-sm rounded-3">
-        <div class="card-body p-3 d-flex align-items-center">
-          <div class="rounded-3 d-flex align-items-center justify-content-center bg-primary-subtle text-primary me-3 flex-shrink-0" style="width: 52px; height: 52px;">
-            <i class="bi bi-folder2-open fs-4"></i>
+    <!-- 1. 개통 실적 -->
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm h-100 rounded-3 dashboard-card">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="text-muted small fw-semibold">개통 실적 (기간 / 누적)</span>
+            <span class="badge bg-primary-subtle text-primary rounded-pill"><i class="bi bi-phone-fill"></i></span>
           </div>
-          <div class="flex-grow-1 min-w-0">
-            <div class="text-secondary small fw-medium text-truncate">총 데이터 건수</div>
-            <div class="fs-4 fw-bold text-dark mb-0 lh-1 mt-1">
-              <%= (overview.totalCount || 0).toLocaleString() %><span class="fs-6 fw-normal text-muted ms-1">건</span>
+          <div class="d-flex align-items-baseline gap-2 mb-2">
+            <h3 class="fw-bold mb-0 font-monospace" id="kpiActPeriod"><%= Number(act.periodCount || 0).toLocaleString() %></h3>
+            <span class="text-muted small">/ 누적 <strong id="kpiActTotal"><%= Number(act.totalCount || 0).toLocaleString() %></strong>건</span>
+          </div>
+          <div class="d-flex justify-content-between small text-secondary border-top pt-2">
+            <span>D+183일+: <strong class="text-dark" id="kpiActOver183"><%= Number(act.over183Count || 0).toLocaleString() %></strong>명</span>
+            <span>만료 D-30: <strong class="text-danger" id="kpiActExpiring30"><%= Number(act.expiring30Count || 0).toLocaleString() %></strong>명</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. 어플(APP) 가입 및 접속 현황 -->
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm h-100 rounded-3 dashboard-card">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="text-muted small fw-semibold text-nowrap">어플 가입 · 월 접속(MAU)</span>
+            <span class="badge bg-success-subtle text-success rounded-pill"><i class="bi bi-app-indicator"></i></span>
+          </div>
+          <div class="d-flex align-items-baseline gap-2 mb-1">
+            <h3 class="fw-bold mb-0 font-monospace text-success" id="kpiAppMonthActive"><%= Number(app.thisMonthActiveCount || 0).toLocaleString() %></h3>
+            <span class="text-muted small">명 (오늘 <strong id="kpiAppTodayActive"><%= Number(app.todayActiveCount || 0).toLocaleString() %></strong>명)</span>
+          </div>
+          <div class="progress mb-2" style="height: 5px;">
+            <div class="progress-bar bg-success" id="kpiAppJoinBar" style="width: <%= app.joinRate || 0 %>%;"></div>
+          </div>
+          <div class="d-flex justify-content-between small text-secondary">
+            <span>가입률: <strong class="text-dark" id="kpiAppJoinRate"><%= app.joinRate || 0 %>%</strong> (<span id="kpiAppJoined"><%= Number(app.joinedUsers || 0).toLocaleString() %></span>명)</span>
+            <span>30일+ 미접속: <strong class="text-warning-emphasis" id="kpiAppDormant"><%= Number(app.dormant30Count || 0).toLocaleString() %></strong>명</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 알림톡 / 문자 실발송 -->
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm h-100 rounded-3 dashboard-card">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="text-muted small fw-semibold">메시지 실발송 (성공률)</span>
+            <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill"><i class="bi bi-send-check-fill"></i></span>
+          </div>
+          <div class="d-flex align-items-baseline gap-2 mb-2">
+            <h3 class="fw-bold mb-0 font-monospace" id="kpiMsgTotal"><%= Number(msg.periodTotal || 0).toLocaleString() %></h3>
+            <span class="badge bg-success-subtle text-success font-monospace" id="kpiMsgRate"><%= msg.successRate || 0 %>%</span>
+          </div>
+          <div class="d-flex justify-content-between small text-secondary border-top pt-2">
+            <span>알림톡 <strong class="text-warning-emphasis" id="kpiMsgKat"><%= Number(msg.alimtalkCount || 0).toLocaleString() %></strong> / 문자 <strong class="text-primary" id="kpiMsgSms"><%= Number(msg.smsCount || 0).toLocaleString() %></strong></span>
+            <span>배치 <strong id="kpiMsgBatch"><%= Number(msg.batchCount || 0).toLocaleString() %></strong></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 자동 스케줄 & 포인트 요약 -->
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm h-100 rounded-3 dashboard-card">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="text-muted small fw-semibold">가동중 자동 스케줄 / 포인트</span>
+            <span class="badge bg-info-subtle text-info-emphasis rounded-pill"><i class="bi bi-cpu-fill"></i></span>
+          </div>
+          <div class="d-flex align-items-baseline gap-2 mb-2">
+            <h3 class="fw-bold mb-0 font-monospace" id="kpiSchedTotal"><%= Number(sched.totalActiveCount || 0).toLocaleString() %></h3>
+            <span class="text-muted small">건 (알림톡 <strong id="kpiSchedKat"><%= sched.activeAlimtalkCount || 0 %></strong> · 문자 <strong id="kpiSchedSms"><%= sched.activeSmsCount || 0 %></strong>)</span>
+          </div>
+          <div class="d-flex justify-content-between small text-secondary border-top pt-2">
+            <span>총 포인트: <strong class="text-dark" id="kpiAppPoints"><%= Number(app.totalPoints || 0).toLocaleString() %></strong>P</span>
+            <a href="/notifications/history" class="text-decoration-none fw-semibold">발송이력 &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 2: Main Trends (6:6) -->
+  <div class="row g-3 mb-4">
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm rounded-3 h-100 dashboard-card">
+        <div class="card-header bg-white border-0 py-3 px-4 d-flex justify-content-between align-items-center gap-2">
+          <h6 class="fw-bold mb-0 text-nowrap"><i class="bi bi-graph-up-arrow text-primary me-2"></i>기간별 개통 실적 추이</h6>
+          <span class="badge bg-light text-secondary border font-monospace text-nowrap" id="badgeAvgPrincipal">평균 할부원금: <%= Number(act.avgPrincipal || 0).toLocaleString() %>원</span>
+        </div>
+        <div class="card-body px-4 pb-4 pt-1">
+          <div style="position: relative; height: 260px;">
+            <canvas id="openingTrendChart"></canvas>
+            <div id="openingTrendEmpty" class="d-none position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-muted small bg-light-subtle rounded-3">
+              <i class="bi bi-graph-up fs-3 mb-1 opacity-50"></i>
+              <span>해당 기간의 개통 데이터가 없습니다.</span>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="col-sm-6 col-xl-3">
-      <div class="card h-100 border-0 shadow-sm rounded-3">
-        <div class="card-body p-3 d-flex align-items-center">
-          <div class="rounded-3 d-flex align-items-center justify-content-center bg-success-subtle text-success me-3 flex-shrink-0" style="width: 52px; height: 52px;">
-            <i class="bi bi-currency-krw fs-4"></i>
-          </div>
-          <div class="flex-grow-1 min-w-0">
-            <div class="text-secondary small fw-medium text-truncate">총 누적 금액</div>
-            <div class="fs-4 fw-bold text-dark mb-0 lh-1 mt-1 text-truncate">
-              <%= (overview.totalAmount || 0).toLocaleString() %><span class="fs-6 fw-normal text-muted ms-1">원</span>
-            </div>
-          </div>
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm rounded-3 h-100 dashboard-card">
+        <div class="card-header bg-white border-0 py-3 px-4 d-flex justify-content-between align-items-center gap-2">
+          <h6 class="fw-bold mb-0 text-nowrap"><i class="bi bi-chat-dots-fill text-warning me-2"></i>알림톡 · 문자 발송 추이 (실발송)</h6>
+          <span class="badge bg-light text-secondary border font-monospace text-nowrap" id="badgeMsgTestCount">테스트 제외 (<%= Number(msg.testCount || 0).toLocaleString() %>건)</span>
         </div>
-      </div>
-    </div>
-
-    <div class="col-sm-6 col-xl-3">
-      <div class="card h-100 border-0 shadow-sm rounded-3">
-        <div class="card-body p-3 d-flex align-items-center">
-          <div class="rounded-3 d-flex align-items-center justify-content-center bg-info-subtle text-info me-3 flex-shrink-0" style="width: 52px; height: 52px;">
-            <i class="bi bi-check-circle fs-4"></i>
-          </div>
-          <div class="flex-grow-1 min-w-0">
-            <div class="text-secondary small fw-medium text-truncate">처리 완료</div>
-            <div class="fs-4 fw-bold text-dark mb-0 lh-1 mt-1">
-              <%= (overview.completedCount || 0).toLocaleString() %><span class="fs-6 fw-normal text-muted ms-1">건</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-sm-6 col-xl-3">
-      <div class="card h-100 border-0 shadow-sm rounded-3">
-        <div class="card-body p-3 d-flex align-items-center">
-          <div class="rounded-3 d-flex align-items-center justify-content-center bg-warning-subtle text-warning me-3 flex-shrink-0" style="width: 52px; height: 52px;">
-            <i class="bi bi-hourglass-split fs-4"></i>
-          </div>
-          <div class="flex-grow-1 min-w-0">
-            <div class="text-secondary small fw-medium text-truncate">대기 / 진행중</div>
-            <div class="fs-4 fw-bold text-dark mb-0 lh-1 mt-1">
-              <%= (overview.pendingCount || 0).toLocaleString() %><span class="fs-6 fw-normal text-muted ms-1">건</span>
+        <div class="card-body px-4 pb-4 pt-1">
+          <div style="position: relative; height: 260px;">
+            <canvas id="messagingTrendChart"></canvas>
+            <div id="messagingTrendEmpty" class="d-none position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-muted small bg-light-subtle rounded-3">
+              <i class="bi bi-chat-dots fs-3 mb-1 opacity-50"></i>
+              <span>해당 기간의 발송 데이터가 없습니다.</span>
             </div>
           </div>
         </div>
@@ -88,164 +171,402 @@
     </div>
   </div>
 
-  <!-- Charts Row -->
-  <div class="row g-4 mb-4">
-    <!-- Daily Trend Line Chart -->
-    <div class="col-lg-8">
-      <div class="card border-0 shadow-sm rounded-3 h-100">
-        <div class="card-header bg-white border-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
-          <h5 class="fw-bold mb-0">최근 일자별 등록 및 금액 추이</h5>
-          <span class="badge bg-light text-secondary">최근 7일</span>
-        </div>
-        <div class="card-body">
-          <canvas id="dailyTrendChart" style="max-height: 280px;"></canvas>
-        </div>
-      </div>
-    </div>
-
-    <!-- Category Distribution Chart -->
+  <!-- Row 3: App Activity, Top Models, Demographics (4:4:4) -->
+  <div class="row g-3 mb-4">
     <div class="col-lg-4">
-      <div class="card border-0 shadow-sm rounded-3 h-100">
-        <div class="card-header bg-white border-0 pt-3 pb-0">
-          <h5 class="fw-bold mb-0">카테고리별 비중</h5>
+      <div class="card border-0 shadow-sm rounded-3 h-100 dashboard-card">
+        <div class="card-header bg-white border-0 py-3 px-3 d-flex justify-content-between align-items-center gap-2 flex-wrap">
+          <h6 class="fw-bold mb-0 text-nowrap"><i class="bi bi-person-check-fill text-success me-2"></i>어플 접속 · 신규 가입</h6>
+          <span class="badge bg-success-subtle text-success text-nowrap" id="badgeAppMonthJoin">이달 가입 +<%= Number(app.thisMonthNewJoinCount || 0).toLocaleString() %>명</span>
         </div>
-        <div class="card-body d-flex align-items-center justify-content-center">
-          <canvas id="categoryChart" style="max-height: 260px;"></canvas>
+        <div class="card-body px-3 pb-3 pt-1">
+          <div style="position: relative; height: 240px;">
+            <canvas id="appActivityChart"></canvas>
+            <div id="appActivityEmpty" class="d-none position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-muted small bg-light-subtle rounded-3">
+              <i class="bi bi-app-indicator fs-3 mb-1 opacity-50"></i>
+              <span>해당 기간의 어플 활동 데이터가 없습니다.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm rounded-3 h-100 dashboard-card">
+        <div class="card-header bg-white border-0 py-3 px-3">
+          <h6 class="fw-bold mb-0 text-nowrap"><i class="bi bi-trophy-fill text-warning me-2"></i>인기 단말기 TOP 7</h6>
+        </div>
+        <div class="card-body px-3 pb-3 pt-1">
+          <div style="position: relative; height: 240px;">
+            <canvas id="topModelsChart"></canvas>
+            <div id="topModelsEmpty" class="d-none position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-muted small bg-light-subtle rounded-3">
+              <i class="bi bi-phone fs-3 mb-1 opacity-50"></i>
+              <span>단말기 개통 데이터가 없습니다.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm rounded-3 h-100 dashboard-card">
+        <div class="card-header bg-white border-0 py-3 px-3 d-flex justify-content-between align-items-center gap-2 flex-wrap">
+          <h6 class="fw-bold mb-0 text-nowrap"><i class="bi bi-pie-chart-fill text-info me-2"></i>고객 · 가입유형</h6>
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-sm btn-primary text-nowrap" id="btnDemoJoin" onclick="switchDemoChart('join')">가입유형</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" id="btnDemoAge" onclick="switchDemoChart('age')">연령대</button>
+          </div>
+        </div>
+        <div class="card-body px-3 pb-3 pt-1">
+          <div style="position: relative; height: 240px;">
+            <canvas id="demoDoughnutChart"></canvas>
+            <div id="demoDoughnutEmpty" class="d-none position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-muted small bg-light-subtle rounded-3">
+              <i class="bi bi-pie-chart fs-3 mb-1 opacity-50"></i>
+              <span>분포 데이터가 없습니다.</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Recent Data Table -->
-  <div class="card border-0 shadow-sm rounded-3">
-    <div class="card-header bg-white border-0 pt-3 pb-2 d-flex justify-content-between align-items-center">
-      <div>
-        <h5 class="fw-bold mb-0">최근 등록된 데이터</h5>
-        <span class="text-muted small">최근 추가된 상위 5건의 데이터입니다.</span>
-      </div>
-      <a href="/data" class="btn btn-sm btn-outline-primary">전체 목록 보기</a>
-    </div>
-    <div class="card-body p-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th scope="col" class="ps-4">코드</th>
-              <th scope="col">건명</th>
-              <th scope="col">카테고리</th>
-              <th scope="col">금액</th>
-              <th scope="col">고객/담당자</th>
-              <th scope="col">상태</th>
-              <th scope="col" class="pe-4 text-end">등록일시</th>
-            </tr>
-          </thead>
-          <tbody>
-            <% if (recentItems && recentItems.length > 0) { %>
-              <% recentItems.forEach(item => { %>
+  <!-- Row 4: Seller Ranking & Recent Batch Logs (6:6) -->
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm rounded-3 h-100">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0"><i class="bi bi-shop text-primary me-2"></i>판매처별 개통 실적 TOP 10</h6>
+          <a href="/activations" class="btn btn-xs btn-outline-secondary">개통 이력 보기</a>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0 small">
+              <thead class="table-light">
                 <tr>
-                  <td class="ps-4 fw-medium text-secondary"><code><%= item.code %></code></td>
-                  <td class="fw-semibold text-dark"><%= item.title %></td>
-                  <td><span class="badge bg-secondary-subtle text-secondary"><%= item.category %></span></td>
-                  <td><%= (item.amount || 0).toLocaleString() %>원</td>
-                  <td><%= item.customer %></td>
-                  <td>
-                    <% if (item.status === 'COMPLETED') { %>
-                      <span class="badge bg-success">완료</span>
-                    <% } else if (item.status === 'PENDING') { %>
-                      <span class="badge bg-warning text-dark">대기</span>
-                    <% } else { %>
-                      <span class="badge bg-danger">취소</span>
-                    <% } %>
-                  </td>
-                  <td class="pe-4 text-end text-muted small"><%= item.createdAt || item.created_at %></td>
+                  <th class="text-center" style="width: 55px;">순위</th>
+                  <th>판매처명</th>
+                  <th class="text-end" style="width: 90px;">개통 건수</th>
+                  <th class="text-end pe-3" style="width: 140px;">할부원금 합계</th>
                 </tr>
-              <% }); %>
-            <% } else { %>
-              <tr>
-                <td colspan="7" class="text-center py-4 text-muted">등록된 데이터가 없습니다.</td>
-              </tr>
-            <% } %>
-          </tbody>
-        </table>
+              </thead>
+              <tbody id="sellerRankingBody">
+                <% if (ds.sellerRanking && ds.sellerRanking.length > 0) { %>
+                  <% ds.sellerRanking.forEach((s, idx) => { %>
+                    <tr>
+                      <td class="text-center fw-bold text-secondary"><%= idx + 1 %></td>
+                      <td class="fw-semibold text-dark"><%= s.seller_nm %></td>
+                      <td class="text-end font-monospace"><%= Number(s.cnt).toLocaleString() %>건</td>
+                      <td class="text-end font-monospace pe-3"><%= Number(s.total_principal).toLocaleString() %>원</td>
+                    </tr>
+                  <% }) %>
+                <% } else { %>
+                  <tr><td colspan="4" class="text-center py-4 text-muted">조회된 판매처 개통 데이터가 없습니다.</td></tr>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm rounded-3 h-100">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-warning me-2"></i>최근 자동 배치 스케줄 실행 내역</h6>
+          <a href="/notifications/alimtalk" class="btn btn-xs btn-outline-secondary">스케줄 관리</a>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th class="text-center text-nowrap" style="width: 78px;">채널</th>
+                  <th>템플릿명</th>
+                  <th class="text-center text-nowrap" style="width: 95px;">성공/대상</th>
+                  <th class="text-center text-nowrap" style="width: 80px;">상태</th>
+                  <th class="text-end pe-3 text-nowrap" style="width: 155px;">실행시각</th>
+                </tr>
+              </thead>
+              <tbody id="recentBatchesBody">
+                <% if (ds.recentBatches && ds.recentBatches.length > 0) { %>
+                  <% ds.recentBatches.forEach(b => { %>
+                    <tr>
+                      <td class="text-center">
+                        <span class="badge <%= b.channel_type === 'ALIMTALK' ? 'bg-warning text-dark' : 'bg-primary-subtle text-primary' %>"><%= b.channel_type === 'ALIMTALK' ? '알림톡' : b.channel_type %></span>
+                      </td>
+                      <td class="text-truncate" style="max-width: 180px;"><%= b.template_name || '-' %></td>
+                      <td class="text-center font-monospace text-nowrap"><%= b.success_count %> / <%= b.target_count %></td>
+                      <td class="text-center">
+                        <span class="badge <%= b.status === 'SUCCESS' ? 'bg-success-subtle text-success' : (b.status === 'EMPTY' ? 'bg-light text-secondary border' : 'bg-danger-subtle text-danger') %>"><%= b.status %></span>
+                      </td>
+                      <td class="text-end font-monospace text-muted pe-3 text-nowrap"><%= b.executed_at || '-' %></td>
+                    </tr>
+                  <% }) %>
+                <% } else { %>
+                  <tr><td colspan="5" class="text-center py-4 text-muted">최근 배치 스케줄 실행 이력이 없습니다.</td></tr>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 </main>
 
 <script>
-  // Chart Data Injection from EJS
-  const dailyTrends = <%- JSON.stringify(dailyTrends || []) %>;
-  const categoryStats = <%- JSON.stringify(categoryStats || []) %>;
+  let currentDashData = <%- JSON.stringify((typeof dashboardStats !== 'undefined' && dashboardStats) ? dashboardStats : {}) %>;
+  let currentDashPeriod = '<%= flt.period || "30d" %>';
+  let currentDemoMode = 'join';
 
-  // 1. Daily Trend Chart
-  const trendCtx = document.getElementById('dailyTrendChart').getContext('2d');
-  new Chart(trendCtx, {
-    type: 'line',
-    data: {
-      labels: dailyTrends.map(d => d.date),
-      datasets: [
-        {
-          label: '등록 건수 (건)',
-          data: dailyTrends.map(d => d.count),
-          borderColor: '#3B82F6',
-          backgroundColor: 'rgba(59, 130, 246, 0.1)',
-          fill: true,
-          tension: 0.3,
-          yAxisID: 'y'
-        },
-        {
-          label: '총 금액 (천원)',
-          data: dailyTrends.map(d => Math.round(d.totalAmount / 1000)),
-          borderColor: '#10B981',
-          backgroundColor: 'transparent',
-          borderDash: [5, 5],
-          tension: 0.3,
-          yAxisID: 'y1'
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        y: {
-          beginAtZero: true,
-          title: { display: true, text: '건수' }
-        },
-        y1: {
-          position: 'right',
-          beginAtZero: true,
-          grid: { drawOnChartArea: false },
-          title: { display: true, text: '금액(천원)' }
-        }
-      }
-    }
-  });
+  let chartOpening = null;
+  let chartMessaging = null;
+  let chartAppActivity = null;
+  let chartTopModels = null;
+  let chartDemo = null;
 
-  // 2. Category Pie/Doughnut Chart
-  const catCtx = document.getElementById('categoryChart').getContext('2d');
-  new Chart(catCtx, {
-    type: 'doughnut',
-    data: {
-      labels: categoryStats.map(c => c.category),
-      datasets: [{
-        data: categoryStats.map(c => c.count),
-        backgroundColor: [
-          '#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#6B7280'
-        ]
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: 'bottom'
+  function toggleEmptyChart(canvasId, emptyId, hasData) {
+    const c = document.getElementById(canvasId);
+    const e = document.getElementById(emptyId);
+    if (c) c.classList.toggle('d-none', !hasData);
+    if (e) e.classList.toggle('d-none', hasData);
+  }
+
+  function renderAllDashboardCharts(data) {
+    currentDashData = data || {};
+    const opening = data.openingTrend || [];
+    const messaging = data.messagingTrend || [];
+    const appTrend = data.appActivityTrend || [];
+    const models = data.topModels || [];
+
+    // 1. Opening Trend
+    if (chartOpening) { chartOpening.destroy(); chartOpening = null; }
+    toggleEmptyChart('openingTrendChart', 'openingTrendEmpty', opening.length > 0);
+    if (opening.length > 0) {
+      chartOpening = new Chart(document.getElementById('openingTrendChart').getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: opening.map(r => r.dt),
+          datasets: [{
+            label: '개통 건수',
+            data: opening.map(r => r.cnt),
+            borderColor: '#0d6efd',
+            backgroundColor: 'rgba(13, 110, 253, 0.12)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
         }
-      }
+      });
     }
+
+    // 2. Messaging Trend
+    if (chartMessaging) { chartMessaging.destroy(); chartMessaging = null; }
+    toggleEmptyChart('messagingTrendChart', 'messagingTrendEmpty', messaging.length > 0);
+    if (messaging.length > 0) {
+      chartMessaging = new Chart(document.getElementById('messagingTrendChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: messaging.map(r => r.dt),
+          datasets: [
+            { label: '알림톡', data: messaging.map(r => r.alimtalkCnt), backgroundColor: '#ffc107', stack: 'ch' },
+            { label: '문자(SMS/LMS)', data: messaging.map(r => r.smsCnt), backgroundColor: '#0d6efd', stack: 'ch' }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
+        }
+      });
+    }
+
+    // 3. App Activity Trend
+    if (chartAppActivity) { chartAppActivity.destroy(); chartAppActivity = null; }
+    toggleEmptyChart('appActivityChart', 'appActivityEmpty', appTrend.length > 0);
+    if (appTrend.length > 0) {
+      chartAppActivity = new Chart(document.getElementById('appActivityChart').getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: appTrend.map(r => r.dt.slice(5)),
+          datasets: [
+            { label: '접속자(최근)', data: appTrend.map(r => r.activeCnt), borderColor: '#198754', backgroundColor: 'rgba(25, 135, 84, 0.1)', fill: true, tension: 0.3 },
+            { label: '신규가입', data: appTrend.map(r => r.joinCnt), borderColor: '#0dcaf0', tension: 0.3 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+
+    // 4. Top Models
+    if (chartTopModels) { chartTopModels.destroy(); chartTopModels = null; }
+    toggleEmptyChart('topModelsChart', 'topModelsEmpty', models.length > 0);
+    if (models.length > 0) {
+      chartTopModels = new Chart(document.getElementById('topModelsChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: models.map(m => m.name.length > 14 ? m.name.slice(0, 14) + '..' : m.name),
+          datasets: [{
+            label: '개통 건수',
+            data: models.map(m => m.cnt),
+            backgroundColor: '#4e73df',
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true } }
+        }
+      });
+    }
+
+    renderDemoDoughnut();
+  }
+
+  function renderDemoDoughnut() {
+    const src = currentDemoMode === 'age' ? (currentDashData.ageGroups || []) : (currentDashData.joinTypes || []);
+    if (chartDemo) { chartDemo.destroy(); chartDemo = null; }
+    toggleEmptyChart('demoDoughnutChart', 'demoDoughnutEmpty', src.length > 0);
+    if (src.length === 0) return;
+    chartDemo = new Chart(document.getElementById('demoDoughnutChart').getContext('2d'), {
+      type: 'doughnut',
+      data: {
+        labels: src.map(x => x.name),
+        datasets: [{
+          data: src.map(x => x.cnt),
+          backgroundColor: ['#0d6efd', '#198754', '#ffc107', '#0dcaf0', '#6f42c1', '#fd7e14', '#6c757d']
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+        cutout: '60%'
+      }
+    });
+  }
+
+  function switchDemoChart(mode) {
+    currentDemoMode = mode;
+    document.getElementById('btnDemoJoin').className = mode === 'join' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-secondary';
+    document.getElementById('btnDemoAge').className = mode === 'age' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline-secondary';
+    renderDemoDoughnut();
+  }
+
+  function updateDashboardKpisAndTables(d) {
+    const act = d.activations || {};
+    const app = d.appUsers || {};
+    const msg = d.messaging || {};
+    const sched = d.schedules || {};
+    const fmt = n => Number(n || 0).toLocaleString();
+
+    document.getElementById('kpiActPeriod').textContent = fmt(act.periodCount);
+    document.getElementById('kpiActTotal').textContent = fmt(act.totalCount);
+    document.getElementById('kpiActOver183').textContent = fmt(act.over183Count);
+    document.getElementById('kpiActExpiring30').textContent = fmt(act.expiring30Count);
+    document.getElementById('badgeAvgPrincipal').textContent = `평균 할부원금: ${fmt(act.avgPrincipal)}원`;
+
+    document.getElementById('kpiAppMonthActive').textContent = fmt(app.thisMonthActiveCount);
+    document.getElementById('kpiAppTodayActive').textContent = fmt(app.todayActiveCount);
+    document.getElementById('kpiAppJoinBar').style.width = `${app.joinRate || 0}%`;
+    document.getElementById('kpiAppJoinRate').textContent = `${app.joinRate || 0}%`;
+    document.getElementById('kpiAppJoined').textContent = fmt(app.joinedUsers);
+    document.getElementById('kpiAppDormant').textContent = fmt(app.dormant30Count);
+    document.getElementById('kpiAppPoints').textContent = fmt(app.totalPoints);
+    document.getElementById('badgeAppMonthJoin').textContent = `이달 가입 +${fmt(app.thisMonthNewJoinCount)}명`;
+
+    document.getElementById('kpiMsgTotal').textContent = fmt(msg.periodTotal);
+    document.getElementById('kpiMsgRate').textContent = `${msg.successRate || 0}%`;
+    document.getElementById('kpiMsgKat').textContent = fmt(msg.alimtalkCount);
+    document.getElementById('kpiMsgSms').textContent = fmt(msg.smsCount);
+    document.getElementById('kpiMsgBatch').textContent = fmt(msg.batchCount);
+    document.getElementById('badgeMsgTestCount').textContent = `테스트 제외 (${fmt(msg.testCount)}건)`;
+
+    document.getElementById('kpiSchedTotal').textContent = fmt(sched.totalActiveCount);
+    document.getElementById('kpiSchedKat').textContent = fmt(sched.activeAlimtalkCount);
+    document.getElementById('kpiSchedSms').textContent = fmt(sched.activeSmsCount);
+
+    if (d.range && !d.range.isAll) {
+      document.getElementById('dashStartDate').value = d.range.start || '';
+      document.getElementById('dashEndDate').value = d.range.end || '';
+    }
+
+    const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const sellerBody = document.getElementById('sellerRankingBody');
+    if (sellerBody) {
+      const list = d.sellerRanking || [];
+      sellerBody.innerHTML = list.length === 0
+        ? '<tr><td colspan="4" class="text-center py-4 text-muted">조회된 판매처 개통 데이터가 없습니다.</td></tr>'
+        : list.map((s, idx) => `
+          <tr>
+            <td class="text-center fw-bold text-secondary">${idx + 1}</td>
+            <td class="fw-semibold text-dark">${esc(s.seller_nm)}</td>
+            <td class="text-end font-monospace">${fmt(s.cnt)}건</td>
+            <td class="text-end font-monospace pe-3">${fmt(s.total_principal)}원</td>
+          </tr>
+        `).join('');
+    }
+
+    const batchBody = document.getElementById('recentBatchesBody');
+    if (batchBody) {
+      const batches = d.recentBatches || [];
+      batchBody.innerHTML = batches.length === 0
+        ? '<tr><td colspan="5" class="text-center py-4 text-muted">최근 배치 스케줄 실행 이력이 없습니다.</td></tr>'
+        : batches.map(b => `
+          <tr>
+            <td class="text-center"><span class="badge ${b.channel_type === 'ALIMTALK' ? 'bg-warning text-dark' : 'bg-primary-subtle text-primary'}">${b.channel_type === 'ALIMTALK' ? '알림톡' : esc(b.channel_type)}</span></td>
+            <td class="text-truncate" style="max-width: 180px;">${esc(b.template_name || '-')}</td>
+            <td class="text-center font-monospace">${b.success_count} / ${b.target_count}</td>
+            <td class="text-center"><span class="badge ${b.status === 'SUCCESS' ? 'bg-success-subtle text-success' : (b.status === 'EMPTY' ? 'bg-light text-secondary border' : 'bg-danger-subtle text-danger')}">${esc(b.status)}</span></td>
+            <td class="text-end font-monospace text-muted pe-3">${esc(b.executed_at || '-')}</td>
+          </tr>
+        `).join('');
+    }
+  }
+
+  function changeDashboardPeriod(period) {
+    currentDashPeriod = period;
+    const map = { '7d': 0, '30d': 1, 'month': 2, '90d': 3, 'all': 4 };
+    const btns = document.querySelectorAll('#dashPeriodBtnGroup button');
+    btns.forEach((b, idx) => {
+      b.className = map[period] === idx ? 'btn btn-primary' : 'btn btn-outline-secondary';
+    });
+    reloadDashboardStats();
+  }
+
+  async function reloadDashboardStats() {
+    const startDate = document.getElementById('dashStartDate')?.value || '';
+    const endDate = document.getElementById('dashEndDate')?.value || '';
+    const excludeTest = document.getElementById('chkExcludeTest')?.checked ? 'Y' : 'N';
+    const url = `/api/dashboard/stats?period=${encodeURIComponent(currentDashPeriod)}&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}&excludeTest=${excludeTest}`;
+    try {
+      const res = await fetch(url);
+      const json = await res.json();
+      if (json.success && json.data) {
+        updateDashboardKpisAndTables(json.data);
+        renderAllDashboardCharts(json.data);
+      }
+    } catch (err) {
+      console.error('reloadDashboardStats error:', err);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    renderAllDashboardCharts(currentDashData);
   });
 </script>
 
 <%- include('partials/footer') %>
-

@@ -25,7 +25,8 @@
                (activeMenu === 'system-configs' && c.menu_url === '/system/configs') ||
                (activeMenu === 'notification-sms' && c.menu_url === '/notifications/sms') ||
                (activeMenu === 'notification-alimtalk' && c.menu_url === '/notifications/alimtalk') ||
-               (activeMenu === 'notification-history' && c.menu_url === '/notifications/history')
+               (activeMenu === 'notification-history' && c.menu_url === '/notifications/history') ||
+               (activeMenu === 'notification-test-accounts' && c.menu_url === '/notifications/test-accounts')
              ))); %>
           <% const isGroupActive = isRootActive || isChildActive; %>
 
@@ -57,7 +58,8 @@
                            (activeMenu === 'system-configs' && sub.menu_url === '/system/configs') ||
                            (activeMenu === 'notification-sms' && sub.menu_url === '/notifications/sms') ||
                            (activeMenu === 'notification-alimtalk' && sub.menu_url === '/notifications/alimtalk') ||
-                           (activeMenu === 'notification-history' && sub.menu_url === '/notifications/history')
+                           (activeMenu === 'notification-history' && sub.menu_url === '/notifications/history') ||
+                           (activeMenu === 'notification-test-accounts' && sub.menu_url === '/notifications/test-accounts')
                          )); %>
                       <% const isSubGroupActive = isSubActive || (hasSubChildren && sub.children.some(leaf => typeof activeMenu !== 'undefined' && (leaf.menu_url === '/' + activeMenu))); %>
                       <% const isSubUnimplemented = sub.is_unimplemented === 'Y'; %>
@@ -72,6 +74,9 @@
                              aria-expanded="<%= isSubGroupActive ? 'true' : 'false' %>">
                             <i class="bi <%= sub.menu_icon || 'bi-folder2' %>" style="font-size: 0.85rem;"></i>
                             <span><%= sub.menu_name %></span>
+                            <% if (sub.access_password && String(sub.access_password).trim() !== '') { %>
+                              <i class="bi bi-lock-fill text-warning ms-1" style="font-size: 0.72rem;" title="접근 비밀번호 설정됨"></i>
+                            <% } %>
                             <% if (isSubUnimplemented) { %>
                               <span class="unimplemented-badge ms-auto">미구현</span>
                             <% } %>
@@ -108,6 +113,9 @@
                              <% if (isSubUnimplemented) { %>data-bs-toggle="tooltip" data-bs-placement="right" title="기능 준비 중 (미구현)"<% } %>>
                             <i class="bi <%= sub.menu_icon || 'bi-dot' %>" style="font-size: 0.8rem;"></i>
                             <span><%= sub.menu_name %></span>
+                            <% if (sub.access_password && String(sub.access_password).trim() !== '') { %>
+                              <i class="bi bi-lock-fill text-warning ms-1" style="font-size: 0.72rem;" title="접근 비밀번호 설정됨"></i>
+                            <% } %>
                             <% if (isSubUnimplemented) { %>
                               <span class="unimplemented-badge ms-auto">미구현</span>
                             <% } %>
@@ -128,6 +136,9 @@
                  <% if (isSingleUnimplemented) { %>data-bs-toggle="tooltip" data-bs-placement="right" title="기능 준비 중 (미구현)"<% } %>>
                 <i class="bi <%= root.menu_icon || 'bi-circle' %>"></i>
                 <span><%= root.menu_name %></span>
+                <% if (root.access_password && String(root.access_password).trim() !== '') { %>
+                  <i class="bi bi-lock-fill ms-auto <%= isRootActive ? 'text-white' : 'text-warning' %>" style="font-size: 0.78rem;" title="접근 비밀번호 설정됨"></i>
+                <% } %>
                 <% if (isSingleUnimplemented) { %>
                   <span class="unimplemented-badge ms-auto">미구현</span>
                 <% } %>

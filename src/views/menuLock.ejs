@@ -1,0 +1,79 @@
+<%- include('partials/header') %>
+<%- include('partials/sidebar') %>
+
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+  <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-2 mb-4 border-bottom">
+    <div>
+      <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+        <i class="bi bi-shield-lock-fill text-warning"></i>
+        <span><%= (typeof lockedMenu !== 'undefined' && lockedMenu && lockedMenu.menu_name) ? lockedMenu.menu_name : '접근 제한 페이지' %></span>
+      </h1>
+      <p class="text-muted small mb-0">접근 비밀번호가 설정된 화면입니다. 비밀번호 입력 후 이용할 수 있습니다.</p>
+    </div>
+  </div>
+
+  <div class="row justify-content-center py-5">
+    <div class="col-md-6 col-lg-5">
+      <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-body p-4 p-md-5 text-center">
+          <div class="rounded-circle bg-warning-subtle text-warning-emphasis d-inline-flex align-items-center justify-content-center mb-3" style="width: 64px; height: 64px;">
+            <i class="bi bi-lock-fill fs-2"></i>
+          </div>
+          <h4 class="fw-bold mb-2">접근 비밀번호 확인</h4>
+          <p class="text-muted small mb-4">
+            <strong><%= (typeof lockedMenu !== 'undefined' && lockedMenu && lockedMenu.menu_name) ? lockedMenu.menu_name : '이 페이지' %></strong> 화면은 비밀번호가 설정되어 있습니다.<br>
+            비밀번호를 입력하면 30분 동안 해당 화면을 이용할 수 있습니다.
+          </p>
+          <form id="formMenuPasswordCheck" onsubmit="submitMenuPasswordCheck(event)" class="text-start">
+            <input type="hidden" id="lockedMenuIdInput" value="<%= (typeof lockedMenu !== 'undefined' && lockedMenu) ? lockedMenu.menu_id : '' %>">
+            <label class="form-label small fw-semibold text-secondary">비밀번호</label>
+            <div class="input-group mb-2">
+              <span class="input-group-text bg-white"><i class="bi bi-key"></i></span>
+              <input type="password" class="form-control" id="lockedMenuPasswordInput" placeholder="메뉴 비밀번호 입력" autocomplete="current-password" autofocus required>
+              <button type="submit" class="btn btn-primary fw-semibold px-3" id="btnVerifyMenuPw">확인</button>
+            </div>
+            <div id="lockedMenuPwError" class="text-danger small d-none mt-1"></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  async function submitMenuPasswordCheck(e) {
+    e.preventDefault();
+    const menuId = document.getElementById('lockedMenuIdInput')?.value;
+    const pwInput = document.getElementById('lockedMenuPasswordInput');
+    const errEl = document.getElementById('lockedMenuPwError');
+    const btn = document.getElementById('btnVerifyMenuPw');
+    if (errEl) errEl.classList.add('d-none');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await fetch('/api/system/menus/verify-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ menu_id: menuId, password: pwInput ? pwInput.value : '' })
+      });
+      const data = await res.json();
+      if (data.success) {
+        location.reload();
+      } else {
+        if (errEl) {
+          errEl.textContent = data.message || '비밀번호가 일치하지 않습니다.';
+          errEl.classList.remove('d-none');
+        }
+        if (pwInput) { pwInput.value = ''; pwInput.focus(); }
+      }
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = '요청 중 오류가 발생했습니다: ' + err.message;
+        errEl.classList.remove('d-none');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+</script>
+
+<%- include('partials/footer') %>

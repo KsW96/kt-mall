@@ -1,0 +1,225 @@
+<%- include('partials/header') %>
+<%- include('partials/sidebar') %>
+
+<main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+  <div class="d-flex justify-content-between flex-wrap align-items-center pb-2 mb-4 border-bottom gap-2">
+    <div>
+      <h1 class="h3 fw-bold mb-1 d-flex align-items-center gap-2">
+        <i class="bi bi-person-check-fill text-primary"></i>
+        <span>테스트 계정 등록</span>
+      </h1>
+      <p class="text-muted small mb-0">
+        개통 고객 데이터 규격(`activation_log` + `app_user`)으로 테스트 전용 계정을 임의 추가·관리합니다.
+      </p>
+    </div>
+    <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-2 px-3 fs-6 font-monospace">
+      등록된 테스트 계정: <%= (testAccounts || []).length %>명
+    </span>
+  </div>
+
+  <div class="alert alert-info border-0 shadow-xs py-2.5 px-3 mb-4 small d-flex align-items-center gap-2">
+    <i class="bi bi-shield-check fs-5 text-primary"></i>
+    <div>
+      이 화면에서 등록한 계정은 <strong>테스트 전용으로 분리 저장</strong>되어 <strong>실제 운영 개통 고객과 완전히 분리</strong>됩니다.
+      개통일자를 과거 날짜(예: 183일 전, 551일 전)로 지정해 조건별 테스트를 진행할 수 있습니다.
+    </div>
+  </div>
+
+  <div class="row g-4 align-items-stretch">
+    <!-- 좌측: 테스트 계정 추가 폼 -->
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm rounded-3 h-100">
+        <div class="card-header bg-white border-bottom py-3 px-4">
+          <h6 class="fw-bold mb-0"><i class="bi bi-person-plus-fill text-primary me-2"></i>테스트 계정 추가</h6>
+        </div>
+        <div class="card-body p-4">
+          <form id="testAccountForm" onsubmit="submitTestAccount(event)">
+            <div class="mb-3">
+              <label class="form-label small fw-bold text-secondary mb-1">고객명 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control form-control-sm" id="taCustNm" placeholder="예: 홍길동 (테스트)" required>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small fw-bold text-secondary mb-1">개통번호 <span class="text-danger">*</span></label>
+              <input type="text" class="form-control form-control-sm font-monospace" id="taPhoneNum" placeholder="예: 010-****-****" data-format="phone" required>
+            </div>
+
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label small fw-bold text-secondary mb-0">개통일자</label>
+                <div class="btn-group btn-group-sm" role="group">
+                  <button type="button" class="btn btn-outline-secondary py-0 px-1.5" style="font-size: 0.7rem;" onclick="setTaOpeningDaysAgo(0)">오늘</button>
+                  <button type="button" class="btn btn-outline-secondary py-0 px-1.5" style="font-size: 0.7rem;" onclick="setTaOpeningDaysAgo(3)">D+3</button>
+                  <button type="button" class="btn btn-outline-secondary py-0 px-1.5" style="font-size: 0.7rem;" onclick="setTaOpeningDaysAgo(183)">D+183</button>
+                  <button type="button" class="btn btn-outline-secondary py-0 px-1.5" style="font-size: 0.7rem;" onclick="setTaOpeningDaysAgo(551)">D+551</button>
+                </div>
+              </div>
+              <input type="date" class="form-control form-control-sm font-monospace" id="taOpeningDt" required>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label small fw-bold text-secondary mb-1">단말기명</label>
+                <input type="text" class="form-control form-control-sm" id="taModelNm" value="갤럭시 S25 Ultra">
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-bold text-secondary mb-1">요금제</label>
+                <input type="text" class="form-control form-control-sm" id="taPlanNm" value="5G 프리미엄">
+              </div>
+            </div>
+
+            <div class="row g-2 mb-4">
+              <div class="col-6">
+                <label class="form-label small fw-bold text-secondary mb-1">할부원금 (원)</label>
+                <input type="number" class="form-control form-control-sm font-monospace text-end" id="taPrincipal" value="850000" min="0">
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-bold text-secondary mb-1">어플 가입여부</label>
+                <select class="form-select form-select-sm" id="taAppJoinYn">
+                  <option value="N">미가입 (N)</option>
+                  <option value="Y">어플 가입 (Y)</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 fw-semibold py-2" id="btnSaveTestAccount">
+              <i class="bi bi-plus-circle-fill me-1"></i>테스트 계정 추가
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- 우측: 등록된 테스트 계정 목록 -->
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm rounded-3 h-100">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0"><i class="bi bi-people-fill text-primary me-2"></i>등록된 테스트 계정 목록</h6>
+          <span class="badge bg-light text-secondary border">테스트 전용</span>
+        </div>
+        <div class="card-body p-0 d-flex flex-column">
+          <div class="table-responsive flex-grow-1" style="min-height: 0;">
+            <table class="table table-sm table-hover align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th class="ps-3">고객명</th>
+                  <th>개통번호</th>
+                  <th>개통일자</th>
+                  <th class="text-center">경과일</th>
+                  <th>단말기 / 요금제</th>
+                  <th class="text-end">할부원금</th>
+                  <th class="text-center">어플</th>
+                  <th class="text-center pe-3" style="width: 75px;">관리</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (testAccounts && testAccounts.length > 0) { %>
+                  <% testAccounts.forEach(a => { %>
+                    <tr>
+                      <td class="ps-3 fw-semibold text-dark text-nowrap"><%= a.cust_nm %></td>
+                      <td class="font-monospace text-secondary text-nowrap"><%= a.phone_num %></td>
+                      <td class="font-monospace text-nowrap"><%= a.opening_dt || '-' %></td>
+                      <td class="text-center text-nowrap">
+                        <span class="badge bg-light text-dark border font-monospace">D+<%= a.elapsed_days || 0 %>일</span>
+                      </td>
+                      <td>
+                        <div class="text-dark fw-medium"><%= a.model_nm || '-' %></div>
+                        <div class="text-muted" style="font-size: 0.72rem;"><%= a.plan_nm || '-' %></div>
+                      </td>
+                      <td class="text-end font-monospace text-nowrap"><%= Number(a.installment_principal || 0).toLocaleString() %>원</td>
+                      <td class="text-center text-nowrap">
+                        <span class="badge <%= a.app_join_yn === 'Y' ? 'bg-primary-subtle text-primary' : 'bg-secondary-subtle text-secondary' %>">
+                          <%= a.app_join_yn === 'Y' ? '가입' : '미가입' %>
+                        </span>
+                      </td>
+                      <td class="text-center pe-3 text-nowrap">
+                        <button type="button" class="btn btn-xs btn-outline-danger py-0.5 px-2" onclick="deleteTestAccount(<%= a.id %>, '<%= a.cust_nm %>')">
+                          삭제
+                        </button>
+                      </td>
+                    </tr>
+                  <% }) %>
+                <% } else { %>
+                  <tr>
+                    <td colspan="8" class="text-center py-5 text-muted">
+                      등록된 테스트 계정이 없습니다. 좌측 폼에서 테스트 계정을 추가해 주세요.
+                    </td>
+                  </tr>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  function setTaOpeningDaysAgo(daysAgo) {
+    const d = new Date();
+    d.setDate(d.getDate() - Number(daysAgo || 0));
+    const fmt = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const el = document.getElementById('taOpeningDt');
+    if (el) el.value = fmt;
+  }
+
+  async function submitTestAccount(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSaveTestAccount');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/notifications/test-accounts/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cust_nm: document.getElementById('taCustNm').value.trim(),
+          phone_num: document.getElementById('taPhoneNum').value.trim(),
+          opening_dt: document.getElementById('taOpeningDt').value,
+          model_nm: document.getElementById('taModelNm').value.trim(),
+          plan_nm: document.getElementById('taPlanNm').value.trim(),
+          installment_principal: document.getElementById('taPrincipal').value,
+          app_join_yn: document.getElementById('taAppJoinYn').value
+        })
+      });
+      const data = await res.json();
+      if (!data.success) {
+        alert(data.message || '테스트 계정 등록에 실패했습니다.');
+        return;
+      }
+      location.reload();
+    } catch (err) {
+      alert('테스트 계정 등록 중 오류가 발생했습니다.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function deleteTestAccount(id, name) {
+    const ok = await appConfirm({
+      title: '테스트 계정 삭제 확인',
+      subtitle: name,
+      message: `[${name}] 테스트 계정을 삭제하시겠습니까?\n연결된 테스트 개통 이력 및 회원 정보가 함께 정리됩니다.`,
+      variant: 'danger',
+      confirmText: '삭제하기'
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/notifications/test-accounts/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!data.success) {
+        alert(data.message || '삭제에 실패했습니다.');
+        return;
+      }
+      location.reload();
+    } catch (err) {
+      alert('삭제 요청 중 오류가 발생했습니다.');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setTaOpeningDaysAgo(0);
+  });
+</script>
+
+<%- include('partials/footer') %>

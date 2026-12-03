@@ -144,9 +144,8 @@ async function initSchema(dbPool) {
   try {
     const [actTestCol] = await dbPool.query("SHOW COLUMNS FROM activation_log LIKE 'test_yn'");
     if (actTestCol.length === 0) {
-      await dbPool.query("ALTER TABLE activation_log ADD COLUMN test_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '테스트 더미 여부 (Y/N)'");
+      await dbPool.query("ALTER TABLE activation_log ADD COLUMN test_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '테스트 계정 여부 (Y/N)'");
       await dbPool.query("CREATE INDEX idx_activation_test_yn ON activation_log (test_yn)");
-      await dbPool.query("UPDATE activation_log SET test_yn = 'Y' WHERE mgmt_cd LIKE 'TEST-%' OR cust_nm LIKE '%더미%' OR phone_num = '010-6656-3795'");
     }
   } catch (e) {
     // 무시
@@ -154,9 +153,8 @@ async function initSchema(dbPool) {
   try {
     const [userTestCol] = await dbPool.query("SHOW COLUMNS FROM app_user LIKE 'test_yn'");
     if (userTestCol.length === 0) {
-      await dbPool.query("ALTER TABLE app_user ADD COLUMN test_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '테스트 더미 여부 (Y/N)'");
+      await dbPool.query("ALTER TABLE app_user ADD COLUMN test_yn CHAR(1) NOT NULL DEFAULT 'N' COMMENT '테스트 계정 여부 (Y/N)'");
       await dbPool.query("CREATE INDEX idx_app_user_test_yn ON app_user (test_yn)");
-      await dbPool.query("UPDATE app_user SET test_yn = 'Y' WHERE nm LIKE '%더미%' OR phone = '010-6656-3795'");
     }
   } catch (e) {
     // 무시
@@ -235,6 +233,13 @@ async function initSchema(dbPool) {
   // 6-1. sys_menu 미구현 뱃지 표시(is_unimplemented) 컬럼 안전 마이그레이션
   try {
     await dbPool.query("ALTER TABLE sys_menu ADD COLUMN is_unimplemented CHAR(1) NOT NULL DEFAULT 'N' COMMENT '미구현 메뉴 표시 여부 (Y/N)'");
+  } catch (e) {
+    // 이미 컬럼이 존재하는 경우 무시
+  }
+
+  // 6-2. sys_menu 메뉴별 접근 비밀번호(access_password) 컬럼 안전 마이그레이션
+  try {
+    await dbPool.query("ALTER TABLE sys_menu ADD COLUMN access_password VARCHAR(100) DEFAULT NULL COMMENT '메뉴별 접근 비밀번호 (NULL/빈값 시 잠금 미적용)'");
   } catch (e) {
     // 이미 컬럼이 존재하는 경우 무시
   }

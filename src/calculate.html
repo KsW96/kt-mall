@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>통신비 통합 계산기</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+
+        /* 최상단 메인 탭 스타일 */
+        .main-tab-nav {
+            display: flex;
+            flex-wrap: wrap;
+            border-bottom: 3px solid #0056b3;
+            margin-bottom: 25px;
+            gap: 4px;
+        }
+        .main-tab-btn {
+            padding: 14px 20px;
+            font-size: 15px;
+            font-weight: bold;
+            background: #e9ecef;
+            color: #495057;
+            border: none;
+            border-top-left-radius: 8px;
+            border-top-right-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .main-tab-btn.active {
+            background: #0056b3;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+
+        /* 헤더 및 섹션 */
+        h1 {
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 25px;
+            color: #2c3e50;
+        }
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+            margin-bottom: 12px;
+            padding-bottom: 5px;
+            border-bottom: 2px solid #e9ecef;
+        }
+        .section-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #0056b3;
+        }
+        .reset-btn {
+            background: #f8f9fa;
+            border: 1px solid #ced4da;
+            color: #6c757d;
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .reset-btn:hover {
+            background: #e2e6ea;
+            color: #333;
+        }
+
+        .input-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px 20px;
+        }
+        .input-group {
+            display: flex;
+            align-items: center;
+        }
+        .input-group label {
+            width: 170px;
+            font-weight: 600;
+            color: #555;
+            font-size: 14px;
+        }
+        .input-group input[type="text"],
+        .input-group input[type="number"],
+        .input-group input[type="date"],
+        .input-group select {
+            flex: 1;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 15px;
+            background-color: #fff;
+        }
+        .input-group input:read-only,
+        .input-group input:disabled {
+            background-color: #e9ecef;
+            color: #6c757d;
+            cursor: not-allowed;
+        }
+
+        /* 토글 스위치 */
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background-color: #f8f9fa;
+            padding: 12px 15px;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+            margin: 15px 0 10px 0;
+        }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 48px;
+            height: 24px;
+        }
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ccc;
+            transition: .3s;
+            border-radius: 24px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: #28a745;
+        }
+        input:checked + .slider:before {
+            transform: translateX(24px);
+        }
+
+        .change-plan-box {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px dashed #ced4da;
+            margin-bottom: 15px;
+        }
+        .change-plan-box.disabled {
+            display: none;
+        }
+
+        /* 알림 */
+        .btn-wrapper {
+            position: relative;
+            margin-top: 15px;
+        }
+        .recalc-notice {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        .recalc-notice.show {
+            display: flex;
+        }
+        .refresh-icon {
+            display: inline-block;
+            font-size: 16px;
+            animation: spinPulse 2s infinite linear;
+        }
+        @keyframes spinPulse {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 결과 카드 */
+        .result-container {
+            margin-top: 20px;
+        }
+        .comparison-cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+        .card {
+            background: #fff;
+            border: 2px solid #dee2e6;
+            border-radius: 10px;
+            padding: 20px;
+            position: relative;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .card:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+            transform: translateY(-2px);
+        }
+        .card.recommended {
+            border-color: #28a745;
+            background-color: #f8fff9;
+        }
+        .card.active-selected {
+            border-color: #0056b3;
+            box-shadow: 0 0 0 3px rgba(0,86,179,0.2);
+        }
+        .badge {
+            position: absolute;
+            top: -12px;
+            right: 15px;
+            background: #28a745;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .card h3 {
+            margin-top: 0;
+            font-size: 18px;
+            color: #2c3e50;
+            border-bottom: 2px solid #f0f2f5;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .card-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: #555;
+        }
+        .card-row.blue-text {
+            color: #0056b3;
+            font-weight: 600;
+        }
+        /* 포커싱 하이라이트 박스 스타일 */
+        .card-row.highlight-box {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #e8f4f8;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 15px;
+            font-weight: bold;
+            color: #0056b3;
+            margin-top: 8px;
+            margin-bottom: 8px;
+        }
+
+        /* 테이블 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: right;
+            table-layout: fixed;
+        }
+        th, td {
+            border: 1px solid #dee2e6;
+            padding: 9px 6px;
+        }
+        th {
+            background-color: #f1f3f5;
+            color: #495057;
+            text-align: center;
+            font-weight: 600;
+        }
+        td:first-child {
+            text-align: center;
+            font-weight: bold;
+        }
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        .sub-col {
+            background-color: #fdfdfe;
+            color: #495057;
+        }
+        .highlight-col {
+            background-color: #e8f4f8;
+            font-weight: bold;
+            color: #0056b3;
+        }
+
+        /* 기변 날짜 및 나이 계산 카드 스타일 */
+        .date-result-card {
+            background: #ffffff;
+            border: 2px solid #0056b3;
+            border-radius: 10px;
+            padding: 24px;
+            margin-top: 20px;
+            box-shadow: 0 4px 12px rgba(0,86,179,0.08);
+        }
+        .date-result-target {
+            font-size: 28px;
+            font-weight: bold;
+            color: #0056b3;
+            text-align: center;
+            margin: 15px 0;
+        }
+        .date-badge {
+            display: inline-block;
+            background: #e8f4f8;
+            color: #0056b3;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+        .date-info-desc {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 14px;
+            font-size: 13px;
+            color: #495057;
+            line-height: 1.6;
+        }
+
+        /* 나이 계산기 전용 카드 그리드 */
+        .age-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin: 20px 0;
+        }
+        .age-box {
+            background: #f8f9fa;
+            border: 2px solid #dee2e6;
+            border-radius: 10px;
+            padding: 20px 15px;
+            text-align: center;
+        }
+        .age-box.primary {
+            background: #e8f4f8;
+            border-color: #0056b3;
+        }
+        .age-box-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 8px;
+        }
+        .age-box.primary .age-box-label {
+            color: #0056b3;
+        }
+        .age-box-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 6px;
+        }
+        .age-box.primary .age-box-value {
+            color: #0056b3;
+        }
+        .age-box-sub {
+            font-size: 12px;
+            color: #6c757d;
+        }
+        .age-error {
+            color: #dc3545;
+            font-size: 13px;
+            font-weight: 600;
+            margin-top: 8px;
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .input-grid,
+            .comparison-cards,
+            .age-cards-grid {
+                grid-template-columns: 1fr;
+            }
+            .input-group label {
+                width: 130px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 최상단 메인 탭 메뉴 -->
+    <div class="main-tab-nav">
+        <button class="main-tab-btn active" onclick="switchMainTab('simpleCalc')">📱 심플/요할 계산기</button>
+        <button class="main-tab-btn" onclick="switchMainTab('principalCalc')">💳 할부원금 계산기</button>
+        <button class="main-tab-btn" onclick="switchMainTab('dateCalc')">📅 개통가능 일자 계산기</button>
+        <button class="main-tab-btn" onclick="switchMainTab('ageCalc')">🎂 나이 계산기</button>
+    </div>
+
+    <!-- 탭 1: 심플/요할 계산기 -->
+    <div id="simpleCalc" class="tab-content active">
+        <h1>📱 KT 단말할인 vs 선택약정 비교 계산기</h1>
+
+        <div class="section-header">
+            <span class="section-title">1. 단말기 조건</span>
+            <button class="reset-btn" onclick="resetSimpleTab()">초기화 (할부 24개월/나머지 0) ↺</button>
+        </div>
+        <div class="input-grid">
+            <div class="input-group">
+                <label for="price">단말기 출고가 (원)</label>
+                <input type="text" id="price" value="1,900,000" inputmode="numeric">
+            </div>
+            <div class="input-group">
+                <label for="subsidy">공시지원금 (원)</label>
+                <input type="text" id="subsidy" value="350,000" inputmode="numeric">
+            </div>
+            <div class="input-group">
+                <label for="addSubsidy">추가지원금 (원)</label>
+                <input type="text" id="addSubsidy" value="0" inputmode="numeric" placeholder="0">
+            </div>
+            <div class="input-group">
+                <label for="months">할부 개월수</label>
+                <div style="display: flex; gap: 6px; flex: 1;">
+                    <select id="months" onchange="onMonthsSelectChange('months', 'monthsCustom', toggleRateVisibility);" style="flex: 1;">
+                        <option value="12">12개월 할부</option>
+                        <option value="24" selected>24개월 할부</option>
+                        <option value="30">30개월 할부</option>
+                        <option value="36">36개월 할부</option>
+                        <option value="48">48개월 할부</option>
+                        <option value="0">일시불 (0개월)</option>
+                        <option value="CUSTOM">직접 입력</option>
+                    </select>
+                    <input type="number" id="monthsCustom" min="0" max="120" value="24" placeholder="개월" oninput="toggleRateVisibility();" style="display: none; max-width: 100px;">
+                </div>
+            </div>
+            <div class="input-group">
+                <label for="rate">연 이자율 (%)</label>
+                <input type="number" step="0.1" id="rate" value="5.9" readonly>
+            </div>
+        </div>
+
+        <div class="section-title" style="margin-top: 20px; border-bottom: 2px solid #e9ecef; padding-bottom: 5px;">2. 요금제 조건</div>
+        <div class="input-grid" style="margin-top: 12px;">
+            <div class="input-group">
+                <label for="initialPlan">초기 요금제 월정액</label>
+                <input type="text" id="initialPlan" value="90,000" inputmode="numeric">
+            </div>
+            <div class="input-group">
+                <label for="minMonths">최소 유지 기간</label>
+                <input type="text" id="minMonths" value="6개월 유지 (183일)" readonly>
+            </div>
+        </div>
+
+        <div class="toggle-container">
+            <div>
+                <strong style="font-size: 14px; color: #333;">7개월차부터 요금제 변경하기</strong>
+                <div style="font-size: 12px; color: #6c757d; margin-top: 2px;">OFF 설정 시 전체 기간 동안 초기 요금제가 유지됩니다.</div>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="toggleChange" onchange="togglePlanChange(); handleInputChanged('simple');">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <div id="changePlanBox" class="change-plan-box disabled">
+            <div class="input-group" style="margin-bottom: 0;">
+                <label for="lowerPlan">변경할 요금제 (7개월차~)</label>
+                <input type="text" id="lowerPlan" value="50,000" inputmode="numeric">
+            </div>
+        </div>
+
+        <div class="btn-wrapper">
+            <div id="recalcNoticeSimple" class="recalc-notice">
+                <span class="refresh-icon">🔄</span> 입력 조건이 변경되어 자동 계산되었습니다.
+            </div>
+        </div>
+
+        <!-- 결과 영역 -->
+        <div id="resultContainer" class="result-container">
+            <div class="comparison-cards">
+                <!-- 공시지원금 카드 -->
+                <div class="card" id="cardGongsi" onclick="selectCardType('gongsi')">
+                    <div class="badge" id="badgeGongsi" style="display:none;">추천 👍</div>
+                    <h3>🎁 단말할인 (공시지원금)</h3>
+                    <div class="card-row"><span>출고가</span><span id="gPrice">0 원</span></div>
+                    <div class="card-row"><span>총 지원금 (공시+KT몰지원금)</span><span id="gSubsidy" style="color:#dc3545;">-0 원</span></div>
+                    <div class="card-row highlight-box"><span>최종 할부원금</span><span id="gPrincipal">0 원</span></div>
+                    <div class="card-row"><span>총 할부이자 (연 5.9%)</span><span id="gInterest">0 원</span></div>
+                    <div class="card-row"><span id="gInstallmentLabel">총 납부할 할부금 (원금+이자)</span><span id="gTotalInstallment">0 원</span></div>
+                    <div class="card-row"><span id="gPlanLabel">24개월 통신비</span><span id="gPlanTotal">0 원</span></div>
+                    <div class="card-row blue-text"><span>월 할부금</span><span id="gMonthlyDevice">0 원</span></div>
+                    <div class="card-row blue-text"><span>월 할부이자</span><span id="gMonthlyInterest">0 원</span></div>
+                    <div class="card-row blue-text"><span>월 통신요금</span><span id="gMonthlyPlan">0 원</span></div>
+                    <div class="card-row highlight-box"><span id="gFirstMonthLabel">첫달 예상 월 납부 금액 (1회차)</span><span id="gFirstMonth">0 원</span></div>
+                    <div class="card-row"><span id="gTotalLabel">약정기간 총 납부금(단말+요금)</span><span id="gGrandTotal">0 원</span></div>
+                </div>
+
+                <!-- 선택약정 카드 -->
+                <div class="card" id="cardSunyak" onclick="selectCardType('sunyak')">
+                    <div class="badge" id="badgeSunyak" style="display:none;">추천 👍</div>
+                    <h3>📉 선택약정 (요금 25% 할인)</h3>
+                    <div class="card-row"><span>출고가</span><span id="sPrice">0 원</span></div>
+                    <div class="card-row"><span>추가지원금</span><span id="sSubsidy" style="color:#dc3545;">-0 원</span></div>
+                    <div class="card-row highlight-box"><span>최종 할부원금</span><span id="sPrincipal">0 원</span></div>
+                    <div class="card-row"><span>총 할부이자 (연 5.9%)</span><span id="sInterest">0 원</span></div>
+                    <div class="card-row"><span id="sInstallmentLabel">총 납부할 할부금 (원금+이자)</span><span id="sTotalInstallment">0 원</span></div>
+                    <div class="card-row"><span id="sPlanLabel">24개월 통신비 (25% 할인)</span><span id="sPlanTotal">0 원</span></div>
+                    <div class="card-row blue-text"><span>월 할부금</span><span id="sMonthlyDevice">0 원</span></div>
+                    <div class="card-row blue-text"><span>월 할부이자</span><span id="sMonthlyInterest">0 원</span></div>
+                    <div class="card-row blue-text"><span>월 통신요금 (25% 할인)</span><span id="sMonthlyPlan">0 원</span></div>
+                    <div class="card-row highlight-box"><span id="sFirstMonthLabel">첫달 예상 월 납부 금액 (1회차)</span><span id="sFirstMonth">0 원</span></div>
+                    <div class="card-row"><span id="sTotalLabel">약정기간 총 납부금(단말+요금)</span><span id="sGrandTotal">0 원</span></div>
+                </div>
+            </div>
+
+            <div class="section-title" id="scheduleTitle">상세 월별 청구 스케줄 명세 (단말할인)</div>
+
+            <div id="scheduleTableWrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 10%;">회차</th>
+                            <th style="width: 14%;">구분</th>
+                            <th style="width: 14%;">통신비</th>
+                            <th style="width: 13%;">단말 할부금</th>
+                            <th style="width: 12%;">할부이자</th>
+                            <th class="sub-col" style="width: 13%;">순수 납부액</th>
+                            <th class="highlight-col" style="width: 13%;">월 총 청구액</th>
+                            <th style="width: 11%;">남은 원금</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodySchedule"></tbody>
+                </table>
+            </div>
+
+            <div class="date-info-desc" style="margin-top: 15px;">
+                📌 <strong>산출 기준 참고</strong>
+                <ul style="margin: 6px 0 0 0; padding-left: 20px;">
+                    <li><strong>30·36·48개월 할부 시:</strong> 24개월 약정 만료 후(25개월차~)에는 공시지원금도 선택약정(25% 할인) 전환이 가능하므로, 25개월차부터 동일하게 25% 요금 할인을 반영해 공정 비교합니다.</li>
+                    <li><strong>요금제 하향 유의:</strong> 공시지원금(심플코스)은 6개월 유지 후 변경 시 위약금이 면제되나, 최저 기준 요금제 미만으로 하향 시 차액정산금이 발생할 수 있습니다.</li>
+                    <li>결합할인, 제휴카드 할인, 개통 첫달 일할계산, 유심비(7,700원)는 별도이며 계산에 포함되지 않습니다.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- 탭 2: 할부원금 계산기 -->
+    <div id="principalCalc" class="tab-content">
+        <h1>💳 할부원금 전용 계산기</h1>
+
+        <div class="section-header">
+            <span class="section-title">할부 조건 입력</span>
+            <button class="reset-btn" onclick="resetPrincipalTab()">초기화 (할부 24개월/원금 0) ↺</button>
+        </div>
+        <div class="input-grid">
+            <div class="input-group">
+                <label for="pDevicePrincipal">할부원금 (원)</label>
+                <input type="text" id="pDevicePrincipal" value="1,200,000" inputmode="numeric">
+            </div>
+            <div class="input-group">
+                <label for="pMonths">할부 개월수</label>
+                <div style="display: flex; gap: 6px; flex: 1;">
+                    <select id="pMonths" onchange="onMonthsSelectChange('pMonths', 'pMonthsCustom', () => handleInputChanged('principal'));" style="flex: 1;">
+                        <option value="12">12개월 할부</option>
+                        <option value="24" selected>24개월 할부</option>
+                        <option value="30">30개월 할부</option>
+                        <option value="36">36개월 할부</option>
+                        <option value="48">48개월 할부</option>
+                        <option value="CUSTOM">직접 입력</option>
+                    </select>
+                    <input type="number" id="pMonthsCustom" min="1" max="120" value="24" placeholder="개월" oninput="handleInputChanged('principal');" style="display: none; max-width: 100px;">
+                </div>
+            </div>
+            <div class="input-group">
+                <label for="pRate">연 이자율 (%)</label>
+                <input type="number" id="pRate" value="5.9" readonly>
+            </div>
+        </div>
+
+        <div class="btn-wrapper">
+            <div id="recalcNoticePrincipal" class="recalc-notice">
+                <span class="refresh-icon">🔄</span> 입력 조건이 변경되어 자동 계산되었습니다.
+            </div>
+        </div>
+
+        <div id="pResultContainer" class="result-container">
+            <div class="comparison-cards" style="grid-template-columns: 1fr;">
+                <div class="card" style="cursor: default;">
+                    <h3>📊 할부 상환 요약</h3>
+                    <div class="card-row"><span>할부원금</span><span id="pSummaryPrincipal">0 원</span></div>
+                    <div class="card-row"><span>할부 개월수</span><span id="pSummaryMonths">0 개월</span></div>
+                    <div class="card-row"><span>총 할부이자 (연 5.9%)</span><span id="pSummaryInterest" style="color:#dc3545;">0 원</span></div>
+                    <div class="card-row highlight-box"><span>총 납부할 금액 (원금+이자)</span><span id="pSummaryTotal">0 원</span></div>
+                </div>
+            </div>
+
+            <div class="section-title">월별 할부 상환 명세표</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 15%;">회차</th>
+                        <th style="width: 25%;">단말 할부원금</th>
+                        <th style="width: 20%;">할부이자</th>
+                        <th class="highlight-col" style="width: 20%;">월 청구액</th>
+                        <th style="width: 20%;">남은 할부원금</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyPrincipal"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 탭 3: 개통가능 일자 계산기 -->
+    <div id="dateCalc" class="tab-content">
+        <h1>📅 기기변경 위약금 유예(개통 가능) 일자 계산기</h1>
+        <div class="section-header">
+            <span class="section-title">가입 정보 입력</span>
+            <button class="reset-btn" onclick="resetDateTab()">초기화 ↺</button>
+        </div>
+
+        <div class="input-grid">
+            <div class="input-group">
+                <label for="regDate">개통 일자</label>
+                <input type="date" id="regDate" onchange="calculateEligibleDate()">
+            </div>
+            <div class="input-group">
+                <label for="subsidyType">지원 형태</label>
+                <select id="subsidyType" onchange="handleSubsidyTypeChange()">
+                    <option value="gongsi" selected>단말할인 (공시지원금)</option>
+                    <option value="sunyak">선택약정 (요금 25% 할인)</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label for="hasAddSubsidy">추가지원금 여부</label>
+                <select id="hasAddSubsidy" onchange="calculateEligibleDate()">
+                    <option value="none">없음 (0원)</option>
+                    <option value="exist">추가지원금 지급받음</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="date-result-card">
+            <div style="text-align: center;">
+                <span class="date-badge" id="dateCriteriaLabel">기준: 공시지원금 (개통일 포함 551일차)</span>
+            </div>
+            <div class="date-result-target" id="targetDateDisplay">0000년 00월 00일 (요일)</div>
+            <div style="text-align:center; font-weight:600; font-size:15px; color:#28a745; margin-bottom: 15px;" id="dDayDisplay">
+                -
+            </div>
+            <div class="date-info-desc">
+                📌 <strong>위약금 유예 기변 유의사항</strong>
+                <ul style="margin: 6px 0 0 0; padding-left: 20px;">
+                    <li><strong>공시 / 추가지원금:</strong> 24개월 약정 만료일 기준 잔여 180일 이내(윤년 포함 자동 반영, 통상 개통일 포함 <strong>551~552일차</strong>)부터 위약금이 유예됩니다.</li>
+                    <li><strong>선택약정:</strong> 개통일로부터 <strong>183일(6개월)</strong> 경과 후 기변 시 기존 선택약정 할인반환금이 유예됩니다.</li>
+                    <li>윤년 및 월 일수(30/31일)에 따라 실제 통신사 전산 기준과 1~2일 차이가 있을 수 있습니다.</li>
+                    <li>해당 일자는 동일 통신사 내 <strong>재약정 기기변경</strong> 시 위약금이 유예(승계)되는 날짜이며, 해지 또는 통신사 이동(번호이동) 시에는 약정 만료일까지 위약금이 발생합니다.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- 탭 4: 나이 계산기 -->
+    <div id="ageCalc" class="tab-content">
+        <h1>🎂 만 나이 / 현재 나이 계산기</h1>
+        <div class="section-header">
+            <span class="section-title">생년월일 입력</span>
+            <button class="reset-btn" onclick="resetAgeTab()">초기화 ↺</button>
+        </div>
+
+        <div class="input-grid">
+            <div class="input-group">
+                <label for="birthDate">생년월일 (달력 선택)</label>
+                <input type="date" id="birthDate" onchange="syncBirthDateFromPicker()">
+            </div>
+            <div class="input-group">
+                <label for="birthDateText">빠른 입력 (8자리)</label>
+                <input type="text" id="birthDateText" placeholder="예: 19950315" maxlength="8" inputmode="numeric" oninput="syncBirthDateFromText()">
+            </div>
+        </div>
+        <div id="ageError" class="age-error">올바른 생년월일을 입력해주세요. (오늘 이전 날짜)</div>
+
+        <div class="date-result-card">
+            <div style="text-align: center;">
+                <span class="date-badge" id="ageTodayLabel">기준일: -</span>
+            </div>
+
+            <div class="age-cards-grid">
+                <div class="age-box primary">
+                    <div class="age-box-label">만 나이 (법적 기준)</div>
+                    <div class="age-box-value" id="manAgeDisplay">-</div>
+                    <div class="age-box-sub" id="birthdayStatusDisplay">생년월일을 입력해주세요</div>
+                </div>
+                <div class="age-box">
+                    <div class="age-box-label">현재 나이 (한국식 세는 나이)</div>
+                    <div class="age-box-value" id="koreanAgeDisplay">-</div>
+                    <div class="age-box-sub">출생 시 1세, 매년 1월 1일 +1세</div>
+                </div>
+                <div class="age-box">
+                    <div class="age-box-label">연 나이 (참고)</div>
+                    <div class="age-box-value" id="yearAgeDisplay">-</div>
+                    <div class="age-box-sub">현재 연도 - 출생 연도</div>
+                </div>
+            </div>
+
+            <div class="date-info-desc">
+                📌 <strong>통신 가입 연령 참고 (만 나이 기준)</strong>
+                <div id="telecomAgeGuide" style="margin-top: 6px; font-weight: 600; color: #0056b3;">
+                    생년월일을 입력하면 해당하는 통신 가입 연령 구간을 안내해 드립니다.
+                </div>
+                <ul style="margin: 8px 0 0 0; padding-left: 20px;">
+                    <li><strong>만 12세 이하:</strong> 키즈/어린이 요금제 가입 가능 (미성년자 — 법정대리인 동의 필요)</li>
+                    <li><strong>만 18세 이하:</strong> 청소년 요금제 가입 가능 (만 19세 미만 미성년자 — 법정대리인 동의 필요)</li>
+                    <li><strong>만 34세 이하:</strong> 청년(Y덤/Y혜택) 대상</li>
+                    <li><strong>만 65세 이상:</strong> 시니어 요금제 가입 가능</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 전역 변수
+    let currentScheduleType = 'gongsi';
+    let globalGongsiAmort = null;
+    let globalSunyakAmort = null;
+    let globalDisplayMonths = 24;
+    let globalMonths = 24;
+    let globalInitialPlan = 0;
+    let globalLowerPlan = 0;
+    let selectedPrincipalValue = 0;
+    let hasSimpleChangedSinceSync = false;
+
+    let noticeTimers = {
+        simple: null,
+        principal: null
+    };
+
+    const MAX_LIMIT = 99999999;
+
+    function getTodayString() {
+        const today = new Date();
+        const yyyy = today.getFullYear();
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const dd = String(today.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function parseLocalDate(dateStr) {
+        if (!dateStr) return null;
+        const parts = dateStr.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
+        const [y, m, d] = parts;
+        const date = new Date(y, m - 1, d);
+        if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) {
+            return null;
+        }
+        return date;
+    }
+
+    window.onload = function() {
+        const todayStr = getTodayString();
+        document.getElementById('regDate').value = todayStr;
+        document.getElementById('birthDate').max = todayStr;
+
+        const today = new Date();
+        const days = ['일', '월', '화', '수', '목', '금', '토'];
+        document.getElementById('ageTodayLabel').innerText =
+            `기준일: ${today.getFullYear()}년 ${String(today.getMonth() + 1).padStart(2, '0')}월 ${String(today.getDate()).padStart(2, '0')}일 (${days[today.getDay()]})`;
+
+        calculateAll();
+        calculatePrincipalOnly();
+        calculateEligibleDate();
+    };
+
+    function handleNumericInput(e) {
+        let value = e.target.value.replace(/[^\d]/g, '');
+        if (value !== '') {
+            let num = parseInt(value, 10);
+            if (num > MAX_LIMIT) {
+                num = MAX_LIMIT;
+            }
+            e.target.value = num.toLocaleString();
+        } else {
+            e.target.value = '';
+        }
+    }
+
+    const simpleNumericInputs = ['price', 'subsidy', 'addSubsidy', 'initialPlan', 'lowerPlan'];
+    simpleNumericInputs.forEach(id => {
+        document.getElementById(id).addEventListener('input', function(e) {
+            handleNumericInput(e);
+            handleInputChanged('simple');
+        });
+    });
+
+    document.getElementById('pDevicePrincipal').addEventListener('input', function(e) {
+        handleNumericInput(e);
+        handleInputChanged('principal');
+    });
+
+    function handleInputChanged(type) {
+        const noticeId = type === 'simple' ? 'recalcNoticeSimple' : 'recalcNoticePrincipal';
+        const noticeEl = document.getElementById(noticeId);
+
+        if (noticeTimers[type]) {
+            clearTimeout(noticeTimers[type]);
+        }
+        noticeEl.classList.add('show');
+
+        if (type === 'simple') {
+            calculateAll();
+        } else {
+            calculatePrincipalOnly();
+        }
+
+        noticeTimers[type] = setTimeout(() => {
+            noticeEl.classList.remove('show');
+        }, 3000);
+    }
+
+    function resetSimpleTab() {
+        document.getElementById('price').value = '0';
+        document.getElementById('subsidy').value = '0';
+        document.getElementById('addSubsidy').value = '0';
+        document.getElementById('initialPlan').value = '0';
+        document.getElementById('lowerPlan').value = '0';
+        setInstallmentMonths('months', 'monthsCustom', 24);
+        document.getElementById('rate').value = '5.9';
+        document.getElementById('toggleChange').checked = false;
+        togglePlanChange();
+        calculateAll();
+    }
+
+    function resetPrincipalTab() {
+        document.getElementById('pDevicePrincipal').value = '0';
+        setInstallmentMonths('pMonths', 'pMonthsCustom', 24);
+        document.getElementById('pRate').value = '5.9';
+        calculatePrincipalOnly();
+    }
+
+    function resetDateTab() {
+        document.getElementById('regDate').value = getTodayString();
+        document.getElementById('subsidyType').value = 'gongsi';
+        document.getElementById('hasAddSubsidy').value = 'none';
+        calculateEligibleDate();
+    }
+
+    function resetAgeTab() {
+        document.getElementById('birthDate').value = '';
+        document.getElementById('birthDateText').value = '';
+        document.getElementById('ageError').style.display = 'none';
+        document.getElementById('manAgeDisplay').innerText = '-';
+        document.getElementById('koreanAgeDisplay').innerText = '-';
+        document.getElementById('yearAgeDisplay').innerText = '-';
+        document.getElementById('birthdayStatusDisplay').innerText = '생년월일을 입력해주세요';
+        document.getElementById('telecomAgeGuide').innerText = '생년월일을 입력하면 해당하는 통신 가입 연령 구간을 안내해 드립니다.';
+    }
+
+    function switchMainTab(tabId) {
+        document.querySelectorAll('.main-tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+        const tabOrder = ['simpleCalc', 'principalCalc', 'dateCalc', 'ageCalc'];
+        const idx = tabOrder.indexOf(tabId);
+        if (idx !== -1) {
+            document.querySelectorAll('.main-tab-btn')[idx].classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        if (tabId === 'principalCalc' && hasSimpleChangedSinceSync && selectedPrincipalValue > 0) {
+            let val = Math.min(selectedPrincipalValue, MAX_LIMIT);
+            document.getElementById('pDevicePrincipal').value = val.toLocaleString();
+            if (globalMonths > 0) {
+                setInstallmentMonths('pMonths', 'pMonthsCustom', globalMonths);
+            }
+            hasSimpleChangedSinceSync = false;
+            calculatePrincipalOnly();
+        } else if (tabId === 'dateCalc') {
+            calculateEligibleDate();
+        } else if (tabId === 'ageCalc') {
+            if (document.getElementById('birthDate').value) {
+                calculateAge();
+            }
+        }
+    }
+
+    function togglePlanChange() {
+        const isChecked = document.getElementById('toggleChange').checked;
+        const box = document.getElementById('changePlanBox');
+        box.classList.toggle('disabled', !isChecked);
+    }
+
+    function getInstallmentMonths(selectId, customInputId) {
+        const sel = document.getElementById(selectId);
+        const customEl = document.getElementById(customInputId);
+        if (!sel) return 24;
+        if (sel.value === 'CUSTOM') {
+            const raw = parseInt(customEl ? customEl.value : '', 10);
+            if (isNaN(raw) || raw < 0) return 0;
+            return Math.min(120, raw);
+        }
+        return parseInt(sel.value, 10) || 0;
+    }
+
+    function setInstallmentMonths(selectId, customInputId, monthsVal) {
+        const sel = document.getElementById(selectId);
+        const customEl = document.getElementById(customInputId);
+        if (!sel) return;
+        const strVal = String(monthsVal);
+        const hasPreset = Array.from(sel.options).some(opt => opt.value === strVal && opt.value !== 'CUSTOM');
+        if (hasPreset) {
+            sel.value = strVal;
+            if (customEl) customEl.style.display = 'none';
+        } else {
+            sel.value = 'CUSTOM';
+            if (customEl) {
+                customEl.style.display = 'block';
+                customEl.value = strVal;
+            }
+        }
+    }
+
+    function onMonthsSelectChange(selectId, customInputId, callback) {
+        const sel = document.getElementById(selectId);
+        const customEl = document.getElementById(customInputId);
+        if (sel && customEl) {
+            if (sel.value === 'CUSTOM') {
+                customEl.style.display = 'block';
+                if (!customEl.value) customEl.value = '24';
+                customEl.focus();
+            } else {
+                customEl.style.display = 'none';
+            }
+        }
+        if (typeof callback === 'function') callback();
+    }
+
+    function toggleRateVisibility() {
+        const months = getInstallmentMonths('months', 'monthsCustom');
+        document.getElementById('rate').value = (months === 0) ? 0 : 5.9;
+        handleInputChanged('simple');
+    }
+
+    function calcAmortization(principal, months, annualRatePercent) {
+        if (principal <= 0 || !months || months <= 0) {
+            return { monthlyPayment: 0, totalInterest: 0, schedule: [] };
+        }
+
+        if (annualRatePercent === 0) {
+            const basePayment = Math.floor(principal / months);
+            let remaining = principal;
+            let schedule = [];
+            for (let i = 1; i <= months; i++) {
+                const principalPayment = (i === months) ? remaining : basePayment;
+                remaining -= principalPayment;
+                schedule.push({
+                    month: i,
+                    principalPaid: principalPayment,
+                    interest: 0,
+                    remainingPrincipal: Math.max(0, remaining)
+                });
+            }
+            return { totalInterest: 0, schedule: schedule };
+        }
+
+        const monthlyRate = (annualRatePercent / 100) / 12;
+        const power = Math.pow(1 + monthlyRate, months);
+        const monthlyTotalPayment = Math.floor(principal * (monthlyRate * power) / (power - 1));
+
+        let remaining = principal;
+        let totalInterest = 0;
+        let schedule = [];
+
+        for (let i = 1; i <= months; i++) {
+            const interest = Math.floor(remaining * monthlyRate);
+            const principalPayment = (i === months) ? remaining : (monthlyTotalPayment - interest);
+
+            remaining -= principalPayment;
+            totalInterest += interest;
+
+            schedule.push({
+                month: i,
+                principalPaid: principalPayment,
+                interest: interest,
+                remainingPrincipal: Math.max(0, remaining)
+            });
+        }
+
+        return { totalInterest: totalInterest, schedule: schedule };
+    }
+
+    function calculateAll() {
+        const price = parseInt(document.getElementById('price').value.replace(/,/g, ''), 10) || 0;
+        const subsidy = parseInt(document.getElementById('subsidy').value.replace(/,/g, ''), 10) || 0;
+        const addSubsidy = parseInt(document.getElementById('addSubsidy').value.replace(/,/g, ''), 10) || 0;
+
+        const initialPlan = parseInt(document.getElementById('initialPlan').value.replace(/,/g, ''), 10) || 0;
+        const isChangeOn = document.getElementById('toggleChange').checked;
+        const lowerPlan = isChangeOn ? (parseInt(document.getElementById('lowerPlan').value.replace(/,/g, ''), 10) || 0) : initialPlan;
+
+        const months = getInstallmentMonths('months', 'monthsCustom');
+        const annualRate = parseFloat(document.getElementById('rate').value);
+
+        globalDisplayMonths = Math.max(24, months);
+        globalMonths = months;
+        globalInitialPlan = initialPlan;
+        globalLowerPlan = lowerPlan;
+
+        const isLumpSum = (months === 0);
+        const installmentLabelText = isLumpSum ? '단말기 일시불 금액 (개통 시 별도)' : '총 납부할 할부금 (원금+이자)';
+        const firstMonthLabelText = isLumpSum ? '첫달 예상 월 청구액 (통신비)' : '첫달 예상 월 납부 금액 (1회차)';
+
+        document.getElementById('gInstallmentLabel').innerText = installmentLabelText;
+        document.getElementById('sInstallmentLabel').innerText = installmentLabelText;
+        document.getElementById('gFirstMonthLabel').innerText = firstMonthLabelText;
+        document.getElementById('sFirstMonthLabel').innerText = firstMonthLabelText;
+
+        if (globalDisplayMonths > 24) {
+            document.getElementById('gPlanLabel').innerText = `${globalDisplayMonths}개월 통신비 (25개월차~ 선약 25%)`;
+            document.getElementById('gTotalLabel').innerText = `${globalDisplayMonths}개월 총 납부금(단말+요금)`;
+            document.getElementById('sPlanLabel').innerText = `${globalDisplayMonths}개월 통신비 (25% 할인)`;
+            document.getElementById('sTotalLabel').innerText = `${globalDisplayMonths}개월 총 납부금(단말+요금)`;
+        } else {
+            document.getElementById('gPlanLabel').innerText = `24개월 통신비`;
+            document.getElementById('gTotalLabel').innerText = `약정기간 총 납부금(단말+요금)`;
+            document.getElementById('sPlanLabel').innerText = `24개월 통신비 (25% 할인)`;
+            document.getElementById('sTotalLabel').innerText = `약정기간 총 납부금(단말+요금)`;
+        }
+
+        const sInitialDiscounted = Math.floor(initialPlan * 0.75);
+        const sLowerDiscounted = Math.floor(lowerPlan * 0.75);
+        const extraMonthsAfter24 = Math.max(0, globalDisplayMonths - 24);
+
+        // 1. 단말할인(공시) 계산 (출고가 초과 지원금 캡 적용 + 25개월차 이후 선택약정 전환 25% 할인 반영)
+        const gAppliedSubsidy = Math.min(price, subsidy + addSubsidy);
+        const gPrincipal = Math.max(0, price - gAppliedSubsidy);
+        globalGongsiAmort = calcAmortization(gPrincipal, months, annualRate);
+        const gTotalInstallment = gPrincipal + globalGongsiAmort.totalInterest;
+        const gPlanTotal = (initialPlan * 6) + (lowerPlan * 18) + (sLowerDiscounted * extraMonthsAfter24);
+        const gGrandTotal = gTotalInstallment + gPlanTotal;
+
+        const gFirstMonthFee = initialPlan;
+        const gFirstDevice = (months > 0 && globalGongsiAmort.schedule[0]) ? globalGongsiAmort.schedule[0].principalPaid : 0;
+        const gFirstInterest = (months > 0 && globalGongsiAmort.schedule[0]) ? globalGongsiAmort.schedule[0].interest : 0;
+        const gFirstMonthTotal = gFirstMonthFee + gFirstDevice + gFirstInterest;
+
+        // 2. 선택약정 계산 (출고가 초과 지원금 캡 적용)
+        const sAppliedSubsidy = Math.min(price, addSubsidy);
+        const sPrincipal = Math.max(0, price - sAppliedSubsidy);
+        globalSunyakAmort = calcAmortization(sPrincipal, months, annualRate);
+        const sTotalInstallment = sPrincipal + globalSunyakAmort.totalInterest;
+        const sPlanTotal = (sInitialDiscounted * 6) + (sLowerDiscounted * (globalDisplayMonths - 6));
+        const sGrandTotal = sTotalInstallment + sPlanTotal;
+
+        const sFirstMonthFee = sInitialDiscounted;
+        const sFirstDevice = (months > 0 && globalSunyakAmort.schedule[0]) ? globalSunyakAmort.schedule[0].principalPaid : 0;
+        const sFirstInterest = (months > 0 && globalSunyakAmort.schedule[0]) ? globalSunyakAmort.schedule[0].interest : 0;
+        const sFirstMonthTotal = sFirstMonthFee + sFirstDevice + sFirstInterest;
+
+        // 카드 정보 갱신
+        document.getElementById('gPrice').innerText = price.toLocaleString() + " 원";
+        document.getElementById('gSubsidy').innerText = "- " + gAppliedSubsidy.toLocaleString() + " 원";
+        document.getElementById('gPrincipal').innerText = gPrincipal.toLocaleString() + " 원";
+        document.getElementById('gInterest').innerText = globalGongsiAmort.totalInterest.toLocaleString() + " 원";
+        document.getElementById('gTotalInstallment').innerText = gTotalInstallment.toLocaleString() + " 원";
+        document.getElementById('gPlanTotal').innerText = gPlanTotal.toLocaleString() + " 원";
+        document.getElementById('gMonthlyDevice').innerText = gFirstDevice.toLocaleString() + " 원";
+        document.getElementById('gMonthlyInterest').innerText = gFirstInterest.toLocaleString() + " 원";
+        document.getElementById('gMonthlyPlan').innerText = gFirstMonthFee.toLocaleString() + " 원";
+        document.getElementById('gFirstMonth').innerText = gFirstMonthTotal.toLocaleString() + " 원";
+        document.getElementById('gGrandTotal').innerText = gGrandTotal.toLocaleString() + " 원";
+
+        document.getElementById('sPrice').innerText = price.toLocaleString() + " 원";
+        document.getElementById('sSubsidy').innerText = "- " + sAppliedSubsidy.toLocaleString() + " 원";
+        document.getElementById('sPrincipal').innerText = sPrincipal.toLocaleString() + " 원";
+        document.getElementById('sInterest').innerText = globalSunyakAmort.totalInterest.toLocaleString() + " 원";
+        document.getElementById('sTotalInstallment').innerText = sTotalInstallment.toLocaleString() + " 원";
+        document.getElementById('sPlanTotal').innerText = sPlanTotal.toLocaleString() + " 원";
+        document.getElementById('sMonthlyDevice').innerText = sFirstDevice.toLocaleString() + " 원";
+        document.getElementById('sMonthlyInterest').innerText = sFirstInterest.toLocaleString() + " 원";
+        document.getElementById('sMonthlyPlan').innerText = sFirstMonthFee.toLocaleString() + " 원";
+        document.getElementById('sFirstMonth').innerText = sFirstMonthTotal.toLocaleString() + " 원";
+        document.getElementById('sGrandTotal').innerText = sGrandTotal.toLocaleString() + " 원";
+
+        const badgeGongsi = document.getElementById('badgeGongsi');
+        const badgeSunyak = document.getElementById('badgeSunyak');
+        const cardGongsi = document.getElementById('cardGongsi');
+        const cardSunyak = document.getElementById('cardSunyak');
+
+        if (gGrandTotal <= sGrandTotal) {
+            badgeGongsi.style.display = "block";
+            badgeSunyak.style.display = "none";
+            cardGongsi.classList.add('recommended');
+            cardSunyak.classList.remove('recommended');
+            if (currentScheduleType !== 'sunyak') selectCardType('gongsi');
+            else selectCardType(currentScheduleType);
+        } else {
+            badgeGongsi.style.display = "none";
+            badgeSunyak.style.display = "block";
+            cardSunyak.classList.add('recommended');
+            cardGongsi.classList.remove('recommended');
+            if (currentScheduleType !== 'gongsi') selectCardType('sunyak');
+            else selectCardType(currentScheduleType);
+        }
+
+        document.getElementById('resultContainer').style.display = 'block';
+    }
+
+    function selectCardType(type) {
+        currentScheduleType = type;
+        const cardGongsi = document.getElementById('cardGongsi');
+        const cardSunyak = document.getElementById('cardSunyak');
+        const scheduleTitle = document.getElementById('scheduleTitle');
+
+        const price = parseInt(document.getElementById('price').value.replace(/,/g, ''), 10) || 0;
+        const subsidy = parseInt(document.getElementById('subsidy').value.replace(/,/g, ''), 10) || 0;
+        const addSubsidy = parseInt(document.getElementById('addSubsidy').value.replace(/,/g, ''), 10) || 0;
+
+        if (type === 'gongsi') {
+            cardGongsi.classList.add('active-selected');
+            cardSunyak.classList.remove('active-selected');
+            scheduleTitle.innerText = "상세 월별 청구 스케줄 명세 (단말할인)";
+            buildSchedule('tbodySchedule', globalDisplayMonths, globalMonths, globalInitialPlan, globalLowerPlan, globalGongsiAmort, false);
+            selectedPrincipalValue = Math.max(0, price - (subsidy + addSubsidy));
+        } else {
+            cardSunyak.classList.add('active-selected');
+            cardGongsi.classList.remove('active-selected');
+            scheduleTitle.innerText = "상세 월별 청구 스케줄 명세 (선택약정)";
+            buildSchedule('tbodySchedule', globalDisplayMonths, globalMonths, globalInitialPlan, globalLowerPlan, globalSunyakAmort, true);
+            selectedPrincipalValue = Math.max(0, price - addSubsidy);
+        }
+        hasSimpleChangedSinceSync = true;
+    }
+
+    function buildSchedule(tbodyId, displayMonths, months, initialPlan, lowerPlan, amort, isSunyak) {
+        const tbody = document.getElementById(tbodyId);
+        tbody.innerHTML = '';
+
+        for (let i = 1; i <= displayMonths; i++) {
+            let currentPlanFee = (i <= 6) ? initialPlan : lowerPlan;
+
+            // 선택약정이거나, 공시지원금 24개월 약정 만료 후(25개월차~) 선택약정 전환 시 25% 할인 적용
+            if (isSunyak || i > 24) {
+                currentPlanFee = Math.floor(currentPlanFee * 0.75);
+            }
+
+            const devicePayment = (months > 0 && amort.schedule[i-1]) ? amort.schedule[i-1].principalPaid : 0;
+            const interestPayment = (months > 0 && amort.schedule[i-1]) ? amort.schedule[i-1].interest : 0;
+
+            const netMonthlyBill = currentPlanFee + devicePayment;
+            const totalMonthlyBill = netMonthlyBill + interestPayment;
+
+            const remainingPr = (months > 0 && amort.schedule[i-1]) ? amort.schedule[i-1].remainingPrincipal : 0;
+
+            let periodText = '';
+            if (i <= 6) {
+                periodText = '유지기간';
+            } else if (i <= 24) {
+                periodText = (initialPlan === lowerPlan) ? '요금유지' : '요금변경';
+            } else {
+                periodText = isSunyak ? '선약재약정(25%)' : '선약전환(25%)';
+            }
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${i}회차</td>
+                <td style="text-align:center; color:#666;">${periodText}</td>
+                <td>${currentPlanFee.toLocaleString()} 원</td>
+                <td>${devicePayment.toLocaleString()} 원</td>
+                <td style="color:#dc3545;">${interestPayment.toLocaleString()} 원</td>
+                <td class="sub-col">${netMonthlyBill.toLocaleString()} 원</td>
+                <td class="highlight-col">${totalMonthlyBill.toLocaleString()} 원</td>
+                <td>${remainingPr.toLocaleString()} 원</td>
+            `;
+            tbody.appendChild(tr);
+        }
+    }
+
+    function calculatePrincipalOnly() {
+        const principal = parseInt(document.getElementById('pDevicePrincipal').value.replace(/,/g, ''), 10) || 0;
+        const months = getInstallmentMonths('pMonths', 'pMonthsCustom');
+        const annualRate = (months === 0) ? 0 : 5.9;
+        document.getElementById('pRate').value = annualRate;
+
+        const amort = calcAmortization(principal, months, annualRate);
+        const totalAmount = principal + amort.totalInterest;
+
+        document.getElementById('pSummaryPrincipal').innerText = principal.toLocaleString() + " 원";
+        document.getElementById('pSummaryMonths').innerText = months + " 개월";
+        document.getElementById('pSummaryInterest').innerText = amort.totalInterest.toLocaleString() + " 원";
+        document.getElementById('pSummaryTotal').innerText = totalAmount.toLocaleString() + " 원";
+
+        const tbody = document.getElementById('tbodyPrincipal');
+        tbody.innerHTML = '';
+
+        if (amort.schedule.length > 0) {
+            amort.schedule.forEach(item => {
+                const monthlyTotal = item.principalPaid + item.interest;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.month}회차</td>
+                    <td>${item.principalPaid.toLocaleString()} 원</td>
+                    <td style="color:#dc3545;">${item.interest.toLocaleString()} 원</td>
+                    <td class="highlight-col">${monthlyTotal.toLocaleString()} 원</td>
+                    <td>${item.remainingPrincipal.toLocaleString()} 원</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        document.getElementById('pResultContainer').style.display = 'block';
+    }
+
+    function handleSubsidyTypeChange() {
+        calculateEligibleDate();
+    }
+
+    function calculateEligibleDate() {
+        const dateInput = document.getElementById('regDate').value;
+        const regDate = parseLocalDate(dateInput);
+        if (!regDate) return;
+
+        const subsidyType = document.getElementById('subsidyType').value;
+        const hasAddSubsidy = document.getElementById('hasAddSubsidy').value;
+
+        let targetDate;
+        let criteriaText = "";
+
+        if (subsidyType === 'gongsi' || hasAddSubsidy === 'exist') {
+            // 24개월 약정 만료일 기준 잔여 180일 이내 (윤년 자동 반영)
+            const contractEnd = new Date(regDate.getFullYear() + 2, regDate.getMonth(), regDate.getDate());
+            targetDate = new Date(contractEnd.getFullYear(), contractEnd.getMonth(), contractEnd.getDate() - 180);
+            const elapsedDayCount = Math.round((targetDate - regDate) / (1000 * 60 * 60 * 24)) + 1;
+            criteriaText = `기준: 공시/추가지원금 18개월 경과 (약정만료일 - 180일 / 개통일 포함 ${elapsedDayCount}일차)`;
+        } else {
+            // 선택약정 6개월 경과 (개통일 포함 183일차)
+            targetDate = new Date(regDate.getFullYear(), regDate.getMonth(), regDate.getDate() + 182);
+            criteriaText = "기준: 선택약정 6개월 경과 (개통일 포함 183일차 기변 가능)";
+        }
+
+        document.getElementById('dateCriteriaLabel').innerText = criteriaText;
+
+        const days = ['일', '월', '화', '수', '목', '금', '토'];
+        const year = targetDate.getFullYear();
+        const month = String(targetDate.getMonth() + 1).padStart(2, '0');
+        const date = String(targetDate.getDate()).padStart(2, '0');
+        const dayName = days[targetDate.getDay()];
+
+        document.getElementById('targetDateDisplay').innerText = `${year}년 ${month}월 ${date}일 (${dayName})부터`;
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        targetDate.setHours(0, 0, 0, 0);
+        const diffTime = targetDate - today;
+        const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+        const dDayEl = document.getElementById('dDayDisplay');
+        if (diffDays > 0) {
+            dDayEl.innerText = `기기변경 위약금 유예까지 ${diffDays}일 남았습니다.`;
+            dDayEl.style.color = '#dc3545';
+        } else if (diffDays === 0) {
+            dDayEl.innerText = `오늘부터 위약금 유예 기기변경이 가능합니다! 🎉`;
+            dDayEl.style.color = '#28a745';
+        } else {
+            dDayEl.innerText = `위약금 유예 가능일이 경과하여 언제든지 기기변경이 가능합니다. (+${Math.abs(diffDays)}일 경과)`;
+            dDayEl.style.color = '#0056b3';
+        }
+    }
+
+    // 탭 4: 나이 계산기
+    function syncBirthDateFromPicker() {
+        const val = document.getElementById('birthDate').value;
+        document.getElementById('birthDateText').value = val ? val.replace(/-/g, '') : '';
+        calculateAge();
+    }
+
+    function syncBirthDateFromText() {
+        const inputEl = document.getElementById('birthDateText');
+        const digits = inputEl.value.replace(/[^\d]/g, '').slice(0, 8);
+        inputEl.value = digits;
+
+        if (digits.length === 8) {
+            const formatted = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+            const parsed = parseLocalDate(formatted);
+            if (parsed) {
+                document.getElementById('birthDate').value = formatted;
+                calculateAge();
+            } else {
+                showAgeError('존재하지 않는 날짜입니다. 생년월일 8자리를 확인해주세요.');
+            }
+        } else {
+            document.getElementById('ageError').style.display = 'none';
+        }
+    }
+
+    function showAgeError(msg) {
+        const errEl = document.getElementById('ageError');
+        errEl.innerText = msg;
+        errEl.style.display = 'block';
+        document.getElementById('manAgeDisplay').innerText = '-';
+        document.getElementById('koreanAgeDisplay').innerText = '-';
+        document.getElementById('yearAgeDisplay').innerText = '-';
+        document.getElementById('birthdayStatusDisplay').innerText = '날짜를 다시 확인해주세요';
+        document.getElementById('telecomAgeGuide').innerText = '-';
+    }
+
+    function calculateAge() {
+        const dateStr = document.getElementById('birthDate').value;
+        const birthDate = parseLocalDate(dateStr);
+        if (!birthDate) {
+            resetAgeTab();
+            return;
+        }
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        if (birthDate > today) {
+            showAgeError('미래 날짜는 입력할 수 없습니다. 오늘 이전 생년월일을 입력해주세요.');
+            return;
+        }
+
+        document.getElementById('ageError').style.display = 'none';
+
+        const todayYear = today.getFullYear();
+        const todayMonth = today.getMonth();
+        const todayDay = today.getDate();
+
+        const birthYear = birthDate.getFullYear();
+        const birthMonth = birthDate.getMonth();
+        const birthDay = birthDate.getDate();
+
+        const yearAge = todayYear - birthYear;
+        const koreanAge = yearAge + 1;
+        const hasBirthdayPassed = (todayMonth > birthMonth) || (todayMonth === birthMonth && todayDay >= birthDay);
+        const manAge = hasBirthdayPassed ? yearAge : yearAge - 1;
+
+        document.getElementById('manAgeDisplay').innerText = `만 ${manAge}세`;
+        document.getElementById('koreanAgeDisplay').innerText = `${koreanAge}세`;
+        document.getElementById('yearAgeDisplay').innerText = `${yearAge}세`;
+
+        // 생일 경과 여부 및 다음 생일 D-Day
+        const statusEl = document.getElementById('birthdayStatusDisplay');
+        if (todayMonth === birthMonth && todayDay === birthDay) {
+            statusEl.innerText = '오늘이 생일입니다! 🎉';
+            statusEl.style.color = '#28a745';
+        } else {
+            let nextBirthday = new Date(todayYear, birthMonth, birthDay);
+            if (nextBirthday < today) {
+                nextBirthday = new Date(todayYear + 1, birthMonth, birthDay);
+            }
+            const dDay = Math.round((nextBirthday - today) / (1000 * 60 * 60 * 24));
+            statusEl.innerText = hasBirthdayPassed
+                ? `올해 생일 지남 (다음 생일 D-${dDay})`
+                : `올해 생일 전 (생일까지 D-${dDay})`;
+            statusEl.style.color = '#6c757d';
+        }
+
+        // 통신 가입 연령 구간 안내
+        const guideEl = document.getElementById('telecomAgeGuide');
+        if (manAge <= 12) {
+            guideEl.innerText = `👉 만 ${manAge}세: 키즈/어린이 요금제 대상 (미성년자 — 법정대리인 동의 필요)`;
+        } else if (manAge <= 18) {
+            guideEl.innerText = `👉 만 ${manAge}세: 청소년 요금제 대상 (미성년자 — 법정대리인 동의 필요)`;
+        } else if (manAge <= 34) {
+            guideEl.innerText = `👉 만 ${manAge}세: 성인 / 청년(Y덤·Y혜택) 대상`;
+        } else if (manAge >= 65) {
+            guideEl.innerText = `👉 만 ${manAge}세: 시니어 요금제 대상`;
+        } else {
+            guideEl.innerText = `👉 만 ${manAge}세: 일반 성인 요금제 대상`;
+        }
+    }
+</script>
+
+</body>
+</html>

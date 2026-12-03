@@ -9,6 +9,7 @@ const activationRoutes = require('./activationRoutes');
 const userActivationRoutes = require('./userActivationRoutes');
 const systemRoutes = require('./systemRoutes');
 const notificationRoutes = require('./notificationRoutes');
+const calculatorRoutes = require('./calculatorRoutes');
 
 router.use('/', dashboardRoutes);
 router.use('/', statsRoutes);
@@ -18,6 +19,7 @@ router.use('/', activationRoutes);
 router.use('/', userActivationRoutes);
 router.use('/', systemRoutes);
 router.use('/', notificationRoutes);
+router.use('/', calculatorRoutes);
 
 module.exports = router;
 

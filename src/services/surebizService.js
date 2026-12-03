@@ -116,8 +116,17 @@ const SurebizService = {
     rdate = '',
     rtime = '',
     testmode = 'Y',
-    resendYn = ''
+    resendYn = '',
+    scheduleId = null,
+    sendSource = 'MANUAL'
   }) {
+    if (await NotificationModel.getGlobalSendLock()) {
+      return {
+        success: false,
+        blockedByGlobalLock: true,
+        message: '🚨 [긴급 발송 중단] 현재 전체 발송 차단 상태입니다. 알림톡 발송이 즉시 중단되었습니다.'
+      };
+    }
     const config = await NotificationModel.getSurebizConfig();
     const tpl = await NotificationModel.getAlimtalkTemplateByCodeOrId({
       id: templateId,
@@ -239,7 +248,8 @@ const SurebizService = {
         msg_id: `SUREBIZ_SIM_${Date.now()}`,
         carrier: 'KAKAO',
         is_test: 'Y',
-        send_source: 'MANUAL'
+        send_source: sendSource,
+        schedule_id: scheduleId || tpl.id
       });
 
       return {
@@ -293,7 +303,8 @@ const SurebizService = {
         msg_id: String(suremMessageId),
         carrier: 'KAKAO',
         is_test: 'N',
-        send_source: 'MANUAL'
+        send_source: sendSource,
+        schedule_id: scheduleId || tpl.id
       });
 
       // 실발송 접수 성공 시 5초 뒤 백그라운드에서 최종 카카오 수신 결과 1회 자동 폴링
@@ -328,7 +339,8 @@ const SurebizService = {
         msg_id: `SUREBIZ_ERR_${Date.now()}`,
         carrier: 'KAKAO',
         is_test: 'N',
-        send_source: 'MANUAL'
+        send_source: sendSource,
+        schedule_id: scheduleId || tpl.id
       });
 
       return {
@@ -349,7 +361,9 @@ const SurebizService = {
     rdate = '',
     rtime = '',
     testmode = 'Y',
-    resendYn = ''
+    resendYn = '',
+    scheduleId = null,
+    sendSource = 'MANUAL'
   }) {
     const tpl = await NotificationModel.getAlimtalkTemplateByCodeOrId({
       id: templateId,
@@ -383,6 +397,7 @@ const SurebizService = {
     let successCount = 0;
     let failCount = 0;
     let simulatedCount = 0;
+    let blockedByGlobalLock = false;
 
     for (const item of receiverList) {
       const res = await this.sendSingle({
@@ -402,6 +417,11 @@ const SurebizService = {
         testmode: effectiveTestmode,
         resendYn
       });
+      if (res && res.blockedByGlobalLock) {
+        blockedByGlobalLock = true;
+        failCount++;
+        break;
+      }
 
       if (res.success) {
         successCount++;
@@ -412,7 +432,8 @@ const SurebizService = {
     }
 
     return {
-      success: successCount > 0,
+      success: !blockedByGlobalLock && successCount > 0,
+      blockedByGlobalLock,
       totalCount: receiverList.length,
       successCount,
       failCount,
@@ -420,7 +441,9 @@ const SurebizService = {
       testmode: effectiveTestmode,
       templateName: tpl.template_name,
       kakaoCode: tpl.kakao_code,
-      message: `슈어비즈 알림톡 단체 발송 완료: 총 ${receiverList.length}건 중 성공 ${successCount}건 / 실패 ${failCount}건 (${effectiveTestmode === 'Y' || simulatedCount === successCount ? '테스트/안전 시뮬레이션' : '실발송 완료'})`
+      message: blockedByGlobalLock
+        ? `🚨 [긴급 발송 중단] 전체 발송 차단 상태가 감지되어 알림톡 단체 발송이 즉시 중단되었습니다. (성공 ${successCount}건 / 총 ${receiverList.length}건)`
+        : `슈어비즈 알림톡 단체 발송 완료: 총 ${receiverList.length}건 중 성공 ${successCount}건 / 실패 ${failCount}건 (${effectiveTestmode === 'Y' || simulatedCount === successCount ? '테스트/안전 시뮬레이션' : '실발송 완료'})`
     };
   },
 

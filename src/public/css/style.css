@@ -248,7 +248,33 @@ body.sidebar-collapsed #sidebarToggle {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-  white-space: nowrap;
+
+/* 모든 조회 리스트(테이블) 페이지 기본 최소 출력 공간 보장 (0건 또는 1~2건 조회 시에도 일정 높이 유지) */
+.container-fluid .card-body > .table-responsive:not([style*="max-height: 2"]):not([style*="max-height: 3"]) {
+  min-height: 420px;
+}
+
+/* 스크롤 높이 제한(290px~350px)이 있는 문자 템플릿 / 대상 고객 리스트도 0~1건일 때 기본 그리드 높이 유지 */
+.container-fluid .card-body > .table-responsive[style*="max-height: 290px"] {
+  min-height: 290px;
+}
+.container-fluid .card-body > .table-responsive[style*="max-height: 320px"] {
+  min-height: 320px;
+}
+.container-fluid .card-body > .table-responsive[style*="max-height: 350px"] {
+  min-height: 350px;
+}
+
+/* 데이터 0건일 때 안내 문구가 상단에 치우치지 않고 확보된 공간 중앙에 위치하도록 보정 (0건 안내 행만 하단선 제거) */
+.container-fluid .card-body > .table-responsive > .table > tbody > tr:only-child > td[colspan] {
+  padding-top: 110px !important;
+  padding-bottom: 110px !important;
+  border-bottom: none !important;
+}
+
+.modal .card-body > .table-responsive,
+.modal .table-responsive {
+  min-height: 0 !important;
 }
 
 /* 검색 폼 및 조회 요약/페이징 자간 보정 */
@@ -497,12 +523,12 @@ body.sidebar-collapsed #sidebarToggle {
 
 /* 상단 대표 통계 카드 (모든 화면 동일한 4열 · 86px 고정 규격) */
 .portal-stat-card,
-.row.g-3.mb-4 > [class*="col-"] > .card.h-100 {
+.row.g-3.mb-4 > [class*="col-"] > .card.h-100:not(.dashboard-card) {
   min-height: 86px !important;
   height: 86px !important;
 }
 .portal-stat-card .card-body,
-.row.g-3.mb-4 > [class*="col-"] > .card.h-100 > .card-body.d-flex.align-items-center {
+.row.g-3.mb-4 > [class*="col-"] > .card.h-100:not(.dashboard-card) > .card-body.d-flex.align-items-center {
   height: 86px !important;
   padding: 0.85rem 1rem !important;
   overflow: hidden;
@@ -832,24 +858,22 @@ html.dark-mode .compact-screen .progress {
   }
 }
 .sms-main-card {
-  margin-bottom: 2.25rem !important;
+  margin-bottom: 1.5rem !important;
 }
 .compact-phone-mockup {
   width: 100%;
-  max-width: 384px;
-  min-height: 560px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2), 0 4px 16px rgba(0, 0, 0, 0.08) !important;
-  border-radius: 40px !important;
-  padding: 12px !important;
+  max-width: 372px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18), 0 4px 14px rgba(0, 0, 0, 0.08) !important;
+  border-radius: 34px !important;
+  padding: 10px !important;
   background: #1e293b !important;
   border: 3px solid #0f172a !important;
 }
 .compact-screen {
-  width: 360px;
-  max-width: 100%;
-  min-height: 530px;
-  border-radius: 30px !important;
-  padding: 16px 14px !important;
+  width: 100%;
+  min-height: 490px;
+  border-radius: 26px !important;
+  padding: 14px !important;
 }
 
 

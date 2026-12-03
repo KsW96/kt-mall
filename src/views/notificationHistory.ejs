@@ -96,7 +96,7 @@
         <!-- 1행: 발송 채널, 발송 상태, 키워드 검색창 -->
         <div class="row g-2 align-items-center mb-2">
           <div class="col-md-3 col-lg-2">
-            <select class="form-select form-select-sm" name="msgType">
+            <select class="form-select form-select-sm" name="msgType" onchange="document.getElementById('filterForm').submit()">
               <option value="">발송 채널 전체</option>
               <option value="SMS" <%= filters.msgType === 'SMS' ? 'selected' : '' %>>문자 (SMS 단문)</option>
               <option value="LMS" <%= filters.msgType === 'LMS' ? 'selected' : '' %>>문자 (LMS 장문)</option>
@@ -104,7 +104,7 @@
             </select>
           </div>
           <div class="col-md-3 col-lg-2">
-            <select class="form-select form-select-sm" name="status">
+            <select class="form-select form-select-sm" name="status" onchange="document.getElementById('filterForm').submit()">
               <option value="">발송 상태 전체</option>
               <option value="SUCCESS" <%= filters.status === 'SUCCESS' ? 'selected' : '' %>>발송 성공</option>
               <option value="FAIL" <%= filters.status === 'FAIL' ? 'selected' : '' %>>발송 실패</option>
@@ -126,9 +126,9 @@
           <div class="col-md-6 col-lg-5">
             <div class="input-group input-group-sm">
               <span class="input-group-text bg-light text-muted fw-medium">발송일</span>
-              <input type="date" class="form-control" name="startDate" id="startDateInput" value="<%= filters.startDate || '' %>">
+              <input type="date" class="form-control" name="startDate" id="startDateInput" value="<%= filters.startDate || '' %>" onchange="document.getElementById('filterForm').submit()">
               <span class="input-group-text bg-light text-muted">~</span>
-              <input type="date" class="form-control" name="endDate" id="endDateInput" value="<%= filters.endDate || '' %>">
+              <input type="date" class="form-control" name="endDate" id="endDateInput" value="<%= filters.endDate || '' %>" onchange="document.getElementById('filterForm').submit()">
             </div>
           </div>
           <div class="col-md-6 col-lg-7 d-flex justify-content-md-end align-items-center gap-2 flex-wrap">
@@ -142,6 +142,9 @@
             <a href="/notifications/history" class="btn btn-sm btn-outline-secondary" title="검색 조건 초기화">
               <i class="bi bi-arrow-counterclockwise"></i> 초기화
             </a>
+            <button type="button" class="btn btn-sm btn-success fw-semibold px-2.5 text-nowrap" onclick="openHistoryExcelModal()" title="기간을 선택하여 엑셀(CSV) 다운로드">
+              <i class="bi bi-file-earmark-excel-fill me-1"></i>엑셀 다운로드
+            </button>
           </div>
         </div>
       </form>
@@ -155,7 +158,9 @@
         <h5 class="fw-bold mb-0 fs-6 d-flex align-items-center gap-2">
           <i class="bi bi-list-columns-reverse text-primary"></i>
           <span>메세지 발송 내역 목록</span>
-          <span class="badge bg-secondary-subtle text-dark ms-1"><%= historyList.length %>건</span>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1 font-monospace">
+            현재 <%= historyList.length.toLocaleString() %> / 전체 <%= Number((pagination && pagination.total) || historyList.length).toLocaleString() %>건
+          </span>
         </h5>
         <small class="text-muted">실제 통신사 전송 로그 및 카카오 비즈메시지 수신 결과 상세를 확인합니다.</small>
       </div>
@@ -201,8 +206,8 @@
                   <!-- 2. 발송 채널 -->
                   <td class="text-center">
                     <% if (item.msg_type === 'ALIMTALK') { %>
-                      <span class="badge bg-secondary-subtle text-dark border border-secondary-subtle px-2 py-1" style="font-size: 0.72rem;">
-                        <i class="bi bi-chat-quote-fill text-primary me-1"></i>알림톡
+                      <span class="badge bg-warning text-dark border border-warning-subtle px-2 py-1" style="font-size: 0.72rem;">
+                        <i class="bi bi-chat-quote-fill me-1"></i>알림톡
                       </span>
                     <% } else if (item.msg_type === 'LMS') { %>
                       <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" style="font-size: 0.72rem;">
@@ -264,6 +269,58 @@
         </table>
       </div>
     </div>
+    <%
+      const pag = pagination || { page: 1, totalPages: 1, total: 0, limit: 50 };
+      const curP = Math.max(1, Number(pag.page) || 1);
+      const totP = Math.max(1, Number(pag.totalPages) || 1);
+      const totCnt = Number(pag.total) || 0;
+      const curLimit = Number(pag.limit) || 50;
+      const flt = filters || {};
+      const buildPageUrl = (p) => {
+        const qs = new URLSearchParams();
+        if (flt.startDate) qs.set('startDate', flt.startDate);
+        if (flt.endDate) qs.set('endDate', flt.endDate);
+        if (flt.msgType) qs.set('msgType', flt.msgType);
+        if (flt.status) qs.set('status', flt.status);
+        if (flt.keyword) qs.set('keyword', flt.keyword);
+        qs.set('limit', String(curLimit));
+        qs.set('page', String(p));
+        return '/notifications/history?' + qs.toString();
+      };
+      const maxBtns = 5;
+      let sP = Math.max(1, curP - Math.floor(maxBtns / 2));
+      let eP = sP + maxBtns - 1;
+      if (eP > totP) { eP = totP; sP = Math.max(1, eP - maxBtns + 1); }
+    %>
+    <% if (totCnt > 0) { %>
+      <div class="card-footer bg-white border-top py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="small text-muted">
+          총 <strong class="text-dark"><%= totCnt.toLocaleString() %></strong>건 중
+          <strong class="text-primary"><%= curP %></strong> / <%= totP %> 페이지 (페이지당 <%= curLimit %>건)
+        </span>
+        <nav aria-label="History pagination">
+          <ul class="pagination pagination-sm mb-0">
+            <li class="page-item <%= curP <= 1 ? 'disabled' : '' %>">
+              <a class="page-link" href="<%= buildPageUrl(1) %>" title="처음"><i class="bi bi-chevron-double-left"></i></a>
+            </li>
+            <li class="page-item <%= curP <= 1 ? 'disabled' : '' %>">
+              <a class="page-link" href="<%= buildPageUrl(Math.max(1, curP - 1)) %>" title="이전"><i class="bi bi-chevron-left"></i></a>
+            </li>
+            <% for (let p = sP; p <= eP; p++) { %>
+              <li class="page-item <%= p === curP ? 'active fw-bold' : '' %>">
+                <a class="page-link" href="<%= buildPageUrl(p) %>"><%= p %></a>
+              </li>
+            <% } %>
+            <li class="page-item <%= curP >= totP ? 'disabled' : '' %>">
+              <a class="page-link" href="<%= buildPageUrl(Math.min(totP, curP + 1)) %>" title="다음"><i class="bi bi-chevron-right"></i></a>
+            </li>
+            <li class="page-item <%= curP >= totP ? 'disabled' : '' %>">
+              <a class="page-link" href="<%= buildPageUrl(totP) %>" title="끝"><i class="bi bi-chevron-double-right"></i></a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    <% } %>
   </div>
 </main>
 
@@ -327,7 +384,155 @@
   </div>
 </div>
 
+<!-- ======================================================== -->
+<!-- MODAL 2: 발송 이력 엑셀 다운로드 기간 설정 모달          -->
+<!-- ======================================================== -->
+<div class="modal fade" id="modalHistoryExcelExport" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold fs-6">
+          <i class="bi bi-file-earmark-excel-fill text-success me-1.5"></i> 발송 이력 엑셀 다운로드
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-secondary mb-1.5">빠른 기간 선택</label>
+          <div class="btn-group btn-group-sm w-100" role="group">
+            <button type="button" class="btn btn-outline-secondary" onclick="setExportDateRange('today')">오늘</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setExportDateRange('7days')">최근 7일</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setExportDateRange('1month')">1개월</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setExportDateRange('3months')">3개월</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="setExportDateRange('all')">전체</button>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-bold text-secondary mb-1.5">다운로드 기간 설정 (시작일 ~ 종료일)</label>
+          <div class="input-group input-group-sm">
+            <input type="date" class="form-control font-monospace" id="exportStartDate" onchange="refreshExportHistoryCount()">
+            <span class="input-group-text bg-light text-muted">~</span>
+            <input type="date" class="form-control font-monospace" id="exportEndDate" onchange="refreshExportHistoryCount()">
+          </div>
+          <div class="form-text small">비워두면 기간 제한 없이 전체 이력을 다운로드합니다.</div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small fw-bold text-secondary mb-1">발송 채널</label>
+            <select class="form-select form-select-sm" id="exportMsgType" onchange="refreshExportHistoryCount()">
+              <option value="">전체 채널</option>
+              <option value="ALIMTALK">알림톡</option>
+              <option value="SMS">SMS</option>
+              <option value="LMS">LMS</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold text-secondary mb-1">발송 상태</label>
+            <select class="form-select form-select-sm" id="exportStatus" onchange="refreshExportHistoryCount()">
+              <option value="">전체 상태</option>
+              <option value="SUCCESS">성공 (SUCCESS)</option>
+              <option value="FAIL">실패 (FAIL)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="alert alert-light border py-2 px-3 mb-0 d-flex justify-content-between align-items-center small">
+          <span class="text-secondary fw-semibold">다운로드 대상 조회 건수</span>
+          <span class="badge bg-primary-subtle text-primary font-monospace fs-6" id="exportCountPreviewBadge">조회 중...</span>
+        </div>
+      </div>
+      <div class="modal-footer bg-light py-2">
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">취소</button>
+        <button type="button" class="btn btn-sm btn-success fw-semibold px-3" onclick="executeHistoryExcelExport()">
+          <i class="bi bi-download me-1"></i>다운로드
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
+  async function refreshExportHistoryCount() {
+    const badge = document.getElementById('exportCountPreviewBadge');
+    if (badge) badge.textContent = '조회 중...';
+    const qs = new URLSearchParams();
+    qs.set('countOnly', '1');
+    const startDate = document.getElementById('exportStartDate')?.value || '';
+    const endDate = document.getElementById('exportEndDate')?.value || '';
+    const msgType = document.getElementById('exportMsgType')?.value || '';
+    const status = document.getElementById('exportStatus')?.value || '';
+    const keyword = document.getElementById('filterForm')?.querySelector('[name="keyword"]')?.value || '';
+    if (startDate) qs.set('startDate', startDate);
+    if (endDate) qs.set('endDate', endDate);
+    if (msgType) qs.set('msgType', msgType);
+    if (status) qs.set('status', status);
+    if (keyword) qs.set('keyword', keyword);
+    try {
+      const res = await fetch('/api/notifications/history/export?' + qs.toString());
+      const data = await res.json();
+      if (badge) badge.textContent = `${Number(data.total || 0).toLocaleString()}건`;
+    } catch (e) {
+      if (badge) badge.textContent = '-';
+    }
+  }
+
+  function openHistoryExcelModal() {
+    const form = document.getElementById('filterForm');
+    document.getElementById('exportStartDate').value = document.getElementById('startDateInput')?.value || '';
+    document.getElementById('exportEndDate').value = document.getElementById('endDateInput')?.value || '';
+    document.getElementById('exportMsgType').value = form?.querySelector('[name="msgType"]')?.value || '';
+    document.getElementById('exportStatus').value = form?.querySelector('[name="status"]')?.value || '';
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalHistoryExcelExport'));
+    modal.show();
+    refreshExportHistoryCount();
+  }
+
+  function setExportDateRange(range) {
+    const startEl = document.getElementById('exportStartDate');
+    const endEl = document.getElementById('exportEndDate');
+    if (range === 'all') {
+      startEl.value = '';
+      endEl.value = '';
+      refreshExportHistoryCount();
+      return;
+    }
+    const end = new Date();
+    const start = new Date();
+    if (range === '7days') start.setDate(end.getDate() - 7);
+    else if (range === '1month') start.setMonth(end.getMonth() - 1);
+    else if (range === '3months') start.setMonth(end.getMonth() - 3);
+    const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    startEl.value = fmt(start);
+    endEl.value = fmt(end);
+    refreshExportHistoryCount();
+  }
+
+  function executeHistoryExcelExport() {
+    const startDate = document.getElementById('exportStartDate')?.value || '';
+    const endDate = document.getElementById('exportEndDate')?.value || '';
+    if (startDate && endDate && startDate > endDate) {
+      alert('시작일이 종료일보다 클 수 없습니다.');
+      return;
+    }
+    const qs = new URLSearchParams();
+    if (startDate) qs.set('startDate', startDate);
+    if (endDate) qs.set('endDate', endDate);
+    const msgType = document.getElementById('exportMsgType')?.value || '';
+    const status = document.getElementById('exportStatus')?.value || '';
+    const keyword = document.getElementById('filterForm')?.querySelector('[name="keyword"]')?.value || '';
+    if (msgType) qs.set('msgType', msgType);
+    if (status) qs.set('status', status);
+    if (keyword) qs.set('keyword', keyword);
+
+    const modalEl = document.getElementById('modalHistoryExcelExport');
+    const modalInst = bootstrap.Modal.getInstance(modalEl);
+    if (modalInst) modalInst.hide();
+
+    window.location.href = '/api/notifications/history/export?' + qs.toString();
+  }
+
   // 빠른 날짜 범위 설정 헬퍼
   function setDateRange(range) {
     const end = new Date();

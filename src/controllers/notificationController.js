@@ -7,6 +7,36 @@ const mockSmsTemplates = [];
 const mockAlimtalkTemplates = [];
 const mockHistoryList = [];
 
+/**
+ * 단체 발송 수신자 목록을 요청 본문에서 해석합니다.
+ * sendAllMatching === true 인 경우 조건에 매칭되는 전체 고객(limit: 0)을 서버에서 직접 조회합니다.
+ */
+async function resolveBulkReceivers(body = {}) {
+  if (body.sendAllMatching === true || body.sendAllMatching === 'true') {
+    const { condition = 'AFTER_OVER', days = 183, maxDays = null, appJoinYn = '', keyword = '', targetScope = 'REAL' } = body;
+    const parsedDays = days !== undefined && days !== '' ? parseInt(days, 10) : 183;
+    const result = await NotificationModel.getTargetRecipients({
+      condition,
+      days: isNaN(parsedDays) ? 0 : parsedDays,
+      maxDays,
+      appJoinYn: appJoinYn || '',
+      keyword: keyword || '',
+      targetScope: targetScope || 'REAL',
+      limit: 0
+    });
+    return (result.items || []).map((r) => ({
+      name: r.cust_nm || '',
+      phone: r.phone_num || '',
+      model: r.model_nm || '',
+      date: r.opening_dt || '',
+      principal: r.installment_principal || 0,
+      price: r.installment_principal || 0,
+      plan: r.plan_nm || ''
+    }));
+  }
+  return Array.isArray(body.receiverList) ? body.receiverList : [];
+}
+
 const notificationController = {
   /**
    * 문자(SMS/LMS) 관리 화면 렌더링
@@ -38,9 +68,8 @@ const notificationController = {
         }
       }
 
-      const firstTpl = (templates && templates.length > 0) ? templates[0] : null;
-      const initCond = firstTpl ? (firstTpl.condition_type || 'AFTER_OVER') : 'AFTER_OVER';
-      const initDays = firstTpl && firstTpl.condition_days !== undefined ? firstTpl.condition_days : 183;
+      const initCond = 'D_DAY';
+      const initDays = 0;
 
       const initialRecipientsResult = await NotificationModel.getTargetRecipients({
         condition: initCond,
@@ -49,9 +78,12 @@ const notificationController = {
         limit: 50
       });
 
+      const globalSendLocked = await NotificationModel.getGlobalSendLock();
+
       res.render('notificationSms', {
         title: '문자 관리 (SMS/LMS)',
         activeMenu: 'notification-sms',
+        globalSendLocked,
         templates,
         sendConditions,
         batchLogs,
@@ -76,9 +108,12 @@ const notificationController = {
       });
     } catch (err) {
       console.error('renderSmsPage error:', err);
+      const globalSendLocked = await NotificationModel.getGlobalSendLock();
+
       res.render('notificationSms', {
         title: '문자 관리 (SMS/LMS)',
         activeMenu: 'notification-sms',
+        globalSendLocked,
         templates: mockSmsTemplates,
         batchLogs: [],
         aligoConfig: { apiKey: '', userId: '', sender: '', testmodeYn: 'Y' },
@@ -142,9 +177,8 @@ const notificationController = {
         }
       }
       const lastSyncDt = await NotificationModel.getAlimtalkLastSyncTime();
-      const firstTpl = (templates && templates.length > 0) ? templates[0] : null;
-      const initCond = firstTpl ? (firstTpl.condition_type || 'D_DAY') : 'D_DAY';
-      const initDays = firstTpl && firstTpl.condition_days !== undefined ? firstTpl.condition_days : 0;
+      const initCond = 'D_DAY';
+      const initDays = 0;
       const initialRecipientsResult = await NotificationModel.getTargetRecipients({
         condition: initCond,
         days: initDays,
@@ -180,9 +214,12 @@ const notificationController = {
         }
       }
 
+      const globalSendLocked = await NotificationModel.getGlobalSendLock();
+
       res.render('notificationAlimtalk', {
         title: '알림톡 관리 (카카오)',
         activeMenu: 'notification-alimtalk',
+        globalSendLocked,
         templates,
         sendConditions,
         batchLogs,
@@ -210,9 +247,12 @@ const notificationController = {
       });
     } catch (err) {
       console.error('renderAlimtalkPage error:', err);
+      const globalSendLocked = await NotificationModel.getGlobalSendLock();
+
       res.render('notificationAlimtalk', {
         title: '알림톡 관리 (카카오)',
         activeMenu: 'notification-alimtalk',
+        globalSendLocked,
         templates: mockAlimtalkTemplates,
         batchLogs: [],
         surebizConfig: {
@@ -249,7 +289,8 @@ const notificationController = {
    * 메세지 발송 이력 조회 화면 렌더링 (실제 sms_log DB 연동)
    */
   async renderHistoryPage(req, res) {
-    const { startDate = '', endDate = '', msgType = '', status = '', keyword = '', page = 1 } = req.query;
+    const { startDate = '', endDate = '', msgType = '', status = '', keyword = '', page = 1, limit = 50 } = req.query;
+    const parsedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 50));
 
     try {
       // 이력 페이지 진입 시 대기 중인 SureBiz 알림톡 최종 전송 결과를 자동 동기화
@@ -257,7 +298,7 @@ const notificationController = {
 
       const historyResult = await NotificationModel.getHistoryList({
         page: parseInt(page, 10) || 1,
-        limit: 20,
+        limit: parsedLimit,
         startDate,
         endDate,
         msgType,
@@ -287,11 +328,73 @@ const notificationController = {
         title: '메세지 발송 이력',
         activeMenu: 'notification-history',
         historyList: mockHistoryList,
-        pagination: { page: 1, totalPages: 1, total: mockHistoryList.length, limit: 20 },
+        pagination: { page: 1, totalPages: 1, total: mockHistoryList.length, limit: 50 },
         filters: { startDate, endDate, msgType, status, keyword },
         stats: { totalCount: mockHistoryList.length, todayCount: 0, successCount: mockHistoryList.length, failCount: 0, successRate: '100%' },
         dbStatus: db.getDbStatus()
       });
+    }
+  },
+
+  /**
+   * API: 발송 이력 엑셀(CSV) 다운로드 (기간/채널/상태/키워드 필터 적용)
+   */
+  async exportHistoryExcel(req, res) {
+    try {
+      const { startDate = '', endDate = '', msgType = '', status = '', keyword = '', countOnly = '' } = req.query;
+      if (countOnly === '1' || countOnly === 'true') {
+        const cntRes = await NotificationModel.getHistoryList({
+          page: 1,
+          limit: 1,
+          startDate,
+          endDate,
+          msgType,
+          status,
+          keyword
+        });
+        return res.json({ success: true, total: Number(cntRes.total) || 0 });
+      }
+      const result = await NotificationModel.getHistoryList({
+        page: 1,
+        limit: 0,
+        startDate,
+        endDate,
+        msgType,
+        status,
+        keyword
+      });
+      const rows = result.items || [];
+      const csvEsc = (v) => `"${String(v === null || v === undefined ? '' : v).replace(/"/g, '""')}"`;
+      const header = ['번호(ID)', '채널', '구분', '수신자명', '수신번호', '발신번호', '템플릿코드', '발송상태', '결과코드', '상세메시지', '제목', '내용', '발송시각'];
+      const lines = [header.map(csvEsc).join(',')];
+      for (const r of rows) {
+        lines.push([
+          r.id,
+          r.msg_type,
+          r.is_test === 'Y' ? '테스트' : '실발송',
+          r.receiver_name || '',
+          r.receiver_phone || '',
+          r.sender_phone || '',
+          r.template_code || '',
+          r.status || '',
+          r.result_code || '',
+          r.status_desc || '',
+          r.title || '',
+          r.content || '',
+          r.sent_dt || ''
+        ].map(csvEsc).join(','));
+      }
+
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+      const filename = `notification_history_${stamp}.csv`;
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      return res.send('\uFEFF' + lines.join('\r\n'));
+    } catch (err) {
+      console.error('exportHistoryExcel error:', err);
+      return res.status(500).send('엑셀 다운로드 중 오류가 발생했습니다: ' + err.message);
     }
   },
 
@@ -393,6 +496,7 @@ const notificationController = {
 
     const checkAndRunDueSchedules = async () => {
       if (this._batchRunningLock) return;
+      if (await NotificationModel.getGlobalSendLock()) return;
       this._batchRunningLock = true;
       try {
         const now = new Date();
@@ -480,6 +584,13 @@ const notificationController = {
    * 스케줄 1회 실행 코어 로직 (자동 스케줄러 & 수동 즉시 실행 공용)
    */
   async executeScheduleSlot({ id, channel = 'SMS', triggerType = 'MANUAL', slotKey = null, overrideTestmode = null }) {
+    if (await NotificationModel.getGlobalSendLock()) {
+      return {
+        success: false,
+        status: 423,
+        message: '🚨 [긴급 발송 중단] 현재 전체 발송 차단 상태이므로 배치 실행이 중단되었습니다.'
+      };
+    }
     const tpl = await NotificationModel.getTemplateById(id, channel);
     if (!tpl) {
       return { success: false, status: 404, message: '해당 스케줄(템플릿)을 찾을 수 없습니다.' };
@@ -494,18 +605,45 @@ const notificationController = {
     }
 
     const activeTestmode = String(overrideTestmode || tpl.testmode_yn || 'Y').toUpperCase() === 'N' ? 'N' : 'Y';
-    const recipientsResult = await NotificationModel.getTargetRecipients({
-      condition: tpl.condition_type || 'D_DAY',
-      days: tpl.condition_days || 0,
-      limit: 0
-    });
-    const rawTargetList = recipientsResult.items || [];
+    let parsedFilter = {};
+    try {
+      parsedFilter = typeof tpl.filter_json === 'string' ? JSON.parse(tpl.filter_json || '{}') : (tpl.filter_json || {});
+    } catch (e) {}
+    const targetScope = tpl.condition_type === 'TEST_ACCOUNTS' ? 'TEST_ONLY' : (parsedFilter.targetScope || 'REAL');
+    const resolvedCondition = tpl.condition_type === 'TEST_ACCOUNTS' ? 'ALL' : (tpl.condition_type || 'D_DAY');
 
-    // dup_prevent_days === -1 인 경우(다중 회차 테스트 등) 중복 제외 생략, 그 외에는 영구 중복 발송 방지 적용
-    const allowRepeat = Number(tpl.dup_prevent_days) < 0;
+    let rawTargetList = [];
+    if (tpl.condition_type === 'DIRECT_TEST') {
+      const directList = Array.isArray(parsedFilter.directReceivers) ? parsedFilter.directReceivers : [];
+      const pad = n => String(n).padStart(2, '0');
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      rawTargetList = directList
+        .filter(item => item && item.phone)
+        .map(item => ({
+          cust_nm: item.name || '테스트 고객',
+          phone_num: item.phone,
+          model_nm: '테스트 단말기',
+          opening_dt: todayStr,
+          installment_principal: 0,
+          plan_nm: ''
+        }));
+    } else {
+      const recipientsResult = await NotificationModel.getTargetRecipients({
+        condition: resolvedCondition,
+        days: tpl.condition_days || 0,
+        maxDays: tpl.condition_days_max || null,
+        targetScope,
+        limit: 0
+      });
+      rawTargetList = recipientsResult.items || [];
+    }
+
+    // dup_prevent_days < 0(중복 허용) 또는 DIRECT_TEST 또는 TEST_ONLY(테스트 계정 검증) 또는 테스트모드 실행 시 중복 제외 생략
+    const allowRepeat = Number(tpl.dup_prevent_days) < 0 || tpl.condition_type === 'DIRECT_TEST' || targetScope === 'TEST_ONLY' || activeTestmode === 'Y';
     const recentlySentSet = allowRepeat
       ? new Set()
-      : await NotificationModel.getRecentlySentPhones(tpl.template_code, 0);
+      : await NotificationModel.getRecentlySentPhones(tpl.template_code, tpl.dup_prevent_days ?? 0, tpl.id);
     const targetList = rawTargetList.filter(item => {
       const cleanPhone = String(item.phone_num || '').replace(/[^0-9]/g, '');
       return cleanPhone && !recentlySentSet.has(cleanPhone);
@@ -544,6 +682,7 @@ const notificationController = {
 
     let successCount = 0;
     let failCount = 0;
+    const effectiveSendSource = (targetScope === 'TEST_ONLY' || tpl.condition_type === 'DIRECT_TEST') ? 'TEST_BATCH' : 'BATCH';
 
     if (channel === 'ALIMTALK') {
       for (const item of targetList) {
@@ -560,8 +699,14 @@ const notificationController = {
             installment_principal: item.installment_principal || 0
           },
           testmode: activeTestmode,
-          resendYn: tpl.fallback_sms_yn || 'N'
+          resendYn: tpl.fallback_sms_yn || 'N',
+          scheduleId: tpl.id,
+          sendSource: effectiveSendSource
         });
+        if (res && res.blockedByGlobalLock) {
+          failCount++;
+          break;
+        }
         if (res.success) successCount++;
         else failCount++;
       }
@@ -581,8 +726,14 @@ const notificationController = {
           content: fullContent,
           templateCode: tpl.template_code,
           isTest: activeTestmode === 'Y',
-          testmode: activeTestmode
+          testmode: activeTestmode,
+          scheduleId: tpl.id,
+          sendSource: effectiveSendSource
         });
+        if (res && res.blockedByGlobalLock) {
+          failCount++;
+          break;
+        }
         if (res.success) successCount++;
         else failCount++;
       }
@@ -658,9 +809,13 @@ const notificationController = {
    */
   async sendBulkSms(req, res) {
     try {
-      const { receiverList, title, templateContent, templateCode, rdate, rtime, testmode } = req.body;
+      const { title, templateContent, templateCode, rdate, rtime, testmode } = req.body;
+      if (req.body.sendAllMatching === true && String(testmode || 'Y').toUpperCase() === 'N' && req.body.confirmRealBulk !== true) {
+        return res.status(400).json({ success: false, message: '대량 실발송 2차 안전 확인이 누락되었습니다. 페이지를 새로고침(Ctrl+F5) 후 다시 시도해 주세요.' });
+      }
+      const receiverList = await resolveBulkReceivers(req.body);
 
-      if (!receiverList || !Array.isArray(receiverList) || receiverList.length === 0) {
+      if (!receiverList || receiverList.length === 0) {
         return res.status(400).json({ success: false, message: '발송할 수신자 목록이 비어있습니다.' });
       }
 
@@ -674,6 +829,9 @@ const notificationController = {
         testmode
       });
 
+      if (result.blockedByGlobalLock) {
+        return res.status(423).json({ success: false, ...result });
+      }
       return res.json({ success: true, ...result });
     } catch (err) {
       console.error('sendBulkSms error:', err);
@@ -780,11 +938,15 @@ const notificationController = {
    */
   async sendBulkAlimtalk(req, res) {
     try {
-      const { templateId, templateCode, receiverList, rdate, rtime, testmode, resendYn } = req.body;
+      const { templateId, templateCode, rdate, rtime, testmode, resendYn } = req.body;
       if (!templateId && !templateCode) {
         return res.status(400).json({ success: false, message: '발송할 승인된 알림톡 템플릿을 선택해 주세요.' });
       }
-      if (!receiverList || !Array.isArray(receiverList) || receiverList.length === 0) {
+      if (req.body.sendAllMatching === true && String(testmode || 'Y').toUpperCase() === 'N' && req.body.confirmRealBulk !== true) {
+        return res.status(400).json({ success: false, message: '대량 실발송 2차 안전 확인이 누락되었습니다. 페이지를 새로고침(Ctrl+F5) 후 다시 시도해 주세요.' });
+      }
+      const receiverList = await resolveBulkReceivers(req.body);
+      if (!receiverList || receiverList.length === 0) {
         return res.status(400).json({ success: false, message: '발송할 수신자 목록이 비어 있습니다.' });
       }
 
@@ -904,15 +1066,17 @@ const notificationController = {
    */
   async getTargetRecipients(req, res) {
     try {
-      const { condition = 'AFTER_OVER', days = 183, appJoinYn = '', keyword = '', page = 1, limit = 50 } = req.query;
+      const { condition = 'AFTER_OVER', days = 183, maxDays = null, appJoinYn = '', keyword = '', targetScope = 'REAL', page = 1, limit = 50 } = req.query;
       const parsedDays = days !== undefined && days !== '' ? parseInt(days, 10) : 183;
       const parsedPage = Math.max(1, parseInt(page, 10) || 1);
       const parsedLimit = (String(limit) === '0' || String(limit).toLowerCase() === 'all') ? 0 : (parseInt(limit, 10) || 50);
       const result = await NotificationModel.getTargetRecipients({
         condition,
         days: isNaN(parsedDays) ? 0 : parsedDays,
+        maxDays,
         appJoinYn,
         keyword,
+        targetScope,
         page: parsedPage,
         limit: parsedLimit
       });
@@ -923,6 +1087,92 @@ const notificationController = {
     } catch (err) {
       console.error('getTargetRecipients error:', err);
       return res.status(500).json({ success: false, message: '발송 대상 고객 조회 중 오류: ' + err.message });
+    }
+  },
+
+  /**
+   * 테스트 계정 등록 페이지 렌더링
+   */
+  async renderTestAccountsPage(req, res) {
+    try {
+      const testAccounts = await NotificationModel.getTestAccounts();
+      res.render('notificationTestAccounts', {
+        title: '테스트 계정 등록',
+        activeMenu: 'notification-test-accounts',
+        testAccounts,
+        dbStatus: db.getDbStatus()
+      });
+    } catch (err) {
+      console.error('renderTestAccountsPage error:', err);
+      res.status(500).send('테스트 계정 페이지 로드 중 오류가 발생했습니다.');
+    }
+  },
+
+  /**
+   * API: 테스트 계정 추가
+   */
+  async saveTestAccount(req, res) {
+    try {
+      const result = await NotificationModel.saveTestAccount(req.body || {});
+      return res.status(result.success ? 200 : 400).json(result);
+    } catch (err) {
+      console.error('saveTestAccount error:', err);
+      return res.status(500).json({ success: false, message: '테스트 계정 등록 중 오류: ' + err.message });
+    }
+  },
+
+  /**
+   * API: 테스트 계정 삭제
+   */
+  async deleteTestAccount(req, res) {
+    try {
+      const result = await NotificationModel.deleteTestAccount(req.params.id);
+      return res.status(result.success ? 200 : 400).json(result);
+    } catch (err) {
+      console.error('deleteTestAccount error:', err);
+      return res.status(500).json({ success: false, message: '테스트 계정 삭제 중 오류: ' + err.message });
+    }
+  },
+
+  /**
+   * API: 채널별 가동 중 스케줄 전체 일시 중지
+   */
+  async pauseAllSchedules(req, res) {
+    try {
+      const channel = String(req.body?.channel || 'SMS').toUpperCase() === 'ALIMTALK' ? 'ALIMTALK' : 'SMS';
+      const result = await NotificationModel.pauseAllSchedules(channel);
+      const label = channel === 'ALIMTALK' ? '알림톡' : '문자';
+      return res.json({
+        success: true,
+        pausedCount: result.pausedCount,
+        message: result.pausedCount > 0
+          ? `${label} 가동 중 스케줄 ${result.pausedCount}건이 모두 일시 중지되었습니다. (설정 및 데이터는 그대로 유지됩니다.)`
+          : `현재 가동 중인 ${label} 스케줄이 없습니다.`
+      });
+    } catch (err) {
+      console.error('pauseAllSchedules error:', err);
+      return res.status(500).json({ success: false, message: '전체 스케줄 일시 중지 오류: ' + err.message });
+    }
+  },
+
+  /**
+   * API: 전역 긴급 발송 중단(Kill Switch) 토글
+   */
+  async toggleGlobalSendLock(req, res) {
+    try {
+      const current = await NotificationModel.getGlobalSendLock();
+      const next = (typeof req.body?.locked === 'boolean') ? req.body.locked : !current;
+      const locked = await NotificationModel.setGlobalSendLock(next);
+      return res.json({
+        success: true,
+        locked,
+        message: locked
+          ? '🚨 긴급 발송 전체 중단이 즉시 가동되었습니다. 진행 중이던 발송 및 모든 신규·자동 발송이 차단됩니다.'
+          : '✅ 긴급 발송 차단이 해제되었습니다. 정상 발송이 가능합니다.'
+      });
+    } catch (err) {
+      console.error('toggleGlobalSendLock error:', err);
+      return res.status(500).json({ success: false, message: '긴급 중단 설정 변경 오류: ' + err.message });
     }
   }
 };

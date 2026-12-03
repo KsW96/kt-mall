@@ -87,8 +87,19 @@ const NotificationModel = {
   /**
    * 발송 조건 기준 한글 요약문 생성 헬퍼 (공통코드 SEND_CONDITION 연동)
    */
-  formatConditionDesc(conditionType = 'D_DAY', conditionDays = 0) {
+  formatConditionDesc(conditionType = 'D_DAY', conditionDays = 0, conditionDaysMax = null, directCount = 0) {
     const days = parseInt(conditionDays, 10) || 0;
+    const maxDaysRaw = (conditionDaysMax !== null && conditionDaysMax !== undefined && conditionDaysMax !== '') ? parseInt(conditionDaysMax, 10) : null;
+    const maxDays = (maxDaysRaw !== null && !isNaN(maxDaysRaw) && maxDaysRaw > 0) ? maxDaysRaw : null;
+    if (conditionType === 'TEST_ACCOUNTS') {
+      return '테스트 계정 전용';
+    }
+    if (conditionType === 'DIRECT_TEST') {
+      return directCount > 0 ? `직접 입력 테스트 (${directCount}명)` : '직접 입력 (테스트용)';
+    }
+    if (conditionType === 'AFTER_RANGE') {
+      return maxDays !== null ? `개통 후 ${days}일 ~ ${maxDays}일 경과` : `개통 후 ${days}일 이상 경과`;
+    }
     const customCfg = this._condMap && this._condMap[conditionType];
     if (customCfg && customCfg.item_name) {
       const rawName = String(customCfg.item_name);
@@ -264,21 +275,21 @@ const NotificationModel = {
       await db.query(`
         CREATE TABLE IF NOT EXISTS sms_log (
           id INT AUTO_INCREMENT PRIMARY KEY,
-          msg_type VARCHAR(10) NOT NULL DEFAULT 'SMS',
+          msg_type VARCHAR(30) NOT NULL DEFAULT 'SMS',
           sender_phone VARCHAR(30) NOT NULL,
-          receiver_name VARCHAR(50) DEFAULT NULL,
+          receiver_name VARCHAR(100) DEFAULT NULL,
           receiver_phone VARCHAR(30) NOT NULL,
-          title VARCHAR(150) DEFAULT NULL,
+          title VARCHAR(255) DEFAULT NULL,
           content TEXT NOT NULL,
-          template_code VARCHAR(50) DEFAULT NULL,
+          template_code VARCHAR(100) DEFAULT NULL,
           reservation_dt VARCHAR(30) DEFAULT NULL,
-          status VARCHAR(20) NOT NULL DEFAULT 'SUCCESS',
-          status_desc VARCHAR(255) DEFAULT NULL,
+          status VARCHAR(30) NOT NULL DEFAULT 'SUCCESS',
+          status_desc TEXT DEFAULT NULL,
           result_code VARCHAR(50) DEFAULT NULL,
-          msg_id VARCHAR(50) DEFAULT NULL,
+          msg_id VARCHAR(120) DEFAULT NULL,
           carrier VARCHAR(30) DEFAULT NULL,
           is_test CHAR(1) DEFAULT 'N',
-          send_source VARCHAR(20) DEFAULT 'MANUAL',
+          send_source VARCHAR(30) DEFAULT 'MANUAL',
           schedule_id INT DEFAULT NULL,
           sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -306,27 +317,27 @@ const NotificationModel = {
       await db.query(`
         CREATE TABLE IF NOT EXISTS sms_template (
           id INT AUTO_INCREMENT PRIMARY KEY,
-          template_code VARCHAR(50) NOT NULL UNIQUE,
-          template_name VARCHAR(100) NOT NULL,
-          msg_type VARCHAR(10) NOT NULL DEFAULT 'SMS',
+          template_code VARCHAR(100) NOT NULL UNIQUE,
+          template_name VARCHAR(200) NOT NULL,
+          msg_type VARCHAR(30) NOT NULL DEFAULT 'SMS',
           condition_type VARCHAR(30) DEFAULT 'D_DAY',
           condition_days INT DEFAULT 0,
-          condition_desc VARCHAR(100) DEFAULT NULL,
+          condition_desc VARCHAR(255) DEFAULT NULL,
           start_date VARCHAR(20) DEFAULT NULL,
           end_date VARCHAR(20) DEFAULT NULL,
           send_cycle VARCHAR(30) DEFAULT 'DAILY',
-          cycle_detail VARCHAR(50) DEFAULT NULL,
-          send_cycle_desc VARCHAR(100) DEFAULT NULL,
-          send_time VARCHAR(20) DEFAULT '10:00',
+          cycle_detail VARCHAR(100) DEFAULT NULL,
+          send_cycle_desc VARCHAR(255) DEFAULT NULL,
+          send_time VARCHAR(500) DEFAULT '10:00',
           target_category VARCHAR(100) DEFAULT '전체',
-          title VARCHAR(150) DEFAULT '',
+          title VARCHAR(255) DEFAULT '',
           content TEXT NOT NULL,
           variables JSON DEFAULT NULL,
           filter_json JSON DEFAULT NULL,
           testmode_yn CHAR(1) NOT NULL DEFAULT 'Y',
-          dup_prevent_days INT DEFAULT 30,
+          dup_prevent_days INT DEFAULT 0,
           last_run_at DATETIME DEFAULT NULL,
-          last_run_status VARCHAR(100) DEFAULT NULL,
+          last_run_status VARCHAR(255) DEFAULT NULL,
           use_yn CHAR(1) NOT NULL DEFAULT 'Y',
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -337,6 +348,7 @@ const NotificationModel = {
 
       // 기존 sms_template 테이블에 발송 기간, 주기 상세, 배치 상태 컬럼 무중단 추가
       const extraCols = [
+        { name: 'condition_days_max', ddl: 'INT DEFAULT NULL AFTER condition_days' },
         { name: 'start_date', ddl: 'VARCHAR(20) DEFAULT NULL AFTER condition_desc' },
         { name: 'end_date', ddl: 'VARCHAR(20) DEFAULT NULL AFTER start_date' },
         { name: 'cycle_detail', ddl: 'VARCHAR(50) DEFAULT NULL AFTER send_cycle' },
@@ -359,30 +371,30 @@ const NotificationModel = {
       await db.query(`
         CREATE TABLE IF NOT EXISTS alimtalk_template (
           id INT AUTO_INCREMENT PRIMARY KEY,
-          template_code VARCHAR(50) NOT NULL UNIQUE,
-          template_name VARCHAR(100) NOT NULL,
-          kakao_code VARCHAR(60) DEFAULT NULL,
+          template_code VARCHAR(100) NOT NULL UNIQUE,
+          template_name VARCHAR(200) NOT NULL,
+          kakao_code VARCHAR(100) DEFAULT NULL,
           kakao_status VARCHAR(30) DEFAULT '승인완료',
           condition_type VARCHAR(30) DEFAULT 'D_DAY',
           condition_days INT DEFAULT 0,
-          condition_desc VARCHAR(100) DEFAULT NULL,
+          condition_desc VARCHAR(255) DEFAULT NULL,
           start_date VARCHAR(20) DEFAULT NULL,
           end_date VARCHAR(20) DEFAULT NULL,
           send_cycle VARCHAR(30) DEFAULT 'DAILY',
-          cycle_detail VARCHAR(50) DEFAULT '매일',
-          send_cycle_desc VARCHAR(100) DEFAULT NULL,
-          send_time VARCHAR(20) DEFAULT '10:00',
+          cycle_detail VARCHAR(100) DEFAULT '매일',
+          send_cycle_desc VARCHAR(255) DEFAULT NULL,
+          send_time VARCHAR(500) DEFAULT '10:00',
           target_category VARCHAR(100) DEFAULT '전체',
-          title VARCHAR(150) DEFAULT '',
+          title VARCHAR(255) DEFAULT '',
           content TEXT NOT NULL,
           buttons JSON DEFAULT NULL,
           variables JSON DEFAULT NULL,
           filter_json JSON DEFAULT NULL,
           testmode_yn CHAR(1) NOT NULL DEFAULT 'Y',
           fallback_sms_yn CHAR(1) NOT NULL DEFAULT 'N',
-          dup_prevent_days INT DEFAULT 30,
+          dup_prevent_days INT DEFAULT 0,
           last_run_at DATETIME DEFAULT NULL,
-          last_run_status VARCHAR(100) DEFAULT NULL,
+          last_run_status VARCHAR(255) DEFAULT NULL,
           use_yn CHAR(1) NOT NULL DEFAULT 'Y',
           source_created_at VARCHAR(30) DEFAULT NULL,
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -392,11 +404,58 @@ const NotificationModel = {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
       `);
 
-      // alimtalk_template 무중단 마이그레이션 (source_created_at 컬럼 추가)
+      // alimtalk_template 무중단 마이그레이션 (source_created_at, condition_days_max, send_time 길이 확장)
       try {
         const [colRows] = await db.query("SHOW COLUMNS FROM alimtalk_template LIKE 'source_created_at'");
         if (colRows.length === 0) {
           await db.query('ALTER TABLE alimtalk_template ADD COLUMN source_created_at VARCHAR(30) DEFAULT NULL AFTER use_yn');
+        }
+        const [maxColRows] = await db.query("SHOW COLUMNS FROM alimtalk_template LIKE 'condition_days_max'");
+        if (maxColRows.length === 0) {
+          await db.query('ALTER TABLE alimtalk_template ADD COLUMN condition_days_max INT DEFAULT NULL AFTER condition_days');
+        }
+        const alterWidens = [
+          "ALTER TABLE sms_log MODIFY COLUMN msg_type VARCHAR(30) NOT NULL DEFAULT 'SMS'",
+          "ALTER TABLE sms_log MODIFY COLUMN receiver_name VARCHAR(100) DEFAULT NULL",
+          "ALTER TABLE sms_log MODIFY COLUMN title VARCHAR(255) DEFAULT NULL",
+          "ALTER TABLE sms_log MODIFY COLUMN template_code VARCHAR(100) DEFAULT NULL",
+          "ALTER TABLE sms_log MODIFY COLUMN status VARCHAR(30) NOT NULL DEFAULT 'SUCCESS'",
+          "ALTER TABLE sms_log MODIFY COLUMN status_desc TEXT DEFAULT NULL",
+          "ALTER TABLE sms_log MODIFY COLUMN msg_id VARCHAR(120) DEFAULT NULL",
+          "ALTER TABLE sms_log MODIFY COLUMN send_source VARCHAR(30) DEFAULT 'MANUAL'",
+          "ALTER TABLE sms_template MODIFY COLUMN template_code VARCHAR(100) NOT NULL",
+          "ALTER TABLE sms_template MODIFY COLUMN template_name VARCHAR(200) NOT NULL",
+          "ALTER TABLE sms_template MODIFY COLUMN msg_type VARCHAR(30) NOT NULL DEFAULT 'SMS'",
+          "ALTER TABLE sms_template MODIFY COLUMN condition_desc VARCHAR(255) DEFAULT NULL",
+          "ALTER TABLE sms_template MODIFY COLUMN cycle_detail VARCHAR(100) DEFAULT NULL",
+          "ALTER TABLE sms_template MODIFY COLUMN send_cycle_desc VARCHAR(255) DEFAULT NULL",
+          "ALTER TABLE sms_template MODIFY COLUMN send_time VARCHAR(500) DEFAULT '10:00'",
+          "ALTER TABLE sms_template MODIFY COLUMN title VARCHAR(255) DEFAULT ''",
+          "ALTER TABLE sms_template MODIFY COLUMN last_run_status VARCHAR(255) DEFAULT NULL",
+          "ALTER TABLE alimtalk_template MODIFY COLUMN template_code VARCHAR(100) NOT NULL",
+          "ALTER TABLE alimtalk_template MODIFY COLUMN template_name VARCHAR(200) NOT NULL",
+          "ALTER TABLE alimtalk_template MODIFY COLUMN kakao_code VARCHAR(100) DEFAULT NULL",
+          "ALTER TABLE alimtalk_template MODIFY COLUMN condition_desc VARCHAR(255) DEFAULT NULL",
+          "ALTER TABLE alimtalk_template MODIFY COLUMN cycle_detail VARCHAR(100) DEFAULT '매일'",
+          "ALTER TABLE alimtalk_template MODIFY COLUMN send_cycle_desc VARCHAR(255) DEFAULT NULL",
+          "ALTER TABLE alimtalk_template MODIFY COLUMN send_time VARCHAR(500) DEFAULT '10:00'",
+          "ALTER TABLE alimtalk_template MODIFY COLUMN title VARCHAR(255) DEFAULT ''",
+          "ALTER TABLE alimtalk_template MODIFY COLUMN last_run_status VARCHAR(255) DEFAULT NULL",
+          "ALTER TABLE notification_schedule MODIFY COLUMN template_code VARCHAR(100) NOT NULL",
+          "ALTER TABLE notification_schedule MODIFY COLUMN schedule_name VARCHAR(200) NOT NULL",
+          "ALTER TABLE notification_schedule MODIFY COLUMN condition_desc VARCHAR(255) DEFAULT NULL",
+          "ALTER TABLE notification_schedule MODIFY COLUMN cycle_detail VARCHAR(100) DEFAULT '매일'",
+          "ALTER TABLE notification_schedule MODIFY COLUMN send_cycle_desc VARCHAR(255) DEFAULT NULL",
+          "ALTER TABLE notification_schedule MODIFY COLUMN send_time VARCHAR(500) DEFAULT '10:00'",
+          "ALTER TABLE notification_schedule MODIFY COLUMN last_run_status VARCHAR(255) DEFAULT NULL",
+          "ALTER TABLE notification_batch_log MODIFY COLUMN slot_key VARCHAR(100) DEFAULT NULL",
+          "ALTER TABLE notification_batch_log MODIFY COLUMN template_code VARCHAR(100) DEFAULT NULL",
+          "ALTER TABLE notification_batch_log MODIFY COLUMN template_name VARCHAR(200) DEFAULT NULL",
+          "ALTER TABLE notification_batch_log MODIFY COLUMN condition_summary VARCHAR(255) DEFAULT NULL",
+          "ALTER TABLE notification_batch_log MODIFY COLUMN result_summary TEXT DEFAULT NULL"
+        ];
+        for (const ddl of alterWidens) {
+          await db.query(ddl).catch(() => {});
         }
       } catch (e) {}
 
@@ -406,24 +465,24 @@ const NotificationModel = {
           id INT AUTO_INCREMENT PRIMARY KEY,
           channel_type VARCHAR(20) NOT NULL DEFAULT 'SMS',
           template_id INT NOT NULL,
-          template_code VARCHAR(50) NOT NULL,
-          schedule_name VARCHAR(120) NOT NULL,
+          template_code VARCHAR(100) NOT NULL,
+          schedule_name VARCHAR(200) NOT NULL,
           condition_type VARCHAR(30) DEFAULT 'D_DAY',
           condition_days INT DEFAULT 0,
-          condition_desc VARCHAR(100) DEFAULT NULL,
+          condition_desc VARCHAR(255) DEFAULT NULL,
           filter_json JSON DEFAULT NULL,
           start_date VARCHAR(20) DEFAULT NULL,
           end_date VARCHAR(20) DEFAULT NULL,
           send_cycle VARCHAR(30) DEFAULT 'DAILY',
-          cycle_detail VARCHAR(50) DEFAULT '매일',
-          send_cycle_desc VARCHAR(100) DEFAULT NULL,
-          send_time VARCHAR(20) DEFAULT '10:00',
-          dup_prevent_days INT DEFAULT 30,
+          cycle_detail VARCHAR(100) DEFAULT '매일',
+          send_cycle_desc VARCHAR(255) DEFAULT NULL,
+          send_time VARCHAR(500) DEFAULT '10:00',
+          dup_prevent_days INT DEFAULT 0,
           testmode_yn CHAR(1) NOT NULL DEFAULT 'Y',
           fallback_sms_yn CHAR(1) NOT NULL DEFAULT 'N',
           use_yn CHAR(1) NOT NULL DEFAULT 'Y',
           last_run_at DATETIME DEFAULT NULL,
-          last_run_status VARCHAR(100) DEFAULT NULL,
+          last_run_status VARCHAR(255) DEFAULT NULL,
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           UNIQUE KEY uq_channel_tpl (channel_type, template_code),
@@ -436,18 +495,18 @@ const NotificationModel = {
         CREATE TABLE IF NOT EXISTS notification_batch_log (
           id INT AUTO_INCREMENT PRIMARY KEY,
           schedule_id INT DEFAULT NULL,
-          slot_key VARCHAR(50) DEFAULT NULL,
+          slot_key VARCHAR(100) DEFAULT NULL,
           channel_type VARCHAR(20) NOT NULL DEFAULT 'SMS',
-          template_code VARCHAR(50) DEFAULT NULL,
-          template_name VARCHAR(120) DEFAULT NULL,
+          template_code VARCHAR(100) DEFAULT NULL,
+          template_name VARCHAR(200) DEFAULT NULL,
           trigger_type VARCHAR(20) NOT NULL DEFAULT 'AUTO',
-          condition_summary VARCHAR(120) DEFAULT NULL,
+          condition_summary VARCHAR(255) DEFAULT NULL,
           target_count INT DEFAULT 0,
           success_count INT DEFAULT 0,
           fail_count INT DEFAULT 0,
           is_test CHAR(1) DEFAULT 'Y',
           status VARCHAR(20) DEFAULT 'SUCCESS',
-          result_summary VARCHAR(255) DEFAULT NULL,
+          result_summary TEXT DEFAULT NULL,
           executed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           INDEX idx_batch_exec (executed_at),
           INDEX idx_slot_key (schedule_id, slot_key)
@@ -619,6 +678,44 @@ const NotificationModel = {
   },
 
   /**
+   * 템플릿/스케줄 목록에 현재 조건 기준 예상 발송 인원 수(target_count) 부여
+   */
+  async attachTargetCounts(list) {
+    if (!Array.isArray(list) || list.length === 0) return list;
+    const countCache = new Map();
+    for (const item of list) {
+      let parsedFilter = {};
+      try {
+        parsedFilter = typeof item.filter_json === 'string' ? JSON.parse(item.filter_json || '{}') : (item.filter_json || {});
+      } catch (e) {}
+      const rawCond = String(item.condition_type || 'D_DAY').toUpperCase();
+      if (rawCond === 'DIRECT_TEST') {
+        item.target_count = Array.isArray(parsedFilter.directReceivers) ? parsedFilter.directReceivers.filter(r => r && r.phone).length : 0;
+        item.target_scope = 'DIRECT_TEST';
+        continue;
+      }
+      const targetScope = rawCond === 'TEST_ACCOUNTS' ? 'TEST_ONLY' : (parsedFilter.targetScope || 'REAL');
+      const cond = rawCond === 'TEST_ACCOUNTS' ? 'ALL' : rawCond;
+      item.target_scope = targetScope;
+      const days = parseInt(item.condition_days, 10) || 0;
+      const maxDays = (item.condition_days_max !== null && item.condition_days_max !== undefined && item.condition_days_max !== '')
+        ? parseInt(item.condition_days_max, 10)
+        : null;
+      const cacheKey = `${cond}|${days}|${maxDays ?? ''}|${targetScope}`;
+      if (!countCache.has(cacheKey)) {
+        try {
+          const res = await this.getTargetRecipients({ condition: cond, days, maxDays, targetScope, page: 1, limit: 1 });
+          countCache.set(cacheKey, Number(res?.total) || 0);
+        } catch (e) {
+          countCache.set(cacheKey, 0);
+        }
+      }
+      item.target_count = countCache.get(cacheKey);
+    }
+    return list;
+  },
+
+  /**
    * 문자 템플릿 목록 조회 (스케줄 메타 정보 포함)
    */
   async getTemplates() {
@@ -629,7 +726,7 @@ const NotificationModel = {
       try {
         const [rows] = await db.query(`
           SELECT 
-            id, template_code, template_name, msg_type, condition_type, condition_days, condition_desc,
+            id, template_code, template_name, msg_type, condition_type, condition_days, condition_days_max, condition_desc,
             start_date, end_date, send_cycle, cycle_detail, send_cycle_desc, send_time, target_category,
             title, content, variables, filter_json, testmode_yn, dup_prevent_days,
             DATE_FORMAT(last_run_at, '%Y-%m-%d %H:%i:%s') as last_run_at, last_run_status, use_yn,
@@ -637,20 +734,22 @@ const NotificationModel = {
           FROM sms_template
           ORDER BY id ASC
         `);
-        return rows.map(r => this.computeScheduleMeta({
+        const mapped = rows.map(r => this.computeScheduleMeta({
           ...r,
           channel_type: r.msg_type || 'SMS',
           variables: typeof r.variables === 'string' ? JSON.parse(r.variables || '[]') : (r.variables || [])
         }));
+        return await this.attachTargetCounts(mapped);
       } catch (err) {
         console.error('getTemplates Error:', err.message);
       }
     }
 
-    return mockSmsTemplates.map(r => this.computeScheduleMeta({
+    const mappedMock = mockSmsTemplates.map(r => this.computeScheduleMeta({
       ...r,
       channel_type: r.msg_type || 'SMS'
     }));
+    return await this.attachTargetCounts(mappedMock);
   },
 
   /**
@@ -665,7 +764,7 @@ const NotificationModel = {
         const [rows] = await db.query(`
           SELECT
             id, template_code, template_name, kakao_code, kakao_status,
-            condition_type, condition_days, condition_desc,
+            condition_type, condition_days, condition_days_max, condition_desc,
             start_date, end_date, send_cycle, cycle_detail, send_cycle_desc, send_time, target_category,
             title, content, buttons, variables, filter_json, testmode_yn, fallback_sms_yn, dup_prevent_days,
             DATE_FORMAT(last_run_at, '%Y-%m-%d %H:%i:%s') as last_run_at, last_run_status, use_yn,
@@ -674,23 +773,25 @@ const NotificationModel = {
           FROM alimtalk_template
           ORDER BY COALESCE(source_created_at, '') DESC, id ASC
         `);
-        return rows.map(r => this.computeScheduleMeta({
+        const mapped = rows.map(r => this.computeScheduleMeta({
           ...r,
           channel_type: 'ALIMTALK',
           buttons: typeof r.buttons === 'string' ? JSON.parse(r.buttons || '[]') : (r.buttons || []),
           variables: typeof r.variables === 'string' ? JSON.parse(r.variables || '[]') : (r.variables || [])
         }));
+        return await this.attachTargetCounts(mapped);
       } catch (err) {
         console.error('getAlimtalkTemplates Error:', err.message);
       }
     }
 
-    return [...mockAlimtalkTemplates]
+    const mappedMock = [...mockAlimtalkTemplates]
       .sort((a, b) => String(b.source_created_at || '').localeCompare(String(a.source_created_at || '')))
       .map(r => this.computeScheduleMeta({
         ...r,
         channel_type: 'ALIMTALK'
       }));
+    return await this.attachTargetCounts(mappedMock);
   },
 
   /**
@@ -776,6 +877,7 @@ const NotificationModel = {
       msg_type = 'SMS',
       condition_type = 'D_DAY',
       condition_days = 0,
+      condition_days_max = null,
       condition_desc = '',
       start_date = null,
       end_date = null,
@@ -787,12 +889,31 @@ const NotificationModel = {
       title = '',
       content = '',
       variables = [],
+      direct_receivers = null,
+      target_scope = 'REAL',
       testmode_yn = 'Y',
-      dup_prevent_days = 30,
+      dup_prevent_days = 0,
       use_yn = 'Y'
     } = data;
 
-    const finalCondDesc = condition_desc || this.formatConditionDesc(condition_type, condition_days);
+    const parsedMaxDays = (condition_days_max !== null && condition_days_max !== undefined && condition_days_max !== '')
+      ? (parseInt(condition_days_max, 10) || null)
+      : null;
+    const directList = Array.isArray(direct_receivers) ? direct_receivers.filter(r => r && r.phone) : [];
+    if (condition_type === 'DIRECT_TEST' && directList.length === 0) {
+      return { success: false, message: '직접 입력 (테스트용) 수신 번호가 비어 있어 저장할 수 없습니다.' };
+    }
+    const cleanScope = ['REAL', 'TEST_ONLY', 'ALL_INCL_TEST'].includes(String(target_scope || '').toUpperCase())
+      ? String(target_scope).toUpperCase()
+      : 'REAL';
+    const filterObj = condition_type === 'DIRECT_TEST'
+      ? { directReceivers: directList, targetScope: 'DIRECT_TEST' }
+      : { targetScope: cleanScope };
+    const filterJson = JSON.stringify(filterObj);
+    const parsedDupDays = (dup_prevent_days !== undefined && dup_prevent_days !== null && String(dup_prevent_days).trim() !== '' && !isNaN(Number(dup_prevent_days)))
+      ? parseInt(dup_prevent_days, 10)
+      : 0;
+    const finalCondDesc = condition_desc || this.formatConditionDesc(condition_type, condition_days, parsedMaxDays, directList.length);
     const varsJson = JSON.stringify(Array.isArray(variables) ? variables : []);
 
     if (db.getDbStatus().connected) {
@@ -800,33 +921,33 @@ const NotificationModel = {
         await db.query(`
           UPDATE sms_template SET
             template_code = ?, template_name = ?, msg_type = ?,
-            condition_type = ?, condition_days = ?, condition_desc = ?,
+            condition_type = ?, condition_days = ?, condition_days_max = ?, condition_desc = ?,
             start_date = ?, end_date = ?,
             send_cycle = ?, cycle_detail = ?, send_cycle_desc = ?, send_time = ?,
-            target_category = ?, title = ?, content = ?, variables = ?,
+            target_category = ?, title = ?, content = ?, variables = ?, filter_json = ?,
             testmode_yn = ?, dup_prevent_days = ?, use_yn = ?, updated_at = NOW()
           WHERE id = ?
         `, [
           template_code, template_name, msg_type,
-          condition_type, parseInt(condition_days, 10) || 0, finalCondDesc,
+          condition_type, parseInt(condition_days, 10) || 0, parsedMaxDays, finalCondDesc,
           start_date || null, end_date || null,
           send_cycle, cycle_detail || '매일', send_cycle_desc, send_time,
-          target_category, title, content, varsJson,
-          testmode_yn || 'Y', parseInt(dup_prevent_days, 10) || 30, use_yn, id
+          target_category, title, content, varsJson, filterJson,
+          testmode_yn || 'Y', parsedDupDays, use_yn, id
         ]);
         return { success: true, id: parseInt(id, 10) };
       } else {
         const [res] = await db.query(`
           INSERT INTO sms_template (
-            template_code, template_name, msg_type, condition_type, condition_days, condition_desc,
+            template_code, template_name, msg_type, condition_type, condition_days, condition_days_max, condition_desc,
             start_date, end_date, send_cycle, cycle_detail, send_cycle_desc, send_time,
-            target_category, title, content, variables, testmode_yn, dup_prevent_days, use_yn
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            target_category, title, content, variables, filter_json, testmode_yn, dup_prevent_days, use_yn
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
           template_code || ('SMS_CUSTOM_' + Date.now().toString().slice(-4)),
-          template_name, msg_type, condition_type, parseInt(condition_days, 10) || 0, finalCondDesc,
+          template_name, msg_type, condition_type, parseInt(condition_days, 10) || 0, parsedMaxDays, finalCondDesc,
           start_date || null, end_date || null, send_cycle, cycle_detail || '매일', send_cycle_desc, send_time,
-          target_category, title, content, varsJson, testmode_yn || 'Y', parseInt(dup_prevent_days, 10) || 30, use_yn
+          target_category, title, content, varsJson, filterJson, testmode_yn || 'Y', parsedDupDays, use_yn
         ]);
         return { success: true, id: res.insertId };
       }
@@ -879,6 +1000,7 @@ const NotificationModel = {
       kakao_status = '승인완료',
       condition_type = 'D_DAY',
       condition_days = 0,
+      condition_days_max = null,
       condition_desc = '',
       start_date = null,
       end_date = null,
@@ -1007,6 +1129,7 @@ const NotificationModel = {
       id,
       condition_type = 'D_DAY',
       condition_days = 0,
+      condition_days_max = null,
       condition_desc = '',
       start_date = null,
       end_date = null,
@@ -1015,13 +1138,33 @@ const NotificationModel = {
       send_cycle_desc = '',
       send_time = '10:00',
       target_category = '전체',
+      direct_receivers = null,
       testmode_yn = 'Y',
       fallback_sms_yn = 'N',
-      dup_prevent_days = 30,
+      dup_prevent_days = 0,
+      target_scope = 'REAL',
       use_yn = 'Y'
     } = data;
 
-    const finalCondDesc = condition_desc || this.formatConditionDesc(condition_type, condition_days);
+    const parsedMaxDays = (condition_days_max !== null && condition_days_max !== undefined && condition_days_max !== '')
+      ? (parseInt(condition_days_max, 10) || null)
+      : null;
+    const directList = Array.isArray(direct_receivers) ? direct_receivers.filter(r => r && r.phone) : [];
+    if (condition_type === 'DIRECT_TEST' && directList.length === 0) {
+      return { success: false, message: '직접 입력 (테스트용) 수신 번호가 비어 있어 저장할 수 없습니다.' };
+    }
+    const cleanScope = ['REAL', 'TEST_ONLY', 'ALL_INCL_TEST'].includes(String(target_scope || '').toUpperCase())
+      ? String(target_scope).toUpperCase()
+      : 'REAL';
+    const filterJson = JSON.stringify(
+      condition_type === 'DIRECT_TEST'
+        ? { directReceivers: directList, targetScope: 'DIRECT_TEST' }
+        : { targetScope: cleanScope }
+    );
+    const parsedDupDays = (dup_prevent_days !== undefined && dup_prevent_days !== null && String(dup_prevent_days).trim() !== '' && !isNaN(Number(dup_prevent_days)))
+      ? parseInt(dup_prevent_days, 10)
+      : 0;
+    const finalCondDesc = condition_desc || this.formatConditionDesc(condition_type, condition_days, parsedMaxDays, directList.length);
 
     if (db.getDbStatus().connected) {
       const [cur] = await db.query('SELECT kakao_status FROM alimtalk_template WHERE id = ?', [id]);
@@ -1030,17 +1173,17 @@ const NotificationModel = {
 
       await db.query(`
         UPDATE alimtalk_template SET
-          condition_type = ?, condition_days = ?, condition_desc = ?,
+          condition_type = ?, condition_days = ?, condition_days_max = ?, condition_desc = ?,
           start_date = ?, end_date = ?,
           send_cycle = ?, cycle_detail = ?, send_cycle_desc = ?, send_time = ?,
-          target_category = ?, testmode_yn = ?, fallback_sms_yn = ?, dup_prevent_days = ?,
+          target_category = ?, filter_json = ?, testmode_yn = ?, fallback_sms_yn = ?, dup_prevent_days = ?,
           use_yn = ?, updated_at = NOW()
         WHERE id = ?
       `, [
-        condition_type, parseInt(condition_days, 10) || 0, finalCondDesc,
+        condition_type, parseInt(condition_days, 10) || 0, parsedMaxDays, finalCondDesc,
         start_date || null, end_date || null,
         send_cycle, cycle_detail || '매일', send_cycle_desc, send_time,
-        target_category, testmode_yn || 'Y', fallback_sms_yn || 'N', parseInt(dup_prevent_days, 10) || 30,
+        target_category, filterJson, testmode_yn || 'Y', fallback_sms_yn || 'N', parsedDupDays,
         allowedUseYn, id
       ]);
 
@@ -1054,7 +1197,9 @@ const NotificationModel = {
           ...t,
           condition_type,
           condition_days: parseInt(condition_days, 10) || 0,
+          condition_days_max: parsedMaxDays,
           condition_desc: finalCondDesc,
+          filter_json: filterJson,
           start_date: start_date || null,
           end_date: end_date || null,
           send_cycle,
@@ -1527,9 +1672,11 @@ const NotificationModel = {
   /**
    * 발송 이력 목록 조회 (페이징 및 필터링)
    */
-  async getHistoryList({ page = 1, limit = 20, startDate = '', endDate = '', msgType = '', status = '', keyword = '' }) {
+  async getHistoryList({ page = 1, limit = 50, startDate = '', endDate = '', msgType = '', status = '', keyword = '' }) {
     await this.initTables();
-    const offset = (page - 1) * limit;
+    const parsedLimit = parseInt(limit, 10);
+    const useLimit = isNaN(parsedLimit) ? 50 : parsedLimit;
+    const offset = useLimit > 0 ? (Math.max(1, parseInt(page, 10) || 1) - 1) * useLimit : 0;
 
     if (db.getDbStatus().connected) {
       try {
@@ -1569,6 +1716,8 @@ const NotificationModel = {
         const [countRows] = await db.query(`SELECT COUNT(*) as total FROM sms_log ${whereSql}`, params);
         const total = countRows[0]?.total || 0;
 
+        const limitClause = useLimit > 0 ? 'LIMIT ? OFFSET ?' : '';
+        const queryParams = useLimit > 0 ? [...params, useLimit, parseInt(offset, 10)] : params;
         const [rows] = await db.query(`
           SELECT 
             id, msg_type, sender_phone, receiver_name, receiver_phone, title, content,
@@ -1577,15 +1726,15 @@ const NotificationModel = {
           FROM sms_log
           ${whereSql}
           ORDER BY id DESC
-          LIMIT ? OFFSET ?
-        `, [...params, parseInt(limit, 10), parseInt(offset, 10)]);
+          ${limitClause}
+        `, queryParams);
 
         return {
           items: rows,
           total,
-          page: parseInt(page, 10),
-          limit: parseInt(limit, 10),
-          totalPages: Math.ceil(total / limit)
+          page: parseInt(page, 10) || 1,
+          limit: useLimit,
+          totalPages: useLimit > 0 ? Math.max(1, Math.ceil(total / useLimit)) : 1
         };
       } catch (err) {
         console.error('getHistoryList Error:', err.message);
@@ -1692,13 +1841,18 @@ const NotificationModel = {
   },
 
   /**
-   * 동일 템플릿 중복 발송 방지: 기발송(성공)된 수신번호(숫자 정규화) Set 조회
-   * - dupPreventDays가 0 또는 미지정(기본값)이면 기간 제한 없이 영구 1회 발송으로 중복 차단
+   * 동일 템플릿 중복 발송 방지: 기발송(성공 실발송)된 수신번호(숫자 정규화) Set 조회
+   * - dupPreventDays < 0: 중복 발송 허용 (빈 Set 반환)
+   * - dupPreventDays === 0 (기본값): 기간 제한 없이 영구 1회 발송으로 중복 차단
+   * - 테스트 발송 이력(is_test = 'Y')은 실발송 중복 판정에서 제외
    */
-  async getRecentlySentPhones(templateCode, dupPreventDays = 0) {
-    const days = parseInt(dupPreventDays, 10) || 0;
+  async getRecentlySentPhones(templateCode, dupPreventDays = 0, scheduleId = null) {
+    const parsed = (dupPreventDays !== undefined && dupPreventDays !== null && String(dupPreventDays).trim() !== '')
+      ? parseInt(dupPreventDays, 10)
+      : 0;
+    const days = isNaN(parsed) ? 0 : parsed;
     const sentSet = new Set();
-    if (!templateCode || days < 0) return sentSet;
+    if ((!templateCode && !scheduleId) || days < 0) return sentSet;
 
     await this.initTables();
     const normPhone = (p) => String(p || '').replace(/[^0-9]/g, '');
@@ -1706,13 +1860,22 @@ const NotificationModel = {
     if (db.getDbStatus().connected) {
       try {
         const dateFilter = days > 0 ? 'AND sent_at >= DATE_SUB(NOW(), INTERVAL ? DAY)' : '';
-        const params = days > 0 ? [templateCode, days] : [templateCode];
+        const matchCond = (scheduleId && templateCode)
+          ? '(schedule_id = ? OR template_code = ?)'
+          : (scheduleId ? 'schedule_id = ?' : 'template_code = ?');
+        const params = [];
+        if (scheduleId && templateCode) params.push(scheduleId, templateCode);
+        else if (scheduleId) params.push(scheduleId);
+        else params.push(templateCode);
+        if (days > 0) params.push(days);
+
         const [rows] = await db.query(`
           SELECT DISTINCT receiver_phone
           FROM sms_log
-          WHERE template_code = ?
+          WHERE ${matchCond}
             AND status = 'SUCCESS'
-            AND (is_test = 'N' OR send_source = 'BATCH')
+            AND is_test = 'N'
+            AND IFNULL(send_source, 'MANUAL') != 'TEST_BATCH'
             ${dateFilter}
         `, params);
         for (const r of rows) {
@@ -1727,8 +1890,10 @@ const NotificationModel = {
 
     const cutoff = days > 0 ? Date.now() - days * 86400 * 1000 : 0;
     for (const l of mockSmsLogs) {
-      if (l.template_code !== templateCode || l.status !== 'SUCCESS') continue;
-      if (l.is_test === 'Y' && l.send_source !== 'BATCH') continue;
+      const idMatch = scheduleId && Number(l.schedule_id) === Number(scheduleId);
+      const codeMatch = templateCode && l.template_code === templateCode;
+      if ((!idMatch && !codeMatch) || l.status !== 'SUCCESS') continue;
+      if (l.is_test === 'Y' || l.send_source === 'TEST_BATCH') continue;
       if (cutoff > 0) {
         const t = l.sent_at ? new Date(String(l.sent_at).replace(' ', 'T')).getTime() : Date.now();
         if (isNaN(t) || t < cutoff) continue;
@@ -1767,19 +1932,28 @@ const NotificationModel = {
    * @param {string} options.keyword - 고객명/번호/단말기 검색어
    * @param {number} options.limit - 최대 조회 건수 (기본: 100)
    */
-  async getTargetRecipients({ condition = 'AFTER_OVER', days = 183, appJoinYn = '', keyword = '', page = 1, limit = 50 } = {}) {
+  async getTargetRecipients({ condition = 'AFTER_OVER', days = 183, maxDays = null, appJoinYn = '', keyword = '', targetScope = 'REAL', page = 1, limit = 50 } = {}) {
     await this.initTables();
     await this.getSendConditions();
 
     // 레거시 및 공통코드(SEND_CONDITION) 조건 호환 매핑
     const origCond = condition || 'AFTER_OVER';
     let normCond = origCond;
+    let normScope = ['REAL', 'TEST_ONLY', 'ALL_INCL_TEST'].includes(String(targetScope || '').toUpperCase())
+      ? String(targetScope).toUpperCase()
+      : 'REAL';
+    if (normCond === 'TEST_ACCOUNTS') {
+      normCond = 'ALL';
+      normScope = 'TEST_ONLY';
+    }
     let targetDays = days !== undefined && days !== '' ? parseInt(days, 10) : 183;
     if (isNaN(targetDays)) targetDays = 0;
+    const rawMax = (maxDays !== null && maxDays !== undefined && maxDays !== '') ? parseInt(maxDays, 10) : null;
+    const parsedMaxDays = (rawMax !== null && !isNaN(rawMax) && rawMax > 0) ? rawMax : null;
 
     let customKeywordFilter = '';
     const customCfg = this._condMap && this._condMap[origCond];
-    if (customCfg && !['D_DAY', 'AFTER_D', 'AFTER_OVER', 'BEFORE_D', 'APP_UNJOINED', 'ALL'].includes(origCond)) {
+    if (customCfg && !['D_DAY', 'AFTER_D', 'AFTER_OVER', 'AFTER_RANGE', 'BEFORE_D', 'APP_UNJOINED', 'ALL'].includes(origCond)) {
       const valStr = String(customCfg.item_value || '').trim();
       if (/^\d+$/.test(valStr)) {
         if (!days || targetDays === 0) targetDays = parseInt(valStr, 10);
@@ -1797,7 +1971,7 @@ const NotificationModel = {
         normCond = 'CUSTOM_FILTER';
         customKeywordFilter = valStr;
       } else {
-        normCond = 'ALL';
+        normCond = 'INVALID_COND';
       }
     }
 
@@ -1814,10 +1988,31 @@ const NotificationModel = {
       targetDays = 0;
     }
 
+    // 안전 가드: 인식되지 않은 조건이나 DIRECT_TEST가 getTargetRecipients로 넘어와 전체 고객이 조회되는 사고 원천 차단
+    const ALLOWED_TARGET_CONDS = ['D_DAY', 'AFTER_D', 'AFTER_OVER', 'AFTER_RANGE', 'BEFORE_D', 'APP_UNJOINED', 'ALL', 'CUSTOM_FILTER', 'TEST_ACCOUNTS'];
+    if (!ALLOWED_TARGET_CONDS.includes(normCond)) {
+      return {
+        condition: origCond,
+        days: 0,
+        maxDays: null,
+        condition_desc: this.formatConditionDesc(origCond, 0),
+        total: 0,
+        page: 1,
+        limit: parseInt(limit, 10) || 50,
+        totalPages: 1,
+        items: []
+      };
+    }
+
     // 1. 실제 MySQL 연결 시 DB 쿼리 (activation_log 와 app_user 연동)
     if (db.getDbStatus().connected) {
       try {
-        let whereClauses = ["a.opening_dt IS NOT NULL AND a.opening_dt != ''", "IFNULL(a.test_yn, 'N') = 'N'"];
+        let whereClauses = ["a.opening_dt IS NOT NULL AND a.opening_dt != ''"];
+        if (normScope === 'TEST_ONLY') {
+          whereClauses.push("IFNULL(a.test_yn, 'N') = 'Y'");
+        } else if (normScope === 'REAL') {
+          whereClauses.push("IFNULL(a.test_yn, 'N') = 'N'");
+        }
         let params = [];
 
         if (normCond === 'D_DAY') {
@@ -1828,6 +2023,16 @@ const NotificationModel = {
         } else if (normCond === 'AFTER_OVER') {
           whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(a.opening_dt, "%Y-%m-%d")) >= ?');
           params.push(targetDays);
+        } else if (normCond === 'AFTER_RANGE') {
+          if (parsedMaxDays !== null) {
+            const minD = Math.min(targetDays, parsedMaxDays);
+            const maxD = Math.max(targetDays, parsedMaxDays);
+            whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(a.opening_dt, "%Y-%m-%d")) BETWEEN ? AND ?');
+            params.push(minD, maxD);
+          } else {
+            whereClauses.push('DATEDIFF(CURDATE(), STR_TO_DATE(a.opening_dt, "%Y-%m-%d")) >= ?');
+            params.push(targetDays);
+          }
         } else if (normCond === 'BEFORE_D') {
           // 24개월(730일) 약정 기준 만료 N일 전 (730 - N일 이상 ~ 730일 이하 도래자)
           const expireElapsed = Math.max(0, 730 - (targetDays || 30));
@@ -1865,6 +2070,7 @@ const NotificationModel = {
           LEFT JOIN app_user u
             ON REPLACE(IFNULL(a.phone_num, ''), '-', '') = REPLACE(IFNULL(u.phone, ''), '-', '')
            AND REPLACE(IFNULL(a.birth_dt, ''), '-', '') = REPLACE(IFNULL(u.birth_dt, ''), '-', '')
+           AND IFNULL(u.test_yn, 'N') = IFNULL(a.test_yn, 'N')
           WHERE ${whereSql}
         `;
         const [countRows] = await db.query(`SELECT COUNT(*) AS total ${joinSql}`, params);
@@ -1900,7 +2106,8 @@ const NotificationModel = {
         return {
           condition: origCond,
           days: targetDays,
-          condition_desc: this.formatConditionDesc(origCond, targetDays),
+          maxDays: parsedMaxDays,
+          condition_desc: this.formatConditionDesc(origCond, targetDays, parsedMaxDays),
           total: totalMatched,
           page: currentPage,
           limit: parsedLimit,
@@ -1922,6 +2129,14 @@ const NotificationModel = {
       filtered = exactMatches.length > 0 ? exactMatches : filtered.filter(item => item.elapsed_days >= targetDays);
     } else if (normCond === 'AFTER_OVER') {
       filtered = filtered.filter(item => item.elapsed_days >= targetDays);
+    } else if (normCond === 'AFTER_RANGE') {
+      if (parsedMaxDays !== null) {
+        const minD = Math.min(targetDays, parsedMaxDays);
+        const maxD = Math.max(targetDays, parsedMaxDays);
+        filtered = filtered.filter(item => item.elapsed_days >= minD && item.elapsed_days <= maxD);
+      } else {
+        filtered = filtered.filter(item => item.elapsed_days >= targetDays);
+      }
     } else if (normCond === 'BEFORE_D') {
       const expireElapsed = Math.max(0, 730 - (targetDays || 30));
       const expireMatches = filtered.filter(item => item.elapsed_days >= expireElapsed);
@@ -1946,10 +2161,194 @@ const NotificationModel = {
     return {
       condition: normCond,
       days: targetDays,
-      condition_desc: this.formatConditionDesc(normCond, targetDays),
+      maxDays: parsedMaxDays,
+      condition_desc: this.formatConditionDesc(normCond, targetDays, parsedMaxDays),
       total: filtered.length,
       items: filtered.slice(0, limit)
     };
+  },
+
+  /**
+   * 테스트 전용 개통 고객 목록 조회 (activation_log.test_yn = 'Y')
+   */
+  async getTestAccounts() {
+    await this.initTables();
+    if (!db.getDbStatus().connected) return [];
+    try {
+      const [rows] = await db.query(`
+        SELECT
+          a.id,
+          a.cust_nm,
+          a.phone_num,
+          a.opening_dt,
+          DATEDIFF(CURDATE(), STR_TO_DATE(a.opening_dt, '%Y-%m-%d')) AS elapsed_days,
+          a.model_nm,
+          a.plan_nm,
+          a.installment_principal,
+          IFNULL(u.app_join_yn, 'N') AS app_join_yn
+        FROM activation_log a
+        LEFT JOIN app_user u
+          ON REPLACE(a.phone_num, '-', '') = REPLACE(u.phone, '-', '') AND IFNULL(u.test_yn, 'N') = 'Y'
+        WHERE IFNULL(a.test_yn, 'N') = 'Y'
+        ORDER BY a.id DESC
+      `);
+      return rows || [];
+    } catch (err) {
+      console.error('getTestAccounts error:', err.message);
+      return [];
+    }
+  },
+
+  /**
+   * 테스트 전용 개통 고객 임의 등록 (test_yn = 'Y' 고정)
+   */
+  async saveTestAccount({ cust_nm, phone_num, opening_dt, model_nm = '갤럭시 S25 Ultra', plan_nm = '5G 프리미엄', installment_principal = 850000, app_join_yn = 'N' }) {
+    await this.initTables();
+    const cleanName = String(cust_nm || '').trim();
+    const digits = String(phone_num || '').replace(/[^0-9]/g, '');
+    if (!cleanName || !/^0\d{8,10}$/.test(digits)) {
+      return { success: false, message: '고객명과 올바른 개통번호(예: 010-1234-5678)를 입력해 주세요.' };
+    }
+    const fmtPhone = digits.length === 11
+      ? `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`
+      : (digits.length === 10 ? `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}` : phone_num.trim());
+
+    const pad = n => String(n).padStart(2, '0');
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const finalOpeningDt = (opening_dt && /^\d{4}-\d{2}-\d{2}$/.test(String(opening_dt).trim()))
+      ? String(opening_dt).trim()
+      : todayStr;
+    const finalPrincipal = String(parseInt(String(installment_principal || '0').replace(/[^0-9]/g, ''), 10) || 0);
+    const finalAppJoin = app_join_yn === 'Y' ? 'Y' : 'N';
+    const mgmtCd = `TEST_${Date.now().toString().slice(-8)}`;
+
+    if (!db.getDbStatus().connected) {
+      return { success: false, message: 'DB 연결이 되어 있지 않아 테스트 계정을 저장할 수 없습니다.' };
+    }
+
+    const [res] = await db.query(`
+      INSERT INTO activation_log (mgmt_cd, cust_nm, phone_num, birth_dt, opening_dt, model_nm, plan_nm, installment_principal, test_yn)
+      VALUES (?, ?, ?, '000000', ?, ?, ?, ?, 'Y')
+    `, [mgmtCd, cleanName.slice(0, 100), fmtPhone.slice(0, 30), finalOpeningDt, (String(model_nm || '').trim() || '갤럭시 S25 Ultra').slice(0, 40), String(plan_nm || '').trim() || '5G 프리미엄', finalPrincipal]);
+
+    const [uExist] = await db.query(
+      "SELECT no FROM app_user WHERE REPLACE(phone, '-', '') = ? AND IFNULL(test_yn, 'N') = 'Y' LIMIT 1",
+      [digits]
+    );
+    if (uExist && uExist.length > 0) {
+      await db.query("UPDATE app_user SET nm = ?, phone = ?, birth_dt = '000000', app_join_yn = ? WHERE no = ?", [cleanName.slice(0, 100), fmtPhone.slice(0, 20), finalAppJoin, uExist[0].no]);
+    } else {
+      await db.query(
+        "INSERT INTO app_user (un, nm, point, birth_dt, phone, memo, app_join_yn, approval_yn, status, test_yn) VALUES (NULL, ?, 0, '000000', ?, '메세지 테스트 계정', ?, 'Y', 'I', 'Y')",
+        [cleanName.slice(0, 100), fmtPhone.slice(0, 20), finalAppJoin]
+      );
+    }
+
+    return { success: true, id: res.insertId, message: `테스트 계정 [${cleanName} (${fmtPhone})]이 등록되었습니다.` };
+  },
+
+  /**
+   * 테스트 전용 개통 고객 삭제 (test_yn = 'Y' 인 행만 삭제 허용)
+   */
+  async deleteTestAccount(id) {
+    await this.initTables();
+    if (!db.getDbStatus().connected) return { success: false, message: 'DB 미연결 상태입니다.' };
+    const [rows] = await db.query("SELECT id, phone_num FROM activation_log WHERE id = ? AND IFNULL(test_yn, 'N') = 'Y' LIMIT 1", [id]);
+    if (!rows || rows.length === 0) {
+      return { success: false, message: '삭제할 테스트 계정을 찾을 수 없습니다.' };
+    }
+    const cleanPhone = String(rows[0].phone_num || '').replace(/[^0-9]/g, '');
+    await db.query("DELETE FROM activation_log WHERE id = ? AND IFNULL(test_yn, 'N') = 'Y'", [id]);
+    if (cleanPhone) {
+      await db.query("DELETE FROM app_user WHERE REPLACE(phone, '-', '') = ? AND IFNULL(test_yn, 'N') = 'Y'", [cleanPhone]).catch(() => {});
+    }
+    return { success: true, message: '테스트 계정이 삭제되었습니다.' };
+  },
+
+  /**
+   * 특정 스케줄 1건 일시 중지 (무조건 use_yn = 'N')
+   */
+  async pauseScheduleById(id, channel = 'SMS') {
+    await this.initTables();
+    const table = String(channel || 'SMS').toUpperCase() === 'ALIMTALK' ? 'alimtalk_template' : 'sms_template';
+    if (db.getDbStatus().connected) {
+      await db.query(`UPDATE ${table} SET use_yn = 'N', updated_at = NOW() WHERE id = ?`, [id]);
+      return { success: true };
+    }
+    const list = table === 'alimtalk_template' ? mockAlimtalkTemplates : mockSmsTemplates;
+    const found = list.find(item => Number(item.id) === Number(id));
+    if (found) found.use_yn = 'N';
+    return { success: true };
+  },
+
+  /**
+   * 특정 채널의 가동 중인 스케줄 전체 일시 중지 (데이터/설정 유지, use_yn = 'N')
+   */
+  async pauseAllSchedules(channel = 'SMS') {
+    await this.initTables();
+    const table = String(channel || 'SMS').toUpperCase() === 'ALIMTALK' ? 'alimtalk_template' : 'sms_template';
+    if (db.getDbStatus().connected) {
+      const [res] = await db.query(
+        `UPDATE ${table} SET use_yn = 'N', updated_at = NOW() WHERE use_yn = 'Y'`
+      );
+      return { success: true, pausedCount: res.affectedRows || 0 };
+    }
+    const list = table === 'alimtalk_template' ? mockAlimtalkTemplates : mockSmsTemplates;
+    let pausedCount = 0;
+    list.forEach(item => {
+      if (item.use_yn === 'Y') {
+        item.use_yn = 'N';
+        pausedCount++;
+      }
+    });
+    return { success: true, pausedCount };
+  },
+
+  _globalSendLockCache: null,
+
+  /**
+   * 전역 긴급 발송 중단(Kill Switch) 상태 조회
+   */
+  async getGlobalSendLock() {
+    if (this._globalSendLockCache !== null) {
+      return this._globalSendLockCache;
+    }
+    if (db.getDbStatus().connected) {
+      try {
+        const [rows] = await db.query(
+          "SELECT item_value FROM sys_config WHERE group_code = 'NOTI_SAFETY' AND item_code = 'GLOBAL_SEND_LOCK' LIMIT 1"
+        );
+        if (rows && rows.length > 0) {
+          this._globalSendLockCache = String(rows[0].item_value || 'N').toUpperCase() === 'Y';
+          return this._globalSendLockCache;
+        }
+      } catch (e) {}
+    }
+    this._globalSendLockCache = false;
+    return false;
+  },
+
+  /**
+   * 전역 긴급 발송 중단(Kill Switch) 상태 설정 (즉시 메모리 + DB 반영)
+   */
+  async setGlobalSendLock(locked) {
+    const isLocked = Boolean(locked);
+    this._globalSendLockCache = isLocked;
+    const val = isLocked ? 'Y' : 'N';
+    if (db.getDbStatus().connected) {
+      try {
+        await db.query(
+          `INSERT INTO sys_config (group_code, item_code, item_name, item_value, description, sort_order, use_yn)
+           VALUES ('NOTI_SAFETY', 'GLOBAL_SEND_LOCK', '긴급 발송 전체 중단', ?, 'Y일 때 모든 문자·알림톡 외부 발송 및 자동 스케줄러 즉시 차단', 1, 'Y')
+           ON DUPLICATE KEY UPDATE item_value = VALUES(item_value), updated_at = NOW()`,
+          [val]
+        );
+      } catch (e) {
+        console.error('setGlobalSendLock DB error:', e.message);
+      }
+    }
+    return isLocked;
   }
 };
 

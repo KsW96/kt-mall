@@ -122,8 +122,18 @@ const AligoService = {
     destination = '',
     rdate = '',
     rtime = '',
-    testmode = null
+    testmode = null,
+    scheduleId = null,
+    sendSource = 'MANUAL'
   }) {
+    if (await NotificationModel.getGlobalSendLock()) {
+      return {
+        success: false,
+        blockedByGlobalLock: true,
+        result_code: '-998',
+        message: '🚨 [긴급 발송 중단] 현재 전체 발송 차단 상태입니다. 문자 발송이 즉시 중단되었습니다.'
+      };
+    }
     const config = await NotificationModel.getAligoConfig();
     const cleanReceiver = this.cleanPhoneNumber(receiver);
     const cleanSender = this.cleanPhoneNumber(config.sender);
@@ -279,7 +289,7 @@ const AligoService = {
       // Aligo 성공 규격: result_code === "1" 또는 1
       const isSuccess = String(aligoRes.result_code) === '1';
       let statusDesc = isSuccess 
-        ? (config.testmodeYn === 'Y' ? '테스트모드 발송 성공 (건수 미차감)' : '정상 발송 완료')
+        ? (activeTestmode === 'Y' ? '테스트모드 발송 성공 (건수 미차감)' : '정상 발송 완료')
         : (aligoRes.message || '발송 실패');
 
       if (!isSuccess && aligoRes.message && aligoRes.message.includes('IP')) {
@@ -300,7 +310,9 @@ const AligoService = {
         result_code: String(aligoRes.result_code),
         msg_id: aligoRes.msg_id ? String(aligoRes.msg_id) : null,
         carrier: 'KT',
-        is_test: isTest ? 'Y' : 'N'
+        is_test: isTest ? 'Y' : 'N',
+        send_source: sendSource,
+        schedule_id: scheduleId
       });
 
       return {
@@ -347,7 +359,9 @@ const AligoService = {
     templateCode = null,
     rdate = '',
     rtime = '',
-    testmode = null
+    testmode = null,
+    scheduleId = null,
+    sendSource = 'MANUAL'
   }) {
     if (!receiverList || receiverList.length === 0) {
       throw new Error('발송할 수신자 목록이 비어있습니다.');
@@ -360,6 +374,7 @@ const AligoService = {
     let failCount = 0;
     const results = [];
 
+    let blockedByGlobalLock = false;
     // 개별 발송 순차/청크 처리 (네트워크 부하 분산)
     for (const target of receiverList) {
       const replacedContent = this.replaceVariables(templateContent, {
@@ -384,6 +399,12 @@ const AligoService = {
           testmode
         });
 
+        if (res.blockedByGlobalLock) {
+          blockedByGlobalLock = true;
+          failCount++;
+          results.push({ phone: target.phone || target.receiver, success: false, msg: res.message });
+          break;
+        }
         if (res.success) successCount++;
         else failCount++;
         results.push({ phone: target.phone || target.receiver, success: res.success, msg: res.message });
@@ -394,6 +415,11 @@ const AligoService = {
     }
 
     return {
+      success: !blockedByGlobalLock || successCount > 0,
+      blockedByGlobalLock,
+      message: blockedByGlobalLock
+        ? `🚨 [긴급 발송 중단] 전체 발송 차단 상태가 감지되어 발송이 중단되었습니다. (성공 ${successCount}건 / 중단 전 처리)`
+        : undefined,
       total: receiverList.length,
       successCount,
       failCount,

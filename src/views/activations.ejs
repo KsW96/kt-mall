@@ -14,15 +14,6 @@
       <p class="text-muted small mb-0">통신사 단말기 개통 이력 데이터 조회 및 엑셀 일괄 업로드를 지원합니다.</p>
     </div>
     <div class="btn-toolbar mb-2 mb-md-0 gap-2">
-      <!-- Test Dummy Buttons -->
-      <button type="button" class="btn btn-sm btn-outline-warning text-dark d-flex align-items-center gap-1" id="btnCreateTestDummy">
-        <i class="bi bi-bug-fill text-warning-emphasis"></i>
-        <span>테스트 더미 생성</span>
-      </button>
-      <button type="button" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" id="btnClearTestDummies">
-        <i class="bi bi-eraser-fill"></i>
-        <span>테스트 비우기 (<%= stats.testCount || 0 %>)</span>
-      </button>
       <!-- Clear All Button -->
       <button type="button" class="btn btn-sm btn-outline-danger d-flex align-items-center gap-1" id="btnClearAllActivations">
         <i class="bi bi-trash3-fill"></i>
@@ -142,11 +133,6 @@
           </div>
 
           <div class="col-md-6 col-lg-7 d-flex justify-content-md-end align-items-center gap-1 flex-wrap">
-            <select name="testFilter" class="form-select form-select-sm w-auto" title="테스트 데이터 표시 여부" onchange="this.form.submit()">
-              <option value="exclude" <%= (!filters.testFilter || filters.testFilter === 'exclude') ? 'selected' : '' %>>운영 데이터만</option>
-              <option value="include" <%= filters.testFilter === 'include' ? 'selected' : '' %>>테스트 포함</option>
-              <option value="only" <%= filters.testFilter === 'only' ? 'selected' : '' %>>테스트만 보기 (<%= stats.testCount || 0 %>)</option>
-            </select>
             <button type="submit" class="btn btn-sm btn-dark px-3">
               검색
             </button>
@@ -717,57 +703,6 @@
     const alertBox = document.getElementById('uploadStatusAlert');
     alertBox.className = 'alert alert-info py-2 px-3 small mb-0 text-start';
     alertBox.innerHTML = `<i class="bi bi-info-circle-fill me-1"></i> [${targetMode === 'ACTIVATION' ? '개통 이력' : '회원 정보'}] 모드로 전환되었습니다. 아래 <strong>[업로드 및 일괄 저장]</strong> 버튼을 다시 클릭해 주세요.`;
-  }
-
-  // 테스트 더미 생성
-  const btnCreateTestDummy = document.getElementById('btnCreateTestDummy');
-  if (btnCreateTestDummy) {
-    btnCreateTestDummy.addEventListener('click', async () => {
-      const phoneInput = prompt('테스트 더미 연락처를 입력하세요 (기본값: 010-6656-3795):', '010-6656-3795');
-      if (phoneInput === null) return;
-      const nameInput = prompt('테스트 더미 고객명을 입력하세요:', '[테스트] 더미고객');
-      if (nameInput === null) return;
-
-      try {
-        const res = await fetch('/api/activations/test-dummy', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            phone_num: phoneInput.trim() || '010-6656-3795',
-            cust_nm: nameInput.trim() || '[테스트] 더미고객'
-          })
-        });
-        const result = await res.json();
-        if (result.success) {
-          alert(result.message);
-          location.href = '/activations?testFilter=include';
-        } else {
-          alert('생성 실패: ' + result.message);
-        }
-      } catch (err) {
-        alert('테스트 더미 생성 요청 오류: ' + err.message);
-      }
-    });
-  }
-
-  // 테스트 더미 일괄 삭제
-  const btnClearTestDummies = document.getElementById('btnClearTestDummies');
-  if (btnClearTestDummies) {
-    btnClearTestDummies.addEventListener('click', async () => {
-      if (!confirm('test_yn = Y 로 표시된 모든 테스트 더미 데이터(개통 이력 + 회원)를 삭제하시겠습니까?')) return;
-      try {
-        const res = await fetch('/api/activations/test-dummy', { method: 'DELETE' });
-        const result = await res.json();
-        if (result.success) {
-          alert(result.message);
-          location.reload();
-        } else {
-          alert('삭제 실패: ' + result.message);
-        }
-      } catch (err) {
-        alert('테스트 더미 삭제 요청 오류: ' + err.message);
-      }
-    });
   }
 </script>
 

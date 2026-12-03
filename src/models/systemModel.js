@@ -14,7 +14,8 @@ let mockMenus = [
   { menu_id: 10, parent_id: null, menu_name: '메세지 관리', menu_url: '#', menu_icon: 'bi-chat-square-text-fill', menu_depth: 1, sort_order: 8, use_yn: 'Y', is_unimplemented: 'N' },
   { menu_id: 11, parent_id: 10, menu_name: '문자 관리', menu_url: '/notifications/sms', menu_icon: 'bi-chat-dots-fill', menu_depth: 2, sort_order: 1, use_yn: 'Y', is_unimplemented: 'N' },
   { menu_id: 12, parent_id: 10, menu_name: '알림톡 관리', menu_url: '/notifications/alimtalk', menu_icon: 'bi-chat-quote-fill', menu_depth: 2, sort_order: 2, use_yn: 'Y', is_unimplemented: 'N' },
-  { menu_id: 13, parent_id: 10, menu_name: '메세지 발송 이력', menu_url: '/notifications/history', menu_icon: 'bi-clock-history', menu_depth: 2, sort_order: 3, use_yn: 'Y', is_unimplemented: 'N' }
+  { menu_id: 13, parent_id: 10, menu_name: '메세지 발송 이력', menu_url: '/notifications/history', menu_icon: 'bi-clock-history', menu_depth: 2, sort_order: 3, use_yn: 'Y', is_unimplemented: 'N' },
+  { menu_id: 14, parent_id: 10, menu_name: '테스트 계정 등록', menu_url: '/notifications/test-accounts', menu_icon: 'bi-person-check-fill', menu_depth: 2, sort_order: 4, use_yn: 'Y', is_unimplemented: 'N' }
 ];
 
 let mockConfigs = [
@@ -25,9 +26,10 @@ let mockConfigs = [
   { id: 5, group_code: 'SEND_CONDITION', item_code: 'D_DAY', item_name: '개통 당일', item_value: '0', description: '개통일 당일(0일차) 고객 추출', sort_order: 1, use_yn: 'Y' },
   { id: 6, group_code: 'SEND_CONDITION', item_code: 'AFTER_D', item_name: '개통 후 N일차 당일', item_value: '3', description: '개통일로부터 정확히 N일차 되는 날 고객 추출 (항목값에 기본 일수 지정)', sort_order: 2, use_yn: 'Y' },
   { id: 7, group_code: 'SEND_CONDITION', item_code: 'AFTER_OVER', item_name: '개통 후 N일 이상 경과', item_value: '183', description: '개통일로부터 N일 이상 경과한 고객 추출 (항목값에 기본 일수 지정)', sort_order: 3, use_yn: 'Y' },
-  { id: 8, group_code: 'SEND_CONDITION', item_code: 'BEFORE_D', item_name: '약정 만료 N일 전', item_value: '30', description: '24개월 약정 만료 N일 전 도래 고객 추출 (항목값에 기본 일수 지정)', sort_order: 4, use_yn: 'Y' },
-  { id: 9, group_code: 'SEND_CONDITION', item_code: 'APP_UNJOINED', item_name: '어플 미가입 고객', item_value: '0', description: '개통 완료 고객 중 어플 미가입 고객 추출', sort_order: 5, use_yn: 'Y' },
-  { id: 10, group_code: 'SEND_CONDITION', item_code: 'ALL', item_name: '전체 개통 고객', item_value: '0', description: '등록된 전체 개통 고객 추출', sort_order: 6, use_yn: 'Y' }
+  { id: 11, group_code: 'SEND_CONDITION', item_code: 'AFTER_RANGE', item_name: '개통 후 N일 ~ M일 경과', item_value: '183', description: '개통일로부터 최소 N일 이상 ~ 최대 M일 이하 경과 고객 추출', sort_order: 4, use_yn: 'Y' },
+  { id: 8, group_code: 'SEND_CONDITION', item_code: 'BEFORE_D', item_name: '약정 만료 N일 전', item_value: '30', description: '24개월 약정 만료 N일 전 도래 고객 추출 (항목값에 기본 일수 지정)', sort_order: 5, use_yn: 'Y' },
+  { id: 9, group_code: 'SEND_CONDITION', item_code: 'APP_UNJOINED', item_name: '어플 미가입 고객', item_value: '0', description: '개통 완료 고객 중 어플 미가입 고객 추출', sort_order: 6, use_yn: 'Y' },
+  { id: 10, group_code: 'SEND_CONDITION', item_code: 'ALL', item_name: '전체 개통 고객', item_value: '0', description: '등록된 전체 개통 고객 추출', sort_order: 7, use_yn: 'Y' }
 ];
 
 let sendCondSeeded = false;
@@ -59,6 +61,7 @@ const SystemModel = {
             m.sort_order,
             m.use_yn,
             COALESCE(m.is_unimplemented, 'N') AS is_unimplemented,
+            m.access_password,
             DATE_FORMAT(m.created_at, '%Y-%m-%d %H:%i:%s') as created_at,
             DATE_FORMAT(m.updated_at, '%Y-%m-%d %H:%i:%s') as updated_at
           FROM sys_menu m
@@ -94,18 +97,21 @@ const SystemModel = {
             if (r.menu_url === '/user-activations' && r.menu_name && r.menu_name.includes('어플')) r.menu_name = '회원 개통 이력';
           });
 
-          // 13: 메세지 발송 이력 메뉴 자동 추가 동기화
-          const hasHistory = rows.some(r => r.menu_url === '/notifications/history');
-          if (!hasHistory) {
-            const h = mockMenus.find(m => m.menu_id === 13);
-            if (h) {
+          // 13, 14: 메세지 발송 이력 / 테스트 계정 등록 메뉴 자동 추가 동기화
+          let needReloadMenu = false;
+          for (const targetId of [13, 14]) {
+            const mDef = mockMenus.find(m => m.menu_id === targetId);
+            if (mDef && !rows.some(r => r.menu_url === mDef.menu_url)) {
               await db.query(
                 'INSERT IGNORE INTO sys_menu (menu_id, parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                [h.menu_id, h.parent_id, h.menu_name, h.menu_url, h.menu_icon, h.menu_depth, h.sort_order, h.use_yn]
+                [mDef.menu_id, mDef.parent_id, mDef.menu_name, mDef.menu_url, mDef.menu_icon, mDef.menu_depth, mDef.sort_order, mDef.use_yn]
               );
-              const [syncedRows] = await db.query(sql);
-              return syncedRows;
+              needReloadMenu = true;
             }
+          }
+          if (needReloadMenu) {
+            const [syncedRows] = await db.query(sql);
+            return syncedRows;
           }
 
           return rows;
@@ -146,15 +152,16 @@ const SystemModel = {
   /**
    * 신규 메뉴 등록
    */
-  async createMenu({ parent_id = null, menu_name, menu_url = '#', menu_icon = 'bi-circle', menu_depth = 1, sort_order = 0, use_yn = 'Y', is_unimplemented = 'N' }) {
+  async createMenu({ parent_id = null, menu_name, menu_url = '#', menu_icon = 'bi-circle', menu_depth = 1, sort_order = 0, use_yn = 'Y', is_unimplemented = 'N', access_password = null }) {
     const parentIdVal = parent_id ? parseInt(parent_id, 10) : null;
     const depthVal = parentIdVal ? (parseInt(menu_depth, 10) || 2) : 1;
     const unimplementVal = is_unimplemented === 'Y' ? 'Y' : 'N';
+    const pwVal = (access_password !== null && access_password !== undefined && String(access_password).trim() !== '') ? String(access_password).trim() : null;
 
     if (db.getDbStatus().connected) {
       const sql = `
-        INSERT INTO sys_menu (parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO sys_menu (parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented, access_password)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
       const [result] = await db.query(sql, [
         parentIdVal,
@@ -164,7 +171,8 @@ const SystemModel = {
         depthVal,
         parseInt(sort_order, 10) || 0,
         use_yn === 'N' ? 'N' : 'Y',
-        unimplementVal
+        unimplementVal,
+        pwVal
       ]);
       return { menu_id: result.insertId };
     }
@@ -179,7 +187,8 @@ const SystemModel = {
       menu_depth: depthVal,
       sort_order: parseInt(sort_order, 10) || 0,
       use_yn,
-      is_unimplemented: unimplementVal
+      is_unimplemented: unimplementVal,
+      access_password: pwVal
     };
     mockMenus.push(newMenu);
     return { menu_id: newId };
@@ -188,10 +197,11 @@ const SystemModel = {
   /**
    * 메뉴 정보 수정
    */
-  async updateMenu(menu_id, { parent_id = null, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented = 'N' }) {
+  async updateMenu(menu_id, { parent_id = null, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented = 'N', access_password = null }) {
     const parentIdVal = parent_id ? parseInt(parent_id, 10) : null;
     const depthVal = parentIdVal ? (parseInt(menu_depth, 10) || 2) : 1;
     const unimplementVal = is_unimplemented === 'Y' ? 'Y' : 'N';
+    const pwVal = (access_password !== null && access_password !== undefined && String(access_password).trim() !== '') ? String(access_password).trim() : null;
 
     if (db.getDbStatus().connected) {
       const sql = `
@@ -204,7 +214,8 @@ const SystemModel = {
           menu_depth = ?,
           sort_order = ?,
           use_yn = ?,
-          is_unimplemented = ?
+          is_unimplemented = ?,
+          access_password = ?
         WHERE menu_id = ?
       `;
       const [result] = await db.query(sql, [
@@ -216,6 +227,7 @@ const SystemModel = {
         parseInt(sort_order, 10) || 0,
         use_yn === 'N' ? 'N' : 'Y',
         unimplementVal,
+        pwVal,
         parseInt(menu_id, 10)
       ]);
       return { affectedRows: result.affectedRows };
@@ -232,7 +244,8 @@ const SystemModel = {
         menu_depth: depthVal,
         sort_order: parseInt(sort_order, 10) || 0,
         use_yn,
-        is_unimplemented: unimplementVal
+        is_unimplemented: unimplementVal,
+        access_password: pwVal
       };
       return { affectedRows: 1 };
     }

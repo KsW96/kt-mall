@@ -8,6 +8,7 @@ router.get('/system/menus', systemController.renderMenusPage);
 router.get('/system/configs', systemController.renderConfigsPage);
 
 // 2. sys_menu 메뉴 관리 REST API
+router.post('/api/system/menus/verify-password', systemController.verifyMenuPassword);
 router.get('/api/system/menus', systemController.getMenus);
 router.post('/api/system/menus', systemController.createMenu);
 router.put('/api/system/menus/:id', systemController.updateMenu);

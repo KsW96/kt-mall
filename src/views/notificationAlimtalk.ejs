@@ -80,8 +80,26 @@
         <i class="bi bi-arrow-clockwise"></i>
         <span>새로고침</span>
       </button>
+      <% const isGlobalLocked = Boolean(typeof globalSendLocked !== 'undefined' && globalSendLocked); %>
+      <button type="button"
+              class="btn btn-sm <%= isGlobalLocked ? 'btn-danger fw-bold shadow-sm' : 'btn-outline-danger fw-semibold' %>"
+              onclick="toggleGlobalSendLock(<%= !isGlobalLocked %>)">
+        <i class="bi <%= isGlobalLocked ? 'bi-lock-fill' : 'bi-octagon-fill' %> me-1"></i><%= isGlobalLocked ? '발송 차단중 (해제)' : '긴급 발송 중단' %>
+      </button>
     </div>
   </div>
+
+  <% if (typeof globalSendLocked !== 'undefined' && globalSendLocked) { %>
+    <div class="alert alert-danger border-danger shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2 py-2.5 px-3 mb-4" role="alert">
+      <div class="d-flex align-items-center gap-2 small fw-semibold">
+        <i class="bi bi-shield-fill-exclamation fs-5"></i>
+        <span>현재 <strong>긴급 발송 전체 중단(Kill Switch)</strong>이 활성화되어 모든 문자·알림톡 외부 발송 및 자동 배치 스케줄러가 즉시 차단된 상태입니다.</span>
+      </div>
+      <button type="button" class="btn btn-sm btn-danger fw-bold px-3" onclick="toggleGlobalSendLock(false)">
+        <i class="bi bi-unlock-fill me-1"></i>차단 해제
+      </button>
+    </div>
+  <% } %>
 
   <style>
     .btn, .badge, .input-group-text, .nav-link, .form-check-label {
@@ -109,6 +127,56 @@
       background-color: #f1f3f5 !important;
       color: #adb5bd !important;
       cursor: not-allowed;
+    }
+    .dispatch-card-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.85rem;
+      width: 100%;
+      padding: 0.9rem 1.05rem;
+      border-radius: 0.5rem;
+      border: 2px solid #e2e8f0;
+      background-color: #ffffff;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.16s ease-in-out;
+      text-align: left;
+    }
+    .dispatch-card-option:hover {
+      border-color: #93c5fd;
+      background-color: #f8fbff;
+    }
+    .dispatch-card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 0.65rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      flex-shrink: 0;
+      background-color: #f1f5f9;
+      color: #64748b;
+      transition: all 0.16s ease-in-out;
+    }
+    .dispatch-card-check {
+      margin-left: auto;
+      font-size: 1.1rem;
+      color: #cbd5e1;
+      transition: all 0.16s ease-in-out;
+    }
+    .btn-check:checked + .dispatch-card-option {
+      border-color: #0d6efd;
+      background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+      box-shadow: 0 4px 14px rgba(13, 110, 253, 0.16);
+      color: #0f172a;
+    }
+    .btn-check:checked + .dispatch-card-option .dispatch-card-icon {
+      background-color: #0d6efd;
+      color: #ffffff;
+    }
+    .btn-check:checked + .dispatch-card-option .dispatch-card-check {
+      color: #0d6efd;
     }
   </style>
 
@@ -250,7 +318,7 @@
                 <select class="form-select form-select-sm" id="filterStatus" onchange="filterAlimtalkTable()" style="width: 155px;">
                   <option value="">스케줄 상태 전체</option>
                   <option value="USE">스케줄 사용중</option>
-                  <option value="HIDE">스케줄 미등록</option>
+                  <option value="HIDE">스케줄 미사용</option>
                 </select>
                 <div class="input-group input-group-sm" style="width: 220px;">
                   <input type="text" class="form-control" id="searchAlimtalkKeyword" placeholder="템플릿명/코드 검색" oninput="filterAlimtalkTable()" onchange="filterAlimtalkTable()" onblur="filterAlimtalkTable()" onkeydown="if(event.key==='Enter'){event.preventDefault();filterAlimtalkTable();}">
@@ -267,11 +335,11 @@
                   <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
                     <tr>
                       <th class="text-center" style="width: 48px;">선택</th>
-                      <th class="text-center" style="width: 95px;">카카오 검수</th>
-                      <th style="min-width: 185px;">템플릿 명칭 / 코드</th>
+                      <th class="text-center text-nowrap" style="width: 90px;">사용여부</th>
+                      <th style="min-width: 195px;">템플릿 명칭 / 코드</th>
                       <th class="text-center text-nowrap" style="width: 72px;">필수변수</th>
                       <th style="width: 140px;">승인 버튼</th>
-                      <th class="text-center" style="width: 140px;">스케줄</th>
+                      <th class="text-center text-nowrap" style="width: 95px;">카카오 검수</th>
                     </tr>
                   </thead>
                   <tbody id="alimtalkTableBody">
@@ -289,14 +357,10 @@
                             <input class="form-check-input" type="radio" name="selectedAlimtalkRadio" id="radioAlimtalk_<%= t.id %>" value="<%= t.id %>" <%= idx === 0 ? 'checked' : '' %>>
                           </td>
                           <td class="text-center cell-nowrap">
-                            <% if (isApproved) { %>
-                              <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
-                                <i class="bi bi-check-circle-fill me-1"></i>승인완료
-                              </span>
+                            <% if (t.use_yn === 'Y') { %>
+                              <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 text-nowrap">🟢 사용중</span>
                             <% } else { %>
-                              <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1" title="승인완료 전까지 발송 및 스케줄 가동이 잠금됩니다.">
-                                <i class="bi bi-lock-fill me-1"></i><%= t.kakao_status %>
-                              </span>
+                              <span class="badge bg-light text-muted border px-2 py-1 text-nowrap">미사용</span>
                             <% } %>
                           </td>
                           <td>
@@ -328,18 +392,16 @@
                               <span class="text-muted" style="font-size: 0.7rem;">버튼 없음</span>
                             <% } %>
                           </td>
-                          <td class="text-center cell-nowrap" onclick="event.stopPropagation();">
-                            <div class="d-inline-flex align-items-center gap-1.5">
-                              <span class="badge <%= t.use_yn === 'Y' ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-muted border' %> px-2 py-1 text-nowrap">
-                                <%= t.use_yn === 'Y' ? '🟢 사용중' : '미등록' %>
+                          <td class="text-center cell-nowrap">
+                            <% if (isApproved) { %>
+                              <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                <i class="bi bi-check-circle-fill me-1"></i>승인완료
                               </span>
-                              <button type="button"
-                                      class="btn btn-xs btn-outline-primary px-2 py-1 fw-semibold text-nowrap"
-                                      <%= !isApproved ? 'disabled title="승인완료된 템플릿만 스케줄을 등록할 수 있습니다."' : 'title="발송 조건 및 스케줄 등록/수정"' %>
-                                      onclick="editTemplateById(<%= t.id %>)">
-                                <i class="bi bi-calendar-plus me-0.5"></i>스케줄
-                              </button>
-                            </div>
+                            <% } else { %>
+                              <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1" title="승인완료 전까지 발송 및 스케줄 가동이 잠금됩니다.">
+                                <i class="bi bi-lock-fill me-1"></i><%= t.kakao_status %>
+                              </span>
+                            <% } %>
                           </td>
                         </tr>
                       <% }); %>
@@ -363,8 +425,8 @@
             <div class="card-header bg-white border-0 py-3.5 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
               <div class="d-flex align-items-center gap-2 flex-wrap">
                 <h5 class="fw-bold mb-0 fs-6 d-flex align-items-center gap-2">
-                  <i class="bi bi-chat-square-text-fill text-primary"></i>
-                  <span>승인 템플릿 및 #{변수} 설정</span>
+                  <i class="bi bi-send-check-fill text-primary"></i>
+                  <span>발송 설정 및 발송 방식 선택</span>
                 </h5>
                 <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" id="selectedTplStatusBadge">
                   <i class="bi bi-check-circle-fill me-1"></i>승인완료
@@ -377,6 +439,45 @@
             </div>
 
             <div class="card-body px-4 pb-4 pt-2">
+              <!-- 0. 실행 방식 선택 (1회 발송 vs 정기 스케줄) -->
+              <div class="p-3 rounded-3 bg-light border mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div class="fw-bold text-dark fs-6 d-flex align-items-center gap-2">
+                    <span class="badge bg-primary text-white">실행 방식</span>
+                    <span>발송 유형 선택</span>
+                  </div>
+                  <small class="text-muted">단발성 발송인지, 자동 반복 스케줄인지 먼저 선택하세요.</small>
+                </div>
+                <div class="row g-2.5" role="group" aria-label="알림톡 발송 방식 선택">
+                  <div class="col-md-6">
+                    <input type="radio" class="btn-check" name="katDispatchType" id="katTypeSingle" value="SINGLE" checked onchange="switchKatDispatchType('SINGLE')">
+                    <label class="dispatch-card-option" for="katTypeSingle">
+                      <div class="dispatch-card-icon">
+                        <i class="bi bi-lightning-charge-fill"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <div class="fw-bold fs-6 text-dark">1회 발송 (즉시 · 예약)</div>
+                        <div class="small text-secondary text-wrap mt-0.5" style="line-height: 1.35;">현재 대상에게 즉시 발송하거나 1회 예약</div>
+                      </div>
+                      <i class="bi bi-check-circle-fill dispatch-card-check"></i>
+                    </label>
+                  </div>
+                  <div class="col-md-6">
+                    <input type="radio" class="btn-check" name="katDispatchType" id="katTypeSchedule" value="SCHEDULE" onchange="switchKatDispatchType('SCHEDULE')">
+                    <label class="dispatch-card-option" for="katTypeSchedule">
+                      <div class="dispatch-card-icon">
+                        <i class="bi bi-calendar2-week-fill"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <div class="fw-bold fs-6 text-dark">정기 스케줄 (반복)</div>
+                        <div class="small text-secondary text-wrap mt-0.5" style="line-height: 1.35;">매일·매주·매월 조건 대상 자동 반복 발송</div>
+                      </div>
+                      <i class="bi bi-check-circle-fill dispatch-card-check"></i>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
               <!-- 미승인 템플릿 선택 시 경고 배너 -->
               <div class="alert alert-danger py-2 px-3 small mb-3 d-none" id="unapprovedLockNotice">
                 <i class="bi bi-exclamation-octagon-fill me-1"></i>
@@ -396,14 +497,11 @@
                   </select>
                 </div>
 
-                <div class="col-md-6">
-                  <label class="form-label small fw-bold text-dark mb-1">
-                    <i class="bi bi-shield-check text-success me-1"></i>실행 안전 모드
-                  </label>
-                  <select class="form-select form-select-sm fw-semibold" id="sendTestmodeSelect">
-                    <option value="Y" <%= sbConfig.testmodeYn !== 'N' ? 'selected' : '' %>>🧪 테스트 시뮬레이션 (실발송 차단 · 이력 기록)</option>
-                    <option value="N" <%= sbConfig.testmodeYn === 'N' ? 'selected' : '' %>>⚡ 실전 운영 발송 (SureBiz API 실전송)</option>
-                  </select>
+                <div class="col-md-6 d-flex align-items-end">
+                  <div class="w-100 p-2 rounded-3 bg-light border small text-secondary" style="line-height: 1.45;">
+                    <i class="bi bi-shield-check text-primary me-1"></i>선택한 <strong>대상 구분(운영 고객 / 테스트 계정 / 직접 입력)</strong>으로 발송되며, 발송 전 <strong>미리보기·인원 수</strong> 확인 팝업이 표시됩니다.
+                  </div>
+                  <input type="hidden" id="sendTestmodeSelect" value="N">
                 </div>
               </div>
 
@@ -419,28 +517,25 @@
                     <div class="d-inline-flex gap-2 flex-nowrap" role="group">
                       <input type="radio" class="btn-check" name="katTargetModeRadio" id="katTargetModeSingle" value="SINGLE" onchange="onChangeSendTargetMode('SINGLE')">
                       <label class="btn btn-sm btn-outline-secondary fw-bold px-3 py-1.5 rounded-2 text-nowrap" for="katTargetModeSingle">
-                        <i class="bi bi-telephone-plus me-1"></i>직접 입력 (1건 테스트)
+                        <i class="bi bi-telephone-plus me-1"></i>직접 입력 (테스트용)
                       </label>
 
                       <input type="radio" class="btn-check" name="katTargetModeRadio" id="katTargetModeBulk" value="BULK" checked onchange="onChangeSendTargetMode('BULK')">
                       <label class="btn btn-sm btn-outline-primary fw-bold px-3 py-1.5 rounded-2 text-nowrap" for="katTargetModeBulk">
-                        <i class="bi bi-people-fill me-1"></i>단체 발송 (하단 고객 대상)
+                        <i class="bi bi-people-fill me-1"></i>단체 발송
                       </label>
                     </div>
                   </div>
 
                   <div id="katBulkSummaryArea" class="d-flex align-items-center gap-2 flex-nowrap">
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1.5 px-2.5 fw-semibold" style="font-size: 0.82rem;">
-                      하단 체크 고객 대상 발송
+                    <span id="katBulkSummaryBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle py-1.5 px-2.5 fw-semibold font-monospace" style="font-size: 0.82rem;">
+                      발송 대상: <%= Number(typeof targetCount !== 'undefined' ? targetCount : (initialRecipients ? initialRecipients.length : 0)).toLocaleString() %> / <%= Number(typeof targetCount !== 'undefined' ? targetCount : (initialRecipients ? initialRecipients.length : 0)).toLocaleString() %>명
                     </span>
-                    <a href="#targetRecipientsBody" class="btn btn-sm btn-outline-secondary py-1 px-2.5 text-decoration-none text-nowrap">
-                      <i class="bi bi-arrow-down-circle me-1"></i>명단 보기
-                    </a>
                   </div>
                 </div>
 
                 <!-- 직접 번호 입력 폼 (1건 테스트 선택 시 표출) -->
-                <div id="singleReceiverBox" class="row g-3 align-items-center d-none mt-2 pt-3 border-top">
+                <div id="singleReceiverBox" class="row g-3 align-items-start d-none mt-2 pt-3 border-top">
                   <div class="col-md-7">
                     <label class="form-label small fw-bold text-secondary mb-1">
                       직접 수신 번호 입력 <span class="text-danger">*</span>
@@ -449,11 +544,14 @@
                       <span class="input-group-text bg-white text-secondary px-2.5"><i class="bi bi-telephone-fill"></i></span>
                       <input type="text" class="form-control font-monospace py-1.5" id="directReceiverInput" value=""
                              data-format="phone"
-                             placeholder="실제 수신 번호 입력 (예: 01012345678)"
+                             placeholder="실제 수신 번호 입력 (예: 010-****-****)"
                              oninput="syncDirectPhoneToVar(this.value); validateAlimtalkPhoneInput(false);"
-                             onchange="validateAlimtalkPhoneInput(true)"
-                             onblur="validateAlimtalkPhoneInput(true)"
-                             onkeydown="if(event.key==='Enter'){event.preventDefault();validateAlimtalkPhoneInput(true);this.blur();}">
+                             onchange="validateAlimtalkPhoneInput(false)"
+                             onblur="validateAlimtalkPhoneInput(false)"
+                             onkeydown="if(event.key==='Enter'){event.preventDefault();addKatDirectRecipient();}">
+                      <button type="button" class="btn btn-outline-primary fw-semibold px-2.5 text-nowrap" onclick="addKatDirectRecipient()" title="여러 명에게 테스트 발송 시 목록에 추가">
+                        <i class="bi bi-person-plus-fill me-1"></i>인원 추가
+                      </button>
                     </div>
                     <div id="directReceiverFeedback" class="invalid-feedback d-none" style="font-size: 0.74rem;"></div>
                   </div>
@@ -464,21 +562,26 @@
                       <input type="text" class="form-control font-monospace bg-light py-1.5" value="<%= sbConfig.sender || '02-805-1999' %>" readonly>
                     </div>
                   </div>
+                  <div class="col-12 mt-2">
+                    <div id="katDirectRecipientList" class="p-2 rounded border bg-white d-flex flex-wrap align-items-center gap-1.5" style="min-height: 36px;">
+                      <span class="text-muted small"><i class="bi bi-info-circle me-1"></i>여러 명에게 보내려면 번호 입력 후 <strong>[인원 추가]</strong> 또는 <strong>Enter</strong>를 누르세요.</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div class="row g-3">
+              <div class="row g-3" id="katSingleReservePanel">
                 <div class="col-md-12">
-                  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-2 rounded border bg-light">
+                  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-2.5 rounded-3 border bg-light">
                     <div class="form-check form-switch m-0">
                       <input class="form-check-input" type="checkbox" id="chkAlimtalkReserve" onchange="toggleAlimtalkReserve(this.checked)">
                       <label class="form-check-label small fw-semibold text-dark" for="chkAlimtalkReserve">
-                        <i class="bi bi-calendar-clock text-primary me-1"></i>예약 발송 일시 지정 (미체크 시 즉시 발송)
+                        <i class="bi bi-calendar-clock text-primary me-1"></i>예약 발송 일시 지정 <span class="badge bg-white text-secondary border fw-normal ms-1">1회성 단발 발송</span>
                       </label>
                     </div>
-                    <div class="d-flex align-items-center gap-2 d-none" id="alimtalkReserveInputs">
-                      <input type="date" class="form-control form-control-sm font-monospace" id="reserveDateInput" style="width: 145px;">
-                      <select class="form-select form-select-sm font-monospace" id="reserveTimeInput" style="width: 120px;">
+                    <div class="d-flex align-items-center gap-2 opacity-50" id="alimtalkReserveInputs">
+                      <input type="date" class="form-control form-control-sm font-monospace" id="reserveDateInput" style="width: 145px;" disabled>
+                      <select class="form-select form-select-sm font-monospace" id="reserveTimeInput" style="width: 120px;" disabled>
                       </select>
                     </div>
                   </div>
@@ -487,12 +590,12 @@
             </div>
           </div>
 
-          <!-- 치환 변수 및 승인 링크 전용 카드 (발송 방식과 분리) -->
-          <div class="card border-0 shadow-sm rounded-3 sms-main-card">
+          <!-- 단건 테스트 전용 치환 변수 입력 카드 (단체 발송 시 숨김, 템플릿 원문은 수정 불가) -->
+          <div class="card border-0 shadow-sm rounded-3 sms-main-card d-none" id="alimtalkSingleVarCard">
             <div class="card-header bg-white border-0 py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
               <h5 class="fw-bold mb-0 fs-6 d-flex align-items-center gap-2">
                 <i class="bi bi-braces-asterisk text-primary"></i>
-                <span>템플릿 치환 변수 및 링크 설정</span>
+                <span>단건 테스트 치환 변수 입력 (원문 보호)</span>
               </h5>
               <div class="d-flex align-items-center gap-2">
                 <span class="small font-monospace text-secondary" id="charCountLabel">0 / 1,000자</span>
@@ -525,56 +628,82 @@
 
           <!-- 발송 대상 고객 목록 -->
           <div class="card border-0 shadow-sm rounded-3 sms-main-card" id="alimtalkTargetRecipientsCard">
-            <div class="card-header bg-white border-0 py-3.5 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <div class="d-flex align-items-center gap-2">
+            <div class="card-header bg-white border-0 pt-3.5 pb-2.5 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
                 <h5 class="fw-bold mb-0 fs-6 d-flex align-items-center gap-2">
                   <i class="bi bi-person-lines-fill text-primary"></i>
                   <span>발송 대상 고객 목록</span>
                 </h5>
-                <span class="badge bg-primary-subtle text-primary" id="targetTotalBadge">현재 <%= initialRecipients ? initialRecipients.length : 0 %> / 전체 <%= Number(typeof targetCount !== 'undefined' ? targetCount : (initialRecipients ? initialRecipients.length : 0)).toLocaleString() %>명</span>
-              </div>
-              <div class="d-flex align-items-center gap-1.5 flex-wrap">
-                <select class="form-select form-select-sm" id="targetCondSelect" onchange="onTargetCondFilterChange()" style="width: 175px;">
-                  <% condCodeList.forEach(c => { %>
-                    <option value="<%= c.item_code %>" data-default-days="<%= parseInt(c.item_value, 10) || 0 %>" <%= (typeof initialCondition !== 'undefined' && initialCondition === c.item_code) ? 'selected' : '' %>><%= c.item_name %></option>
-                  <% }) %>
-                </select>
-                <div class="input-group input-group-sm" style="width: 105px;">
-                  <input type="number" class="form-control font-monospace" id="targetDaysInput" value="<%= typeof initialDays !== 'undefined' ? initialDays : 0 %>" min="0"
-                         onchange="fetchAlimtalkTargetRecipients(1)"
-                         onkeydown="if(event.key==='Enter'){event.preventDefault();fetchAlimtalkTargetRecipients(1);}">
-                  <span class="input-group-text">일</span>
-                </div>
-                <select class="form-select form-select-sm" id="targetAppJoinSelect" onchange="fetchAlimtalkTargetRecipients(1)" style="width: 125px;">
-                  <option value="">앱 가입 전체</option>
-                  <option value="Y">어플 가입</option>
-                  <option value="N">어플 미가입</option>
-                </select>
-                <button type="button" class="btn btn-sm btn-dark px-2.5" onclick="fetchAlimtalkTargetRecipients(1)">
-                  <i class="bi bi-funnel-fill me-1"></i>조회
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-warning text-dark px-2.5 text-nowrap" onclick="addAlimtalkCustomTestRecipient()">
-                  <i class="bi bi-person-plus-fill text-warning-emphasis me-1"></i>테스트 인원 추가
+                <span class="badge bg-primary-subtle text-primary font-monospace px-2.5 py-1" id="targetTotalBadge"><%= Number(typeof targetCount !== 'undefined' ? targetCount : (initialRecipients ? initialRecipients.length : 0)).toLocaleString() %> / <%= Number(typeof targetCount !== 'undefined' ? targetCount : (initialRecipients ? initialRecipients.length : 0)).toLocaleString() %>명</span>
+                <button type="button" id="btnKatSelectAllMatching" class="btn btn-xs btn-primary py-0.5 px-2 fw-semibold" onclick="toggleKatSelectAllMatching()" title="현재 조건에 매칭되는 모든 페이지의 고객을 일괄 선택/해제합니다.">
+                  전체 선택중
                 </button>
               </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2.5 text-nowrap" onclick="fetchAlimtalkTargetRecipients(1)">
+                <i class="bi bi-arrow-clockwise me-1"></i>새로고침
+              </button>
             </div>
 
-            <div class="card-body p-0">
-              <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
-                <table class="table table-sm table-hover align-middle mb-0 small">
+            <div class="card-body p-4 pt-3">
+              <div class="p-2.5 rounded-3 bg-light border mb-3">
+                <div class="d-flex flex-wrap align-items-center gap-1.5 w-100">
+                  <div class="input-group input-group-sm" style="flex: 3.5 1 0%; min-width: 165px;">
+                    <span class="input-group-text bg-white fw-bold text-dark px-2 text-nowrap">조건</span>
+                    <select class="form-select fw-semibold border-primary text-primary px-2" id="targetCondSelect" onchange="onTargetCondFilterChange()">
+                      <% condCodeList.forEach(c => { %>
+                        <option value="<%= c.item_code %>" data-default-days="<%= parseInt(c.item_value, 10) || 0 %>" <%= (typeof initialCondition !== 'undefined' && initialCondition === c.item_code) ? 'selected' : '' %>><%= c.item_name %></option>
+                      <% }) %>
+                    </select>
+                  </div>
+                  <div style="flex: 0 0 auto;">
+                    <div class="input-group input-group-sm" style="width: auto;">
+                      <span class="input-group-text bg-white text-secondary fw-semibold px-2 text-nowrap">기준일수</span>
+                      <input type="number" class="form-control font-monospace text-center px-1" id="targetDaysInput" value="<%= typeof initialDays !== 'undefined' ? initialDays : 0 %>" min="0" style="width: 56px;"
+                             onchange="fetchAlimtalkTargetRecipients(1)"
+                             onkeydown="if(event.key==='Enter'){event.preventDefault();fetchAlimtalkTargetRecipients(1);}">
+                      <span class="input-group-text bg-white text-muted px-1 d-none" id="targetDaysMaxSep">~</span>
+                      <input type="number" class="form-control font-monospace text-center px-1 d-none" id="targetDaysMaxInput" value="365" min="0" placeholder="최대" style="width: 56px;"
+                             onchange="fetchAlimtalkTargetRecipients(1)"
+                             onkeydown="if(event.key==='Enter'){event.preventDefault();fetchAlimtalkTargetRecipients(1);}">
+                      <span class="input-group-text bg-white text-muted px-1.5">일</span>
+                    </div>
+                  </div>
+                  <div class="input-group input-group-sm" style="flex: 1 1 0%; min-width: 96px;">
+                    <span class="input-group-text bg-white text-secondary fw-semibold px-1.5 text-nowrap">회원</span>
+                    <select class="form-select px-1" id="targetAppJoinSelect" onchange="fetchAlimtalkTargetRecipients(1)">
+                      <option value="">전체</option>
+                      <option value="Y">가입</option>
+                      <option value="N">미가입</option>
+                    </select>
+                  </div>
+                  <div class="input-group input-group-sm" style="flex: 1.5 1 0%; min-width: 140px;">
+                    <span class="input-group-text bg-white text-secondary fw-semibold px-1.5 text-nowrap">대상</span>
+                    <select class="form-select px-1.5" id="targetScopeSelect" onchange="fetchAlimtalkTargetRecipients(1)">
+                      <option value="REAL" selected>운영 고객</option>
+                      <option value="TEST_ONLY">테스트 계정</option>
+                    </select>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-primary fw-semibold px-3 text-nowrap" style="flex: 0 0 auto;" onclick="fetchAlimtalkTargetRecipients(1)">
+                    <i class="bi bi-search me-1"></i>조회
+                  </button>
+                </div>
+              </div>
+
+              <div class="table-responsive border rounded-3" style="max-height: 340px; overflow-y: auto;">
+                <table class="table table-sm table-hover align-middle mb-0 w-100" style="font-size: 0.78rem; table-layout: fixed;">
                   <thead class="table-light sticky-top">
                     <tr>
-                      <th class="text-center" style="width: 40px;">
+                      <th class="text-center text-nowrap" style="width: 34px;">
                         <input type="checkbox" class="form-check-input" id="chkAllRecipients" checked onchange="toggleAllAlimtalkRecipients(this.checked)">
                       </th>
-                      <th style="width: 90px;">고객명</th>
-                      <th style="width: 125px;">개통번호</th>
-                      <th style="width: 105px;">개통일자</th>
-                      <th class="text-center" style="width: 85px;">경과일</th>
-                      <th>단말기명 / 요금제</th>
-                      <th class="text-end" style="width: 105px;">할부원금</th>
-                      <th class="text-center" style="width: 80px;">앱 가입</th>
-                      <th class="text-center" style="width: 90px;">변수적용</th>
+                      <th class="text-nowrap" style="width: 68px;">고객명</th>
+                      <th class="text-nowrap" style="width: 100px;">개통번호</th>
+                      <th class="text-nowrap" style="width: 82px;">개통일자</th>
+                      <th class="text-center text-nowrap" style="width: 60px;">경과일</th>
+                      <th class="text-nowrap">단말기명 / 요금제</th>
+                      <th class="text-end text-nowrap" style="width: 78px;">할부원금</th>
+                      <th class="text-center text-nowrap" style="width: 58px;">앱 가입</th>
+                      <th class="text-center text-nowrap" style="width: 66px;">변수적용</th>
                     </tr>
                   </thead>
                   <tbody id="targetRecipientsBody">
@@ -589,15 +718,15 @@
                                    data-model="<%= r.model_nm %>"
                                    data-date="<%= r.opening_dt %>"
                                    data-price="<%= r.installment_principal || 0 %>"
-                                   onchange="updateSelectedRecipientCount()">
+                                   onchange="updateSelectedRecipientCount(true)">
                           </td>
                           <td class="fw-semibold text-dark cell-nowrap"><%= r.cust_nm %></td>
                           <td class="font-monospace text-secondary cell-nowrap"><%= r.phone_num %></td>
                           <td class="font-monospace cell-nowrap"><%= r.opening_dt %></td>
                           <td class="text-center cell-nowrap"><span class="badge bg-light text-dark border font-monospace">D+<%= r.elapsed_days %>일</span></td>
                           <td>
-                            <div class="text-dark fw-medium text-truncate" style="max-width: 170px;"><%= r.model_nm %></div>
-                            <div class="text-muted" style="font-size: 0.7rem;"><%= r.plan_nm || '-' %></div>
+                            <div class="text-dark fw-medium text-truncate" title="<%= r.model_nm %>"><%= r.model_nm %></div>
+                            <div class="text-muted text-truncate" style="font-size: 0.7rem;" title="<%= r.plan_nm || '-' %>"><%= r.plan_nm || '-' %></div>
                           </td>
                           <td class="text-end font-monospace cell-nowrap"><%= Number(r.installment_principal || 0).toLocaleString() %>원</td>
                           <td class="text-center cell-nowrap">
@@ -621,97 +750,123 @@
                   </tbody>
                 </table>
               </div>
-              <div id="alimtalkTargetPagination" class="d-flex justify-content-center align-items-center flex-wrap gap-2 py-2.5 px-3 border-top bg-light-subtle"></div>
             </div>
           </div>
         </div>
 
         <!-- 우측 35% 영역: 모바일 미리보기(카카오톡) & 발송 실행 콘솔 -->
-        <div class="col-sms-right" style="position: sticky; top: 1.5rem;">
-          <div class="card border-0 shadow-sm rounded-3">
-            <div class="card-header bg-white border-0 py-3.5 px-4 d-flex justify-content-between align-items-center">
+        <div class="col-sms-right" style="position: sticky; top: 4rem;">
+          <div class="card border-0 shadow-sm rounded-3" id="katPreviewOuterCard">
+            <div class="card-header bg-white border-0 py-3 px-4 d-flex justify-content-between align-items-center">
               <h5 class="fw-bold mb-0 fs-6 d-flex align-items-center gap-2">
                 <i class="bi bi-phone text-primary"></i>
                 <span>모바일 미리보기</span>
               </h5>
-              <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle font-monospace py-1 px-2.5" style="font-size: 0.72rem;" id="previewKakaoCodeBadge">KT_ALIM_2026_01</span>
+              <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle font-monospace py-1 px-2" style="font-size: 0.72rem;" id="previewKakaoCodeBadge">KT_ALIM_2026_01</span>
             </div>
 
-            <div class="card-body p-4 d-flex flex-column align-items-center justify-content-center bg-light-subtle rounded-bottom-3">
-              <!-- 스마트폰 실물 디바이스 목업 (문자 관리와 동일 규격) -->
-              <div class="compact-phone-mockup mb-3.5" data-bs-theme="light">
+            <div class="card-body p-3.5 d-flex flex-column align-items-center justify-content-start bg-light-subtle rounded-bottom-3" id="katPreviewCardBody">
+              <!-- 스마트폰 실물 디바이스 목업 (문자 관리와 동일 372px 규격) -->
+              <div class="compact-phone-mockup mb-2.5 w-100" style="max-width: 372px; background: #1e293b; border: 3px solid #0f172a; border-radius: 34px; padding: 10px; box-shadow: 0 14px 36px rgba(0,0,0,0.18);" data-bs-theme="light">
                 <!-- Notch & Speaker -->
-                <div class="d-flex justify-content-center align-items-center gap-2 mb-2.5">
-                  <div class="bg-secondary rounded-pill" style="width: 56px; height: 4px;"></div>
-                  <div class="rounded-circle bg-secondary" style="width: 6px; height: 6px;"></div>
+                <div class="d-flex justify-content-center align-items-center gap-2 mb-1.5">
+                  <div class="bg-secondary rounded-pill" style="width: 52px; height: 4px;"></div>
+                  <div class="rounded-circle bg-secondary" style="width: 5px; height: 5px;"></div>
                 </div>
 
                 <!-- Phone Screen Content (내부만 카카오톡 채팅방 UI) -->
-                <div class="compact-screen d-flex flex-column" style="background-color: #BACEE0;">
+                <div class="compact-screen d-flex flex-column" style="width: 100%; min-height: 490px; background-color: #BACEE0; border-radius: 26px; padding: 14px;">
                   <!-- 상단 상태바 + 카톡 채팅방 헤더 -->
-                  <div class="pb-2.5 mb-2.5 border-bottom border-white border-opacity-50">
-                    <div class="d-flex justify-content-between text-dark opacity-75 mb-2" style="font-size: 0.72rem;">
+                  <div class="pb-1.5 mb-2 border-bottom border-white border-opacity-50 flex-shrink-0">
+                    <div class="d-flex justify-content-between text-dark opacity-75 mb-1" style="font-size: 0.7rem;">
                       <span><i class="bi bi-reception-4 me-0.5"></i>KT</span>
                       <span>알림톡</span>
                       <span><i class="bi bi-battery-full"></i> 100%</span>
                     </div>
                     <div class="d-flex align-items-center gap-2">
-                      <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold shadow-xs flex-shrink-0" style="width: 32px; height: 32px; background-color: #FEE500; color: #3c1e1e; font-size: 0.76rem;">
+                      <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold shadow-xs flex-shrink-0" style="width: 28px; height: 28px; background-color: #FEE500; color: #3c1e1e; font-size: 0.72rem;">
                         KT
                       </div>
                       <div class="min-w-0">
-                        <div class="fw-bold text-dark" style="font-size: 0.86rem;">KT몰 공식 알림톡</div>
-                        <div class="text-dark opacity-75" style="font-size: 0.68rem;">카카오 비즈니스 인증채널</div>
+                        <div class="fw-bold text-dark" style="font-size: 0.84rem;">KT몰 공식 알림톡</div>
+                        <div class="text-dark opacity-75" style="font-size: 0.66rem;">카카오 비즈니스 인증채널</div>
                       </div>
-                      <span class="badge bg-white text-dark ms-auto border" style="font-size: 0.66rem;">알림톡</span>
+                      <span class="badge bg-white text-dark ms-auto border" style="font-size: 0.64rem;">알림톡</span>
                     </div>
                   </div>
 
                   <!-- 카카오톡 알림톡 말풍선 카드 -->
-                  <div class="rounded-3 overflow-hidden shadow-sm bg-white mb-3 flex-grow-1 d-flex flex-column">
+                  <div class="rounded-3 overflow-hidden shadow-sm bg-white mb-2 flex-grow-1 d-flex flex-column">
                     <!-- 노란색 알림톡 도착 상단 바 -->
-                    <div class="px-3 py-2 d-flex justify-content-between align-items-center" style="background-color: #FEE500; color: #3c1e1e;">
-                      <span class="fw-bold" style="font-size: 0.76rem;">알림톡 도착</span>
-                      <span class="font-monospace fw-semibold" style="font-size: 0.68rem;">kakao</span>
+                    <div class="px-2.5 py-1.5 d-flex justify-content-between align-items-center flex-shrink-0" style="background-color: #FEE500; color: #3c1e1e;">
+                      <span class="fw-bold" style="font-size: 0.74rem;">알림톡 도착</span>
+                      <span class="font-monospace fw-semibold" style="font-size: 0.66rem;">kakao</span>
                     </div>
                     <!-- 강조 타이틀 -->
-                    <div class="px-3.5 pt-3 pb-2 border-bottom bg-light-subtle">
-                      <div class="text-muted mb-0.5" style="font-size: 0.68rem;">KT몰 안내</div>
-                      <div class="fw-bold text-dark" style="font-size: 0.92rem;" id="kakaoPreviewTitle">KT 개통 완료 안내</div>
+                    <div class="px-3 pt-2 pb-1.5 border-bottom bg-light-subtle flex-shrink-0">
+                      <div class="text-muted mb-0.5" style="font-size: 0.66rem;">KT몰 안내</div>
+                      <div class="fw-bold text-dark" style="font-size: 0.88rem;" id="kakaoPreviewTitle">KT 개통 완료 안내</div>
                     </div>
                     <!-- 본문 -->
-                    <div class="p-3.5 text-dark flex-grow-1" style="font-size: 0.85rem; line-height: 1.6; white-space: pre-wrap; min-height: 200px; max-height: 280px; overflow-y: auto;" id="kakaoMessageBubble"></div>
+                    <div class="p-3 text-dark flex-grow-1" style="font-size: 0.86rem; line-height: 1.55; white-space: pre-wrap; min-height: 220px; max-height: 360px; overflow-y: auto;" id="kakaoMessageBubble"></div>
                     <!-- 하단 카카오 링크 버튼 영역 -->
-                    <div class="px-3.5 pb-3.5 pt-2 d-grid gap-2" id="kakaoButtonsBox"></div>
+                    <div class="px-3 pb-2.5 pt-1.5 d-grid gap-1.5 flex-shrink-0" id="kakaoButtonsBox"></div>
                   </div>
 
                   <!-- 하단 글자수 진행바 -->
-                  <div class="mt-auto bg-white bg-opacity-90 rounded-3 p-2.5 border border-white">
-                    <div class="d-flex justify-content-between align-items-center small mb-1" style="font-size: 0.74rem;">
+                  <div class="mt-auto bg-white bg-opacity-90 rounded-3 p-2 border border-white flex-shrink-0">
+                    <div class="d-flex justify-content-between align-items-center small mb-1" style="font-size: 0.72rem;">
                       <span class="text-secondary fw-medium" id="varCheckStatusText">
                         <i class="bi bi-check2-circle text-success me-1"></i>변수 치환 정상
                       </span>
                       <span class="font-monospace fw-bold text-dark" id="previewCharProgressText">0 / 1,000자</span>
                     </div>
-                    <div class="progress" style="height: 5px;">
+                    <div class="progress" style="height: 4px;">
                       <div class="progress-bar bg-primary" id="previewCharProgressBar" role="progressbar" style="width: 15%;"></div>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <!-- 발송 실행 버튼 (목업 너비 384px 매칭) -->
-              <div class="w-100" style="max-width: 384px;">
-                <button type="button"
-                        class="btn btn-primary w-100 py-2.5 shadow-sm fw-bold fs-6 d-flex align-items-center justify-content-center gap-2 mt-2"
-                        id="btnExecuteAlimtalkSend"
-                        onclick="executeSurebizAlimtalkSend()">
-                  <i class="bi bi-send-check-fill"></i>
-                  <span id="btnExecuteAlimtalkSendText">SureBiz 알림톡 발송 실행</span>
-                </button>
+              <!-- 발송 및 스케줄 등록 버튼 (목업 너비 384px 매칭) -->
+              <style>
+                .kat-action-btn {
+                  transition: all 0.16s ease-in-out;
+                }
+                .kat-action-btn:hover:not(:disabled),
+                .kat-action-btn:focus-visible:not(:disabled) {
+                  background-color: #0d6efd !important;
+                  border-color: #0d6efd !important;
+                  color: #ffffff !important;
+                  transform: translateY(-2px);
+                  box-shadow: 0 6px 16px rgba(13, 110, 253, 0.3) !important;
+                }
+              </style>
+              <div class="w-100 mt-1" style="max-width: 372px;">
+                <div id="katSingleActionBox">
+                  <button type="button"
+                          class="btn btn-outline-primary kat-action-btn w-100 py-2.5 shadow-sm fw-bold fs-6 rounded-3 d-flex align-items-center justify-content-center gap-2"
+                          id="btnExecuteAlimtalkSend"
+                          onclick="executeSurebizAlimtalkSend()">
+                    <i class="bi bi-send-check-fill"></i>
+                    <span id="btnExecuteAlimtalkSendText">SureBiz 알림톡 발송 (1회)</span>
+                  </button>
+                </div>
+
+                <div id="katScheduleActionBox" class="d-none">
+                  <div class="p-2 rounded-3 bg-light border small text-secondary mb-2" style="line-height: 1.45;">
+                    <i class="bi bi-arrow-repeat text-primary me-1"></i>선택한 <strong>승인 템플릿·발송조건·대상</strong> 기준으로 주기별 자동 반복 발송되는 정기 스케줄을 등록합니다.
+                  </div>
+                  <button type="button"
+                          class="btn btn-outline-primary kat-action-btn w-100 py-2.5 shadow-sm fw-bold fs-6 rounded-3 d-flex align-items-center justify-content-center gap-2"
+                          onclick="openSelectedAlimtalkScheduleModal()">
+                    <i class="bi bi-calendar-plus"></i>
+                    <span>정기 스케줄 설정 · 등록</span>
+                  </button>
+                </div>
 
                 <!-- 발송 결과 알림창 -->
-                <div id="alimtalkSendResultAlert" class="d-none mt-3.5"></div>
+                <div id="alimtalkSendResultAlert" class="d-none mt-2.5"></div>
               </div>
             </div>
           </div>
@@ -849,6 +1004,12 @@
               </button>
             </div>
             <span class="badge bg-light text-secondary border small">스케줄에 등록된 템플릿만 표시됩니다</span>
+            <button type="button"
+                    class="btn btn-sm btn-outline-warning text-dark fw-semibold text-nowrap"
+                    onclick="pauseAllChannelSchedules('ALIMTALK')"
+                    <%= activeKatTemplates.length === 0 ? 'disabled' : '' %>>
+              <i class="bi bi-pause-circle-fill me-1 text-warning-emphasis"></i>전체 스케줄 일시 중지
+            </button>
           </div>
         </div>
         <div class="card-body p-0">
@@ -893,6 +1054,7 @@
                     <td class="cell-nowrap">
                       <% if (isScheduledActive) { %>
                         <span class="badge bg-light text-dark border font-monospace"><%= s.condition_desc %></span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace ms-1"><%= Number(s.target_count || 0).toLocaleString() %>명</span>
                       <% } else { %>
                         <span class="text-muted small">-</span>
                       <% } %>
@@ -1144,8 +1306,8 @@
               <h6 class="fw-bold mb-2.5 text-dark d-flex align-items-center gap-1">
                 <i class="bi bi-calendar-check-fill text-success"></i> 3. 발송 대상 조건 설정
               </h6>
-              <div class="row g-2">
-                <div class="col-md-8">
+              <div class="row g-2 align-items-end">
+                <div class="col-md-7">
                   <div class="d-flex justify-content-between align-items-center mb-1">
                     <label class="form-label small fw-semibold text-secondary mb-0">발송 조건 기준</label>
                     <a href="/system/configs?group=SEND_CONDITION" class="text-decoration-none small text-primary" style="font-size: 0.74rem;" title="공통 설정 및 코드에서 조건 추가·명칭 수정">
@@ -1156,15 +1318,31 @@
                     <% condCodeList.forEach(c => { %>
                       <option value="<%= c.item_code %>" data-default-days="<%= parseInt(c.item_value, 10) || 0 %>"><%= c.item_name %></option>
                     <% }) %>
+                    <option value="DIRECT_TEST" data-default-days="0">직접 입력 (테스트용)</option>
                   </select>
                 </div>
-                <div class="col-md-4">
-                  <label class="form-label small fw-semibold text-secondary">기준 일수 (N일)</label>
+                <div class="col-md-5">
+                  <label class="form-label small fw-semibold text-secondary mb-1" id="tplConditionDaysLabel">기준 일수 (N일)</label>
                   <div class="input-group input-group-sm">
                     <input type="text" inputmode="numeric" class="form-control font-monospace" id="tplConditionDays" value="0" data-format-type="integer" disabled>
+                    <span class="input-group-text d-none" id="tplConditionDaysMaxSep">~</span>
+                    <input type="text" inputmode="numeric" class="form-control font-monospace d-none" id="tplConditionDaysMax" value="" placeholder="최대(예: 365)" data-format-type="integer">
                     <span class="input-group-text">일</span>
                   </div>
                 </div>
+              </div>
+              <div id="tplDirectTestBox" class="d-none mt-2.5 pt-2.5 border-top">
+                <label class="form-label small fw-semibold text-secondary mb-1">
+                  테스트 수신 번호 목록 <span class="text-danger">*</span>
+                </label>
+                <div class="input-group input-group-sm mb-2">
+                  <input type="text" class="form-control font-monospace" id="tplDirectTestPhoneInput" placeholder="전화번호 입력 (예: 010-****-****)" data-format="phone"
+                         onkeydown="if(event.key==='Enter'){event.preventDefault();addKatScheduleDirectRecipient();}">
+                  <button type="button" class="btn btn-outline-primary fw-semibold px-3 text-nowrap" onclick="addKatScheduleDirectRecipient()">
+                    <i class="bi bi-person-plus-fill me-1"></i>인원 추가
+                  </button>
+                </div>
+                <div id="tplDirectTestRecipientList" class="p-2 rounded border bg-white d-flex flex-wrap align-items-center gap-1.5" style="min-height: 36px;"></div>
               </div>
             </div>
           </div>
@@ -1231,7 +1409,7 @@
                       <option value="LAST">말일</option>
                     </select>
                     <span class="input-group-text bg-white text-secondary fw-semibold">시간</span>
-                    <select class="form-select font-monospace" id="tplSendTime" style="max-width: 125px;">
+                    <select class="form-select font-monospace" id="tplSendTime" onchange="onTplSendTimeChange(this.value)" style="max-width: 125px;">
                     </select>
                     <button type="button" class="btn btn-outline-primary fw-semibold px-2.5" onclick="addTplScheduleTimeSlot()">
                       <i class="bi bi-plus-lg me-0.5"></i>시각 추가
@@ -1242,15 +1420,29 @@
                 </div>
               </div>
               <div class="row g-2">
-                <div class="col-md-12">
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold text-secondary mb-1">대상 범위 (운영 / 테스트)</label>
+                  <select class="form-select form-select-sm fw-semibold" id="tplTargetScope">
+                    <option value="REAL">운영 고객 전용</option>
+                    <option value="TEST_ONLY">테스트 계정 전용</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
                   <label class="form-label small fw-semibold text-secondary mb-1">실패 시 대체문자 발송</label>
                   <select class="form-select form-select-sm" id="tplFallbackSmsYn">
                     <option value="N" selected>미사용 (알림톡만 발송 · 기본값)</option>
                     <option value="Y">사용 (실패 시 SMS/LMS 자동 발송)</option>
                   </select>
-                  <input type="hidden" id="tplTestmodeYn" value="N">
+                </div>
+                <div class="col-md-12 mt-2">
+                  <label class="form-label small fw-semibold text-secondary mb-1">중복 발송 방지</label>
+                  <select class="form-select form-select-sm fw-semibold" id="tplDupPreventDays">
+                    <option value="0">1회만 발송 (기발송 고객 영구 제외)</option>
+                    <option value="-1">중복 발송 허용 (조건 일치 시 매번 발송)</option>
+                  </select>
                 </div>
               </div>
+              <input type="hidden" id="tplTestmodeYn" value="N">
             </div>
           </div>
         </form>
@@ -1401,9 +1593,9 @@
                  value="${val}"
                  placeholder="${escAttr(meta.ph)}"
                  oninput="updateLiveAlimtalkPreview(); validateAlimtalkVarInput(this, false);"
-                 onchange="updateLiveAlimtalkPreview(); validateAlimtalkVarInput(this, true);"
-                 onblur="updateLiveAlimtalkPreview(); validateAlimtalkVarInput(this, true);"
-                 onkeydown="if(event.key==='Enter'){event.preventDefault();updateLiveAlimtalkPreview();validateAlimtalkVarInput(this, true);this.blur();}">
+                 onchange="updateLiveAlimtalkPreview(); validateAlimtalkVarInput(this, false);"
+                 onblur="updateLiveAlimtalkPreview(); validateAlimtalkVarInput(this, false);"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault();updateLiveAlimtalkPreview();validateAlimtalkVarInput(this, false);this.blur();}">
           <div class="invalid-feedback d-none" style="font-size: 0.7rem;"></div>
         </div>
       `;
@@ -1458,11 +1650,11 @@
       sendBtn.disabled = !isApproved;
       if (isApproved) {
         sendBtn.style.backgroundColor = '';
-        sendBtn.className = 'btn btn-primary w-100 py-2.5 shadow-sm fw-bold fs-6 d-flex align-items-center justify-content-center gap-2 mt-2';
-        sendBtnText.textContent = 'SureBiz 알림톡 발송 실행';
+        sendBtn.className = 'btn btn-outline-primary kat-action-btn w-100 py-2.5 shadow-sm fw-bold fs-6 rounded-3 d-flex align-items-center justify-content-center gap-2 mt-2';
+        sendBtnText.textContent = 'SureBiz 알림톡 발송';
       } else {
         sendBtn.style.backgroundColor = '';
-        sendBtn.className = 'btn btn-secondary w-100 py-2.5 shadow-sm fw-bold fs-6 d-flex align-items-center justify-content-center gap-2 mt-2';
+        sendBtn.className = 'btn btn-secondary w-100 py-2.5 shadow-sm fw-bold fs-6 rounded-3 d-flex align-items-center justify-content-center gap-2 mt-2';
         sendBtnText.textContent = `🔒 미승인 템플릿 발송 불가 (${found.kakao_status})`;
       }
     }
@@ -1568,9 +1760,11 @@
     const modeInput = document.getElementById('sendTargetMode');
     if (modeInput) modeInput.value = mode;
     const singleBox = document.getElementById('singleReceiverBox');
+    const singleVarCard = document.getElementById('alimtalkSingleVarCard');
     const bulkArea = document.getElementById('katBulkSummaryArea');
     const targetCard = document.getElementById('alimtalkTargetRecipientsCard');
     if (singleBox) singleBox.classList.toggle('d-none', mode !== 'SINGLE');
+    if (singleVarCard) singleVarCard.classList.toggle('d-none', mode !== 'SINGLE');
     if (bulkArea) bulkArea.classList.toggle('d-none', mode === 'SINGLE');
     if (targetCard) targetCard.classList.toggle('d-none', mode === 'SINGLE');
   }
@@ -1593,7 +1787,7 @@
     }
     if (!/^0\d{8,10}$/.test(digits)) {
       el.classList.add('is-invalid');
-      if (fb) { fb.textContent = '올바른 전화번호 형식(예: 010-1234-5678)으로 입력해 주세요.'; fb.classList.remove('d-none'); }
+      if (fb) { fb.textContent = '올바른 전화번호 형식(예: 010-****-****)으로 입력해 주세요.'; fb.classList.remove('d-none'); }
       return false;
     }
     if (window.AppFormatters) {
@@ -1662,13 +1856,53 @@
     updateLiveAlimtalkPreview();
   }
 
+  function syncKatPreviewBounds() {
+    const leftCol = document.querySelector('#tabPaneAlimtalkMain .col-sms-left');
+    const outerCard = document.getElementById('katPreviewOuterCard');
+    const cardBody = document.getElementById('katPreviewCardBody');
+    if (!leftCol || !outerCard || !cardBody) return;
+    if (window.innerWidth < 992) {
+      outerCard.style.maxHeight = '';
+      cardBody.style.overflowY = '';
+      return;
+    }
+    const leftH = leftCol.offsetHeight;
+    if (leftH > 0) {
+      outerCard.style.maxHeight = leftH + 'px';
+      outerCard.style.display = 'flex';
+      outerCard.style.flexDirection = 'column';
+      cardBody.style.overflowY = outerCard.scrollHeight > leftH ? 'auto' : 'visible';
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    syncKatPreviewBounds();
+    const leftCol = document.querySelector('#tabPaneAlimtalkMain .col-sms-left');
+    if (leftCol && window.ResizeObserver) {
+      new ResizeObserver(syncKatPreviewBounds).observe(leftCol);
+    }
+  });
+  window.addEventListener('resize', syncKatPreviewBounds);
+
+  function switchKatDispatchType(type) {
+    const singleBox = document.getElementById('katSingleActionBox');
+    const schedBox = document.getElementById('katScheduleActionBox');
+    const reservePanel = document.getElementById('katSingleReservePanel');
+    const isSched = type === 'SCHEDULE';
+    if (singleBox) singleBox.classList.toggle('d-none', isSched);
+    if (schedBox) schedBox.classList.toggle('d-none', !isSched);
+    if (reservePanel) reservePanel.classList.toggle('opacity-50', isSched);
+  }
+
   function toggleAlimtalkReserve(checked) {
     const box = document.getElementById('alimtalkReserveInputs');
-    if (box) box.classList.toggle('d-none', !checked);
+    const dEl = document.getElementById('reserveDateInput');
+    const tEl = document.getElementById('reserveTimeInput');
+    if (box) box.classList.toggle('opacity-50', !checked);
+    if (dEl) dEl.disabled = !checked;
+    if (tEl) tEl.disabled = !checked;
     if (checked) {
       const { todayStr, nextTimeStr } = getNextHalfHourSlotInfo();
-      const dEl = document.getElementById('reserveDateInput');
-      const tEl = document.getElementById('reserveTimeInput');
       if (dEl && !dEl.value) dEl.value = todayStr;
       if (tEl) populateHalfHourTimeSelect(tEl, dEl ? dEl.value : todayStr, tEl.value || nextTimeStr);
     }
@@ -1695,11 +1929,19 @@
   function onTargetCondFilterChange() {
     const cond = document.getElementById('targetCondSelect').value;
     const daysEl = document.getElementById('targetDaysInput');
-    const needsDays = ['AFTER_D', 'AFTER_OVER', 'BEFORE_D'].includes(cond);
+    const maxSepEl = document.getElementById('targetDaysMaxSep');
+    const maxEl = document.getElementById('targetDaysMaxInput');
+    const isRange = cond === 'AFTER_RANGE';
+    const needsDays = ['AFTER_D', 'AFTER_OVER', 'AFTER_RANGE', 'BEFORE_D'].includes(cond);
     if (daysEl) {
       daysEl.disabled = !needsDays;
       if (!needsDays) daysEl.value = 0;
       else if (Number(daysEl.value) === 0) daysEl.value = cond === 'BEFORE_D' ? 30 : 183;
+    }
+    if (maxSepEl) maxSepEl.classList.toggle('d-none', !isRange);
+    if (maxEl) {
+      maxEl.classList.toggle('d-none', !isRange);
+      if (isRange && !maxEl.value) maxEl.value = 365;
     }
     fetchAlimtalkTargetRecipients();
   }
@@ -1709,10 +1951,12 @@
     if (!el) return;
     const cur = Math.max(1, Number(currentPage) || 1);
     const tot = Math.max(1, Number(totalPages) || 1);
-    if (!totalCount || totalCount <= 0) {
+    if (!totalCount || totalCount <= 0 || tot <= 1) {
       el.innerHTML = '';
+      el.classList.add('d-none');
       return;
     }
+    el.classList.remove('d-none');
     const maxButtons = 5;
     let startPage = Math.max(1, cur - Math.floor(maxButtons / 2));
     let endPage = startPage + maxButtons - 1;
@@ -1742,50 +1986,80 @@
     `;
   }
 
+  let katTotalMatchedCount = <%= Number(typeof targetCount !== 'undefined' ? targetCount : (initialRecipients ? initialRecipients.length : 0)) %>;
+  let katSelectAllMatching = false;
+  const katManualSelectionMap = new Map();
+  let lastKatTargetQueryKey = '';
+
+  function getKatRowData(el) {
+    return {
+      key: el.getAttribute('data-phone') || '',
+      name: el.getAttribute('data-name') || '',
+      phone: el.getAttribute('data-phone') || '',
+      model: el.getAttribute('data-model') || '',
+      date: el.getAttribute('data-date') || '',
+      price: el.getAttribute('data-price') || 0
+    };
+  }
+
   async function fetchAlimtalkTargetRecipients(page = 1) {
     const condition = document.getElementById('targetCondSelect')?.value || 'D_DAY';
     const days = document.getElementById('targetDaysInput')?.value || 0;
+    const maxDays = condition === 'AFTER_RANGE' ? (document.getElementById('targetDaysMaxInput')?.value || '') : '';
     const appJoinYn = document.getElementById('targetAppJoinSelect')?.value || '';
+    const targetScope = document.getElementById('targetScopeSelect')?.value || 'REAL';
+    const queryKey = `${condition}|${days}|${maxDays}|${appJoinYn}|${targetScope}`;
+    if (lastKatTargetQueryKey && lastKatTargetQueryKey !== queryKey) {
+      katManualSelectionMap.clear();
+    }
+    lastKatTargetQueryKey = queryKey;
     const tbody = document.getElementById('targetRecipientsBody');
-    const totalBadge = document.getElementById('targetTotalBadge');
     if (tbody) {
       tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted small"><span class="spinner-border spinner-border-sm text-primary me-1"></span>대상 고객 목록을 조회 중입니다...</td></tr>';
     }
 
     try {
-      const res = await fetch(`/api/notifications/sms/target-recipients?condition=${encodeURIComponent(condition)}&days=${encodeURIComponent(days)}&appJoinYn=${encodeURIComponent(appJoinYn)}&page=${encodeURIComponent(page)}&limit=50`);
+      const res = await fetch(`/api/notifications/sms/target-recipients?condition=${encodeURIComponent(condition)}&days=${encodeURIComponent(days)}&maxDays=${encodeURIComponent(maxDays)}&appJoinYn=${encodeURIComponent(appJoinYn)}&targetScope=${encodeURIComponent(targetScope)}&page=${encodeURIComponent(page)}&limit=50`);
       const data = await res.json();
       if (!data.success) return;
 
       const items = data.items || [];
       const totalMatched = Number(data.total || items.length);
-      if (totalBadge) totalBadge.textContent = `현재 ${items.length} / 전체 ${totalMatched.toLocaleString()}명`;
+      katTotalMatchedCount = totalMatched;
+      if (totalMatched === 0) katSelectAllMatching = false;
       renderTargetPagination('alimtalkTargetPagination', data.page || page, data.totalPages || 1, totalMatched, 'fetchAlimtalkTargetRecipients');
 
       if (items.length === 0) {
         tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-muted">해당 조건에 매칭되는 발송 대상 고객이 없습니다.</td></tr>';
+        updateSelectedRecipientCount(false);
         return;
       }
 
-      tbody.innerHTML = items.map(r => `
+      const allOnPageChecked = items.length > 0 && items.every(r => katSelectAllMatching || katManualSelectionMap.has(String(r.phone_num || '')));
+      const chkAllEl = document.getElementById('chkAllRecipients');
+      if (chkAllEl) chkAllEl.checked = allOnPageChecked;
+
+      tbody.innerHTML = items.map(r => {
+        const rowChecked = katSelectAllMatching || katManualSelectionMap.has(String(r.phone_num || ''));
+        return `
         <tr>
           <td class="text-center cell-nowrap">
             <input type="checkbox" class="form-check-input recipient-chk"
-                   checked
+                   ${rowChecked ? 'checked' : ''}
                    data-name="${r.cust_nm || ''}"
                    data-phone="${r.phone_num || ''}"
                    data-model="${r.model_nm || ''}"
                    data-date="${r.opening_dt || ''}"
                    data-price="${r.installment_principal || 0}"
-                   onchange="updateSelectedRecipientCount()">
+                   onchange="updateSelectedRecipientCount(this)">
           </td>
           <td class="fw-semibold text-dark cell-nowrap">${r.cust_nm || '-'}</td>
           <td class="font-monospace text-secondary cell-nowrap">${r.phone_num || '-'}</td>
           <td class="font-monospace cell-nowrap">${r.opening_dt || '-'}</td>
           <td class="text-center cell-nowrap"><span class="badge bg-light text-dark border font-monospace">D+${r.elapsed_days || 0}일</span></td>
           <td>
-            <div class="text-dark fw-medium text-truncate" style="max-width: 170px;">${r.model_nm || '-'}</div>
-            <div class="text-muted" style="font-size: 0.7rem;">${r.plan_nm || '-'}</div>
+            <div class="text-dark fw-medium text-truncate" title="${r.model_nm || '-'}">${r.model_nm || '-'}</div>
+            <div class="text-muted text-truncate" style="font-size: 0.7rem;" title="${r.plan_nm || '-'}">${r.plan_nm || '-'}</div>
           </td>
           <td class="text-end font-monospace cell-nowrap">${Number(r.installment_principal || 0).toLocaleString()}원</td>
           <td class="text-center cell-nowrap">
@@ -1800,81 +2074,155 @@
             </button>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
 
       // 목록 갱신 시 치환 변수/직접 수신번호를 첫 번째 고객(더미)으로 자동 덮어쓰지 않음 ([미리보기] 클릭 시에만 반영)
+      updateSelectedRecipientCount(false);
     } catch (err) {
       console.error('fetchAlimtalkTargetRecipients error:', err);
     }
   }
 
   function toggleAllAlimtalkRecipients(checked) {
+    if (checked) {
+      if (katManualSelectionMap.size === 0) {
+        katSelectAllMatching = Boolean(katTotalMatchedCount > 0);
+      } else {
+        document.querySelectorAll('.recipient-chk').forEach(chk => {
+          chk.checked = true;
+          const row = getKatRowData(chk);
+          if (row.key) katManualSelectionMap.set(row.key, row);
+        });
+      }
+    } else {
+      if (katSelectAllMatching) {
+        katSelectAllMatching = false;
+        katManualSelectionMap.clear();
+      } else {
+        document.querySelectorAll('.recipient-chk').forEach(chk => {
+          chk.checked = false;
+          const row = getKatRowData(chk);
+          if (row.key) katManualSelectionMap.delete(row.key);
+        });
+      }
+    }
     document.querySelectorAll('.recipient-chk').forEach(chk => {
       chk.checked = checked;
     });
-    updateSelectedRecipientCount();
+    updateSelectedRecipientCount(false);
   }
 
-  function addAlimtalkCustomTestRecipient() {
-    const rawPhone = prompt('추가할 테스트 인원의 휴대폰 번호를 입력하세요 (예: 010-6656-3795):', '010-6656-3795');
-    if (rawPhone === null) return;
-    const digits = rawPhone.replace(/[^0-9]/g, '');
-    if (!/^0\d{8,10}$/.test(digits)) {
-      alert('올바른 휴대폰 번호 형식(예: 010-6656-3795)으로 입력해 주세요.');
+  function toggleKatSelectAllMatching() {
+    if (katTotalMatchedCount <= 0) return;
+    const nextState = !katSelectAllMatching;
+    katSelectAllMatching = nextState;
+    if (!nextState) katManualSelectionMap.clear();
+    const chkAllEl = document.getElementById('chkAllRecipients');
+    if (chkAllEl) chkAllEl.checked = nextState;
+    document.querySelectorAll('.recipient-chk').forEach(chk => {
+      chk.checked = nextState;
+    });
+    updateSelectedRecipientCount(false);
+  }
+
+  const katDirectRecipients = [];
+  function renderKatDirectRecipients() {
+    const box = document.getElementById('katDirectRecipientList');
+    if (!box) return;
+    if (katDirectRecipients.length === 0) {
+      box.innerHTML = '<span class="text-muted small"><i class="bi bi-info-circle me-1"></i>여러 명에게 보내려면 번호 입력 후 <strong>[인원 추가]</strong> 또는 <strong>Enter</strong>를 누르세요.</span>';
       return;
     }
-    const formattedPhone = window.AppFormatters ? window.AppFormatters.formatPhone(digits) : rawPhone.trim();
-    const rawName = prompt('테스트 인원의 이름을 입력하세요:', '테스트 수신자');
-    if (rawName === null) return;
-    const custName = rawName.trim() || '테스트 수신자';
-    const todayStr = new Date().toISOString().slice(0, 10);
-
-    const tbody = document.getElementById('targetRecipientsBody');
-    if (!tbody) return;
-    if (tbody.querySelector('td[colspan]')) {
-      tbody.innerHTML = '';
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    box.innerHTML = `<span class="small fw-bold text-primary me-1">추가된 인원 (${katDirectRecipients.length}명):</span>` + katDirectRecipients.map((r, idx) => `
+      <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle d-inline-flex align-items-center gap-1.5 py-1.5 px-2 font-monospace" style="font-size: 0.76rem;">
+        <span>${esc(r.name)} (${esc(r.phone)})</span>
+        <button type="button" class="btn-close" style="font-size: 0.55rem;" onclick="removeKatDirectRecipient(${idx})" aria-label="삭제"></button>
+      </span>
+    `).join('');
+  }
+  function addKatDirectRecipient() {
+    const el = document.getElementById('directReceiverInput');
+    if (!validateAlimtalkPhoneInput(true)) {
+      if (el) el.focus();
+      return;
     }
-
-    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const tr = document.createElement('tr');
-    tr.className = 'table-warning-subtle';
-    tr.innerHTML = `
-      <td class="text-center cell-nowrap">
-        <input type="checkbox" class="form-check-input recipient-chk"
-               checked
-               data-name="${esc(custName)}"
-               data-phone="${esc(formattedPhone)}"
-               data-model="테스트 단말기"
-               data-date="${todayStr}"
-               data-price="0"
-               onchange="updateSelectedRecipientCount()">
-      </td>
-      <td class="fw-semibold text-dark cell-nowrap">${esc(custName)} <span class="badge bg-warning text-dark ms-1" style="font-size:0.62rem;">TEST</span></td>
-      <td class="font-monospace text-secondary cell-nowrap">${esc(formattedPhone)}</td>
-      <td class="font-monospace cell-nowrap">${todayStr}</td>
-      <td class="text-center cell-nowrap"><span class="badge bg-light text-dark border font-monospace">D+0일</span></td>
-      <td>
-        <div class="text-dark fw-medium text-truncate" style="max-width: 170px;">테스트 단말기</div>
-        <div class="text-muted" style="font-size: 0.7rem;">직접 추가 테스트</div>
-      </td>
-      <td class="text-end font-monospace cell-nowrap">0원</td>
-      <td class="text-center cell-nowrap"><span class="badge bg-warning-subtle text-warning-emphasis border">테스트</span></td>
-      <td class="text-center cell-nowrap">
-        <button type="button" class="btn btn-xs btn-outline-dark py-0.5 px-2"
-                onclick="applyRecipientToPreview('${esc(custName)}', '${esc(formattedPhone)}', '테스트 단말기', '${todayStr}', '0')">
-          미리보기
-        </button>
-      </td>
-    `;
-    tbody.prepend(tr);
-    updateSelectedRecipientCount();
-    applyRecipientToPreview(custName, formattedPhone, '테스트 단말기', todayStr, 0);
+    const phone = el.value.trim();
+    const nameInput = prompt('추가할 수신자 이름을 입력하세요 (선택):', '테스트 수신자');
+    if (nameInput === null) return;
+    const name = nameInput.trim() || '테스트 수신자';
+    if (!katDirectRecipients.some(r => r.phone === phone)) {
+      katDirectRecipients.push({ phone, name });
+    }
+    el.value = '';
+    el.classList.remove('is-invalid');
+    const fb = document.getElementById('directReceiverFeedback');
+    if (fb) fb.classList.add('d-none');
+    renderKatDirectRecipients();
+    el.focus();
+  }
+  function removeKatDirectRecipient(idx) {
+    katDirectRecipients.splice(idx, 1);
+    renderKatDirectRecipients();
   }
 
-  function updateSelectedRecipientCount() {
-    const checkedCount = document.querySelectorAll('.recipient-chk:checked').length;
+  function updateSelectedRecipientCount(changedEl = false) {
+    const allChks = Array.from(document.querySelectorAll('.recipient-chk'));
+    if (changedEl && typeof changedEl === 'object') {
+      if (katSelectAllMatching) {
+        katSelectAllMatching = false;
+        allChks.forEach(chk => {
+          if (chk.checked) {
+            const row = getKatRowData(chk);
+            if (row.key) katManualSelectionMap.set(row.key, row);
+          }
+        });
+      } else {
+        const row = getKatRowData(changedEl);
+        if (row.key) {
+          if (changedEl.checked) katManualSelectionMap.set(row.key, row);
+          else katManualSelectionMap.delete(row.key);
+        }
+      }
+    } else if (changedEl === true) {
+      if (katSelectAllMatching) {
+        katSelectAllMatching = false;
+      }
+      allChks.forEach(chk => {
+        const row = getKatRowData(chk);
+        if (row.key) {
+          if (chk.checked) katManualSelectionMap.set(row.key, row);
+          else katManualSelectionMap.delete(row.key);
+        }
+      });
+    }
+
+    const checkedCount = allChks.filter(chk => chk.checked).length;
+    const chkAllEl = document.getElementById('chkAllRecipients');
+    if (chkAllEl) {
+      chkAllEl.checked = katSelectAllMatching || (allChks.length > 0 && checkedCount === allChks.length);
+    }
+
     const totalBadge = document.getElementById('targetTotalBadge');
-    if (totalBadge) totalBadge.textContent = `${checkedCount}명 선택`;
+    const summaryBadge = document.getElementById('katBulkSummaryBadge');
+    const btnAll = document.getElementById('btnKatSelectAllMatching');
+
+    const isAllMatching = Boolean(katSelectAllMatching && katTotalMatchedCount > 0);
+    const effectiveCount = isAllMatching ? katTotalMatchedCount : katManualSelectionMap.size;
+    const ratioText = `${effectiveCount.toLocaleString()} / ${katTotalMatchedCount.toLocaleString()}명`;
+
+    if (totalBadge) totalBadge.textContent = ratioText;
+    if (summaryBadge) summaryBadge.textContent = `발송 대상: ${ratioText}`;
+    if (btnAll) {
+      if (isAllMatching) {
+        btnAll.className = 'btn btn-xs btn-primary py-0.5 px-2 fw-semibold';
+        btnAll.textContent = '전체 선택중';
+      } else {
+        btnAll.className = 'btn btn-xs btn-outline-primary py-0.5 px-2 fw-semibold';
+        btnAll.textContent = '전체 선택';
+      }
+    }
   }
 
   // 슈어비즈 알림톡 발송 실행 (단건 또는 단체)
@@ -1891,7 +2239,7 @@
 
     const sendMode = document.getElementById('sendTargetMode').value;
     const resendYn = document.getElementById('sendResendYn').value;
-    const testmode = document.getElementById('sendTestmodeSelect').value;
+    const testmode = 'N';
     const isReserved = document.getElementById('chkAlimtalkReserve').checked;
     const rdate = isReserved ? document.getElementById('reserveDateInput').value : '';
     const rtime = isReserved ? document.getElementById('reserveTimeInput').value : '';
@@ -1901,26 +2249,47 @@
     }
 
     const isDummyPhone = (p) => /^0100{4}\d{4}$/.test(String(p || '').replace(/[^0-9]/g, ''));
-    const buildRealSendConfirm = (targetDesc) => {
-      if (isReserved) {
-        return `⚠️ [실제 예약 발송 대기 확인]\n\n현재 '실제 발송' + '예약 발송' 설정 상태입니다.\n확인 시 지정하신 일시(${rdate} ${rtime})에 발송 대기 상태로 접수되어 실제 알림톡이 발송됩니다.\n\n• 템플릿: ${currentSelectedTpl.template_name}\n• 발송 대상: ${targetDesc}\n• 예약 일시: ${rdate} ${rtime}\n\n정말로 예약 발송 대기를 접수하시겠습니까?`;
-      }
-      return `⚠️ [실제 발송 확인]\n\n현재 '실제 발송' 설정 상태입니다.\n확인 시 즉시 실제 알림톡이 발송되며(건수 차감) 발송 후 취소할 수 없습니다.\n\n• 템플릿: ${currentSelectedTpl.template_name}\n• 발송 대상: ${targetDesc}\n• 발송 방식: 즉시 실발송\n\n정말로 실제 발송을 진행하시겠습니까?`;
+    const buildAlimtalkConfirmPreview = (sample = {}) => {
+      let body = currentSelectedTpl.content || '';
+      const nm = sample.name || sample.cust_nm || '고객';
+      const ph = sample.phone || sample.phone_num || '010-1234-5678';
+      const md = sample.model || sample.model_nm || '갤럭시 S25 Ultra';
+      const dt = sample.date || sample.opening_dt || '2026-11-07';
+      const pr = Number(sample.price ?? sample.installment_principal ?? 850000).toLocaleString();
+      const mapVars = { '고객명': nm, '이름': nm, '개통번호': ph, '연락처': ph, '전화번호': ph, '단말기명': md, '단말기': md, '모델명': md, '개통일자': dt, '개통일': dt, '할부원금': pr, '금액': pr };
+      Object.entries(sample.extraParams || {}).forEach(([k, v]) => { mapVars[k] = v; });
+      body = body.replace(/#\{([^}]+)\}/g, (m, key) => (mapVars[key.trim()] !== undefined && mapVars[key.trim()] !== '') ? mapVars[key.trim()] : m);
+      return (currentSelectedTpl.title && currentSelectedTpl.title !== '-' ? `[제목] ${currentSelectedTpl.title}\n\n` : '') + body;
     };
 
     const alertBox = document.getElementById('alimtalkSendResultAlert');
 
     if (sendMode === 'SINGLE') {
-      if (!validateAlimtalkPhoneInput(true)) {
-        const phoneEl = document.getElementById('directReceiverInput');
-        alert('직접 수신번호를 올바른 형식(예: 010-1234-5678)으로 입력해 주세요.');
-        if (phoneEl) phoneEl.focus();
+      const directEl = document.getElementById('directReceiverInput');
+      const typedRaw = directEl ? directEl.value.trim() : '';
+      const sendTargets = [...katDirectRecipients];
+
+      if (typedRaw) {
+        if (!validateAlimtalkPhoneInput(true)) {
+          alert('직접 수신번호를 올바른 형식(예: 010-****-****)으로 입력해 주세요.');
+          if (directEl) directEl.focus();
+          return;
+        }
+        const typedPhone = directEl.value.trim();
+        if (!sendTargets.some(r => r.phone === typedPhone)) {
+          sendTargets.push({ phone: typedPhone, name: '' });
+        }
+      }
+
+      if (sendTargets.length === 0) {
+        validateAlimtalkPhoneInput(true);
+        alert('직접 수신번호를 입력하거나 [인원 추가] 버튼으로 대상자를 추가해 주세요.');
+        if (directEl) directEl.focus();
         return;
       }
-      const receiver = document.getElementById('directReceiverInput').value.trim();
 
       // 템플릿에 포함된 모든 동적 치환 변수 필수 입력 및 형식 검증
-      const params = { phone_num: receiver };
+      const baseParams = {};
       const dynamicInputs = Array.from(document.querySelectorAll('.dynamic-var-input'));
       for (const el of dynamicInputs) {
         const varName = el.getAttribute('data-var-name');
@@ -1935,84 +2304,150 @@
         if (fmt && window.AppFormatters) {
           val = window.AppFormatters.applyFormatByType(val, fmt, false);
         }
-        params[varName] = val;
+        baseParams[varName] = val;
       }
 
-      const receiverName = params['고객명'] || params['이름'] || '테스트 수신자';
-      params.cust_nm = receiverName;
+      const defaultName = baseParams['고객명'] || baseParams['이름'] || '테스트 수신자';
+      const hasReal = sendTargets.some(t => !isDummyPhone(t.phone));
+      const targetDesc = sendTargets.length === 1
+        ? `${sendTargets[0].name || defaultName} (${sendTargets[0].phone})`
+        : `${sendTargets[0].name || defaultName} 외 ${sendTargets.length - 1}명 (총 ${sendTargets.length}명)`;
 
-      if (testmode === 'N' && !isDummyPhone(receiver)) {
-        if (!confirm(buildRealSendConfirm(`${receiverName} (${receiver})`))) {
-          return;
-        }
-      }
-
-      try {
-        const res = await fetch('/api/notifications/alimtalk/send-test', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            templateId: currentSelectedTpl.id,
-            templateCode: currentSelectedTpl.template_code,
-            receiver,
-            receiverName,
-            params,
-            rdate,
-            rtime,
-            testmode,
-            resendYn
-          })
-        });
-        const data = await res.json();
-        if (alertBox) {
-          alertBox.className = `alert ${data.success ? 'alert-success' : 'alert-danger'} mt-2 py-2 px-3 small`;
-          alertBox.style.whiteSpace = 'pre-line';
-          alertBox.textContent = data.message || '발송 처리 완료';
-          alertBox.classList.remove('d-none');
-        }
-      } catch (err) {
-        alert('알림톡 단건 발송 요청 중 오류가 발생했습니다.');
-      }
-    } else {
-      // 조건별 단체 발송
-      const checkedEls = Array.from(document.querySelectorAll('.recipient-chk:checked'));
-      if (checkedEls.length === 0) {
-        alert('하단 발송 대상 고객 목록에서 최소 1명 이상 체크해 주세요.');
+      const singlePreviewText = buildAlimtalkConfirmPreview({
+        name: sendTargets[0].name || defaultName,
+        phone: sendTargets[0].phone,
+        extraParams: baseParams
+      });
+      const okDirect = await appConfirm({
+        title: isReserved ? '직접 입력 알림톡 예약 발송 확인' : '직접 입력 알림톡 발송 확인',
+        subtitle: `${currentSelectedTpl.template_name || '알림톡'} · 총 ${sendTargets.length}명 대상`,
+        message: isReserved
+          ? `아래 내용으로 총 ${sendTargets.length}명에게 예약 알림톡을 접수하시겠습니까?`
+          : `아래 내용으로 총 ${sendTargets.length}명에게 즉시 알림톡을 발송하시겠습니까?`,
+        metaText: `• 템플릿: ${currentSelectedTpl.template_name}\n• 대상 구분: 직접 입력 (${targetDesc})\n• 발송 방식: ${isReserved ? `예약 발송 (${rdate} ${rtime})` : '즉시 발송'}`,
+        previewTitle: `발송될 알림톡 미리보기 (${sendTargets[0].name || defaultName} 님 기준)`,
+        previewText: singlePreviewText,
+        variant: hasReal ? 'danger' : 'primary',
+        confirmText: isReserved ? '예약 발송 접수' : `${sendTargets.length}명 발송 진행`
+      });
+      if (!okDirect) {
         return;
       }
 
-      const hasRealTarget = checkedEls.some(el => !isDummyPhone(el.getAttribute('data-phone')));
-      if (testmode === 'N' && hasRealTarget) {
-        if (!confirm(buildRealSendConfirm(`선택된 대상 고객 ${checkedEls.length}명`))) {
-          return;
+      try {
+        let okCount = 0;
+        let lastMsg = '';
+        for (const target of sendTargets) {
+          const rName = target.name || defaultName;
+          const rParams = { ...baseParams, phone_num: target.phone, cust_nm: rName };
+          if (rParams['고객명'] === undefined) rParams['고객명'] = rName;
+          const res = await fetch('/api/notifications/alimtalk/send-test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              templateId: currentSelectedTpl.id,
+              templateCode: currentSelectedTpl.template_code,
+              receiver: target.phone,
+              receiverName: rName,
+              params: rParams,
+              rdate,
+              rtime,
+              testmode,
+              resendYn
+            })
+          });
+          const data = await res.json();
+          if (data.success) okCount++;
+          lastMsg = data.message || lastMsg;
         }
-      } else {
-        if (!confirm(`[${currentSelectedTpl.template_name}]\n선택된 대상 고객 ${checkedEls.length}명에게 안전 테스트 시뮬레이션(실발송 없음)을 실행하시겠습니까?`)) {
+        if (alertBox) {
+          alertBox.className = `alert ${okCount === sendTargets.length ? 'alert-success' : 'alert-warning'} mt-2 py-2 px-3 small`;
+          alertBox.style.whiteSpace = 'pre-line';
+          alertBox.textContent = sendTargets.length === 1
+            ? (lastMsg || '발송 처리 완료')
+            : `직접 입력 다건 발송 완료: 성공 ${okCount}건 / 총 ${sendTargets.length}건`;
+          alertBox.classList.remove('d-none');
+        }
+      } catch (err) {
+        alert('알림톡 직접 발송 요청 중 오류가 발생했습니다.');
+      }
+    } else {
+      // 조건별 단체 발송
+      const isAllMatching = Boolean(katSelectAllMatching && katTotalMatchedCount > 0);
+      const manualList = Array.from(katManualSelectionMap.values());
+      if (!isAllMatching && manualList.length === 0) {
+        alert('하단 발송 대상 고객 목록에서 최소 1명 이상 체크하거나 [전체 선택]을 활성화해 주세요.');
+        return;
+      }
+
+      const targetDesc = isAllMatching
+        ? `조건에 매칭되는 전체 대상 고객 ${katTotalMatchedCount.toLocaleString()}명`
+        : `선택된 대상 고객 ${manualList.length.toLocaleString()}명`;
+      const hasRealTarget = isAllMatching ? true : manualList.some(item => !isDummyPhone(item.phone));
+
+      const scopeVal = document.getElementById('targetScopeSelect')?.value || 'REAL';
+      const scopeLabel = scopeVal === 'TEST_ONLY' ? '테스트 계정' : '운영 고객';
+      const condEl = document.getElementById('targetCondSelect');
+      const condLabel = condEl && condEl.selectedIndex >= 0 ? condEl.options[condEl.selectedIndex].text : '';
+      const sampleItem = manualList[0] || (Array.isArray(currentTargetList) && currentTargetList[0]) || {};
+      const bulkPreviewText = buildAlimtalkConfirmPreview(sampleItem);
+      const sendCountEstimate = isAllMatching ? katTotalMatchedCount : manualList.length;
+
+      const okBulk = await appConfirm({
+        title: isReserved ? '알림톡 예약 발송 최종 확인' : '알림톡 발송 최종 확인',
+        subtitle: `${scopeLabel} · 총 ${sendCountEstimate.toLocaleString()}명 대상`,
+        message: isReserved
+          ? `아래 내용으로 총 ${sendCountEstimate.toLocaleString()}명에게 예약 알림톡을 접수하시겠습니까?`
+          : `아래 내용으로 총 ${sendCountEstimate.toLocaleString()}명에게 즉시 알림톡을 발송하시겠습니까?`,
+        metaText: `• 템플릿: ${currentSelectedTpl.template_name}\n• 대상 구분: ${scopeLabel} (${condLabel})\n• 발송 인원: ${targetDesc}\n• 발송 방식: ${isReserved ? `예약 발송 (${rdate} ${rtime})` : '즉시 발송'}`,
+        previewTitle: sampleItem.name || sampleItem.cust_nm ? `발송될 알림톡 미리보기 (예: ${sampleItem.name || sampleItem.cust_nm} 님 기준)` : '발송될 알림톡 미리보기',
+        previewText: bulkPreviewText,
+        variant: scopeVal === 'TEST_ONLY' ? 'primary' : 'danger',
+        confirmText: isReserved ? '예약 발송 접수' : `${sendCountEstimate.toLocaleString()}명 발송 진행`
+      });
+      if (!okBulk) {
+        return;
+      }
+      const targetCondVal = document.getElementById('targetCondSelect')?.value || '';
+      if (scopeVal !== 'TEST_ONLY' && (isAllMatching || targetCondVal === 'ALL' || sendCountEstimate >= 50)) {
+        const typed = prompt(`🚨 [대량/전체 실발송 2차 안전 확인]\n\n운영 고객 총 ${sendCountEstimate.toLocaleString()}명에게 실제 알림톡이 발송됩니다.\n실수로 발송되는 것을 막기 위해 아래 입력칸에 "실발송" 을 정확히 입력해 주세요.`);
+        if (typed !== '실발송') {
+          await appAlert({ title: '발송 취소', message: '확인 문구("실발송")가 일치하지 않아 발송이 취소되었습니다.', variant: 'warning' });
           return;
         }
       }
 
-      const receiverList = checkedEls.map(el => ({
-        name: el.getAttribute('data-name'),
-        phone: el.getAttribute('data-phone'),
-        model: el.getAttribute('data-model'),
-        date: el.getAttribute('data-date'),
-        price: el.getAttribute('data-price')
-      }));
+      const payload = {
+        templateId: currentSelectedTpl.id,
+        templateCode: currentSelectedTpl.template_code,
+        rdate,
+        rtime,
+        testmode,
+        resendYn
+      };
+      if (isAllMatching) {
+        payload.sendAllMatching = true;
+        if (testmode === 'N') payload.confirmRealBulk = true;
+        payload.condition = document.getElementById('targetCondSelect')?.value || 'D_DAY';
+        payload.days = document.getElementById('targetDaysInput')?.value || 0;
+        payload.maxDays = payload.condition === 'AFTER_RANGE' ? (document.getElementById('targetDaysMaxInput')?.value || '') : '';
+        payload.appJoinYn = document.getElementById('targetAppJoinSelect')?.value || '';
+        payload.targetScope = document.getElementById('targetScopeSelect')?.value || 'REAL';
+      } else {
+        payload.receiverList = manualList.map(item => ({
+          name: item.name,
+          phone: item.phone,
+          model: item.model,
+          date: item.date,
+          price: item.price
+        }));
+      }
 
       try {
         const res = await fetch('/api/notifications/alimtalk/send-bulk', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            templateId: currentSelectedTpl.id,
-            templateCode: currentSelectedTpl.template_code,
-            receiverList,
-            rdate,
-            rtime,
-            testmode,
-            resendYn
-          })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
         if (alertBox) {
@@ -2167,18 +2602,82 @@
     }
   }
 
+  let tplDirectTestRecipients = [];
+  function renderKatScheduleDirectRecipients() {
+    const box = document.getElementById('tplDirectTestRecipientList');
+    if (!box) return;
+    if (tplDirectTestRecipients.length === 0) {
+      box.innerHTML = '<span class="text-muted small">등록된 테스트 수신 번호가 없습니다. 위 입력창에서 번호를 추가해 주세요.</span>';
+      return;
+    }
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    box.innerHTML = tplDirectTestRecipients.map((r, idx) => `
+      <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle d-inline-flex align-items-center gap-1.5 py-1 px-2 font-monospace" style="font-size: 0.76rem;">
+        <span>${esc(r.name || '테스트 고객')} (${esc(r.phone)})</span>
+        <button type="button" class="btn-close" style="font-size: 0.55rem;" onclick="removeKatScheduleDirectRecipient(${idx})" aria-label="삭제"></button>
+      </span>
+    `).join('');
+  }
+  function addKatScheduleDirectRecipient() {
+    const el = document.getElementById('tplDirectTestPhoneInput');
+    if (!el) return;
+    const digits = el.value.replace(/[^0-9]/g, '');
+    if (!/^0\d{8,10}$/.test(digits)) {
+      alert('올바른 전화번호 형식(예: 010-****-****)으로 입력해 주세요.');
+      el.focus();
+      return;
+    }
+    const phone = window.AppFormatters ? window.AppFormatters.formatPhone(digits) : el.value.trim();
+    const nameInput = prompt('추가할 테스트 수신자 이름을 입력하세요 (선택):', '테스트 고객');
+    if (nameInput === null) return;
+    const name = nameInput.trim() || '테스트 고객';
+    if (!tplDirectTestRecipients.some(r => r.phone === phone)) {
+      tplDirectTestRecipients.push({ phone, name });
+    }
+    el.value = '';
+    renderKatScheduleDirectRecipients();
+    el.focus();
+  }
+  function removeKatScheduleDirectRecipient(idx) {
+    tplDirectTestRecipients.splice(idx, 1);
+    renderKatScheduleDirectRecipients();
+  }
+
   function onTplConditionTypeChange(typeVal) {
     const daysEl = document.getElementById('tplConditionDays');
+    const maxSepEl = document.getElementById('tplConditionDaysMaxSep');
+    const maxEl = document.getElementById('tplConditionDaysMax');
+    const labelEl = document.getElementById('tplConditionDaysLabel');
+    const directBox = document.getElementById('tplDirectTestBox');
     if (!daysEl) return;
     const sel = document.getElementById('tplConditionType');
     const opt = sel && sel.selectedOptions ? sel.selectedOptions[0] : null;
     const defDays = opt ? (parseInt(opt.getAttribute('data-default-days'), 10) || 0) : 0;
-    const isFixedZero = ['D_DAY', 'ALL'].includes(typeVal);
+    const isDirect = typeVal === 'DIRECT_TEST';
+    const isFixedZero = ['D_DAY', 'ALL', 'DIRECT_TEST', 'TEST_ACCOUNTS'].includes(typeVal);
+    const isRange = typeVal === 'AFTER_RANGE';
     daysEl.disabled = isFixedZero;
     if (isFixedZero) {
       daysEl.value = 0;
     } else if (defDays > 0 && Number(daysEl.value) === 0) {
       daysEl.value = defDays;
+    }
+    if (maxSepEl) maxSepEl.classList.toggle('d-none', !isRange);
+    if (maxEl) {
+      maxEl.classList.toggle('d-none', !isRange);
+      if (isRange && !maxEl.value) maxEl.value = 365;
+    }
+    if (labelEl) {
+      labelEl.textContent = isRange ? '기준 일수 구간 (최소 ~ 최대 N일)' : '기준 일수 (N일)';
+    }
+    if (directBox) {
+      directBox.classList.toggle('d-none', !isDirect);
+      if (isDirect) {
+        if (tplDirectTestRecipients.length === 0 && typeof katDirectRecipients !== 'undefined' && katDirectRecipients.length > 0) {
+          tplDirectTestRecipients = katDirectRecipients.map(r => ({ ...r }));
+        }
+        renderKatScheduleDirectRecipients();
+      }
     }
   }
 
@@ -2237,7 +2736,15 @@
    * 슈어비즈(SureBiz) 카카오 승인 완료 템플릿 연동 및 동기화
    */
   async function syncApprovedTemplates() {
-    if (!confirm('SureBiz에 등록 및 사전 승인 완료된 카카오 알림톡 템플릿 목록을 연동하여 동기화하시겠습니까?\n\n(참고: 기존에 설정하신 발송 조건 및 스케줄 주기는 안전하게 유지됩니다.)')) {
+    const ok = await appConfirm({
+      title: '카카오 승인 템플릿 동기화',
+      subtitle: 'SureBiz API 연동',
+      message: 'SureBiz에 등록 및 사전 승인 완료된 카카오 알림톡 템플릿 목록을 연동하여 동기화하시겠습니까?',
+      metaText: '기존에 설정하신 발송 조건 및 스케줄 주기는 안전하게 유지됩니다.',
+      variant: 'primary',
+      confirmText: '동기화 실행'
+    });
+    if (!ok) {
       return;
     }
     try {
@@ -2290,6 +2797,18 @@
     document.getElementById('tplTargetCategory').value = t.target_category || '전체';
     document.getElementById('tplFallbackSmsYn').value = t.fallback_sms_yn || 'N';
     document.getElementById('tplTestmodeYn').value = t.testmode_yn || 'Y';
+    let parsedTplFilter = {};
+    try {
+      parsedTplFilter = typeof t.filter_json === 'string' ? JSON.parse(t.filter_json || '{}') : (t.filter_json || {});
+    } catch (e) {}
+    const scopeEl = document.getElementById('tplTargetScope');
+    if (scopeEl) {
+      scopeEl.value = t.condition_type === 'TEST_ACCOUNTS' ? 'TEST_ONLY' : (parsedTplFilter.targetScope || 'REAL');
+    }
+    const dupEl = document.getElementById('tplDupPreventDays');
+    if (dupEl) {
+      dupEl.value = Number(t.dup_prevent_days) < 0 ? '-1' : '0';
+    }
     document.getElementById('tplContentInput').value = t.content || '';
     document.getElementById('tplUseYn').value = forceActive ? 'Y' : (t.use_yn || 'Y');
 
@@ -2324,9 +2843,16 @@
 
     // 발송 대상 조건 설정
     const condType = t.condition_type || 'D_DAY';
+    let parsedFilter = {};
+    try {
+      parsedFilter = typeof t.filter_json === 'string' ? JSON.parse(t.filter_json || '{}') : (t.filter_json || {});
+    } catch (e) {}
+    tplDirectTestRecipients = Array.isArray(parsedFilter.directReceivers) ? parsedFilter.directReceivers.map(r => ({ ...r })) : [];
     document.getElementById('tplConditionType').value = condType;
-    onTplConditionTypeChange(condType);
     document.getElementById('tplConditionDays').value = t.condition_days || 0;
+    const maxDaysEl = document.getElementById('tplConditionDaysMax');
+    if (maxDaysEl) maxDaysEl.value = t.condition_days_max || '';
+    onTplConditionTypeChange(condType);
 
     initAlimtalkScheduleDefaults();
     const { todayStr, nextTimeStr } = getNextHalfHourSlotInfo();
@@ -2399,6 +2925,14 @@
       `).join('');
   }
 
+  function onTplSendTimeChange(val) {
+    if (!val) return;
+    if (selectedScheduleTimes.length <= 1) {
+      selectedScheduleTimes = [val];
+      renderSelectedScheduleTimeTags();
+    }
+  }
+
   function addTplScheduleTimeSlot() {
     const sel = document.getElementById('tplSendTime');
     const val = sel ? sel.value : '';
@@ -2429,6 +2963,74 @@
    * 알림톡 자동 발송 조건 및 주기 스케줄 저장
    * - 본문/버튼은 보존하고 발송 대상 조건과 주기, 시간, 기간, 가동상태만 안전하게 업데이트합니다.
    */
+  function openSelectedAlimtalkScheduleModal() {
+    if (!currentSelectedTpl) {
+      alert('먼저 스케줄을 등록할 알림톡 템플릿을 선택해 주세요.');
+      return;
+    }
+    if (currentSelectedTpl.kakao_status !== '승인완료') {
+      alert(`선택하신 [${currentSelectedTpl.template_name}] 템플릿은 '${currentSelectedTpl.kakao_status}' 상태입니다.\n카카오 검수 '승인완료'된 템플릿만 스케줄을 등록할 수 있습니다.`);
+      return;
+    }
+    editTemplateById(currentSelectedTpl.id);
+
+    // 스케줄 등록 버튼 클릭 전 화면에서 미리 설정한 발송 방식/조건/예약값을 모달에 자동 반영
+    const isSingleMode = document.getElementById('katTargetModeSingle')?.checked;
+    if (isSingleMode) {
+      const prefillList = Array.isArray(katDirectRecipients) ? katDirectRecipients.map(r => ({ ...r })) : [];
+      const directInputEl = document.getElementById('directReceiverInput');
+      if (directInputEl && directInputEl.value.trim()) {
+        const digits = directInputEl.value.replace(/[^0-9]/g, '');
+        if (/^0\d{8,10}$/.test(digits)) {
+          const fmtPhone = window.AppFormatters ? window.AppFormatters.formatPhone(digits) : directInputEl.value.trim();
+          const varNameEl = document.querySelector('.kat-var-input[data-var-name*="고객"], .kat-var-input[data-var-name*="이름"]');
+          const nameVal = (varNameEl && varNameEl.value.trim()) ? varNameEl.value.trim() : '테스트 고객';
+          if (!prefillList.some(r => r.phone === fmtPhone)) {
+            prefillList.push({ phone: fmtPhone, name: nameVal });
+          }
+        }
+      }
+      if (prefillList.length > 0 || currentSelectedTpl.use_yn !== 'Y') {
+        tplDirectTestRecipients = prefillList;
+        const condSel = document.getElementById('tplConditionType');
+        if (condSel) {
+          condSel.value = 'DIRECT_TEST';
+          onTplConditionTypeChange('DIRECT_TEST');
+        }
+      }
+    } else {
+      const mainCond = document.getElementById('targetCondSelect')?.value;
+      const mainDays = document.getElementById('targetDaysInput')?.value;
+      const mainMaxDays = document.getElementById('targetDaysMaxInput')?.value;
+      const mainScope = document.getElementById('targetScopeSelect')?.value || 'REAL';
+      const scopeSel = document.getElementById('tplTargetScope');
+      if (scopeSel) scopeSel.value = mainScope;
+      const condSel = document.getElementById('tplConditionType');
+      const daysEl = document.getElementById('tplConditionDays');
+      const maxEl = document.getElementById('tplConditionDaysMax');
+      if (condSel && mainCond) {
+        condSel.value = mainCond;
+        if (daysEl && mainDays !== undefined) daysEl.value = mainDays;
+        if (maxEl && mainCond === 'AFTER_RANGE' && mainMaxDays) maxEl.value = mainMaxDays;
+        onTplConditionTypeChange(mainCond);
+      }
+    }
+
+    const chkReserve = document.getElementById('chkAlimtalkReserve');
+    if (chkReserve && chkReserve.checked) {
+      const rdate = document.getElementById('alimtalkRdate')?.value;
+      const rtime = document.getElementById('alimtalkRtime')?.value;
+      const startDateEl = document.getElementById('tplStartDate');
+      const timeSelect = document.getElementById('tplSendTime');
+      if (rdate && startDateEl) startDateEl.value = rdate;
+      if (rtime && /^\d{2}:\d{2}$/.test(rtime)) {
+        selectedScheduleTimes = [rtime];
+        if (timeSelect) populateHalfHourTimeSelect(timeSelect, rdate || startDateEl?.value, rtime);
+        renderSelectedScheduleTimeTags();
+      }
+    }
+  }
+
   async function saveAlimtalkScheduleData() {
     const id = document.getElementById('tplEditId').value;
     if (!id) {
@@ -2437,7 +3039,11 @@
     }
 
     const condition_type = document.getElementById('tplConditionType').value;
-    const condition_days = Number(document.getElementById('tplConditionDays').value || 0);
+    const condition_days = Number(String(document.getElementById('tplConditionDays').value || 0).replace(/,/g, '')) || 0;
+    const maxRaw = document.getElementById('tplConditionDaysMax')?.value || '';
+    const condition_days_max = condition_type === 'AFTER_RANGE' && maxRaw.trim() !== ''
+      ? (Number(String(maxRaw).replace(/,/g, '')) || null)
+      : null;
     const start_date = document.getElementById('tplStartDate').value || null;
     const isEndless = document.getElementById('chkTplEndless').checked;
     const end_date = isEndless ? null : (document.getElementById('tplEndDate').value || null);
@@ -2449,9 +3055,54 @@
     const use_yn = document.getElementById('tplUseYn').value;
     const fallback_sms_yn = document.getElementById('tplFallbackSmsYn').value;
     const testmode_yn = 'N';
+    const target_scope = document.getElementById('tplTargetScope')?.value || 'REAL';
+    const dup_prevent_days = parseInt(document.getElementById('tplDupPreventDays')?.value || '0', 10);
     const target_category = document.getElementById('tplTargetCategory').value || '전체';
 
-    if (!confirm(`배치 스케줄을 등록하시겠습니까?\n\n※ 등록 시 즉시 적용되며, 설정하신 주기 및 발송 시각(${send_time})에 맞춰 자동 발송됩니다.`)) {
+    if (condition_type === 'DIRECT_TEST' && (!tplDirectTestRecipients || tplDirectTestRecipients.length === 0)) {
+      alert('직접 입력 (테스트용) 스케줄에는 최소 1명 이상의 테스트 수신 번호를 추가해 주세요.');
+      return;
+    }
+    if (condition_type === 'ALL') {
+      const okAll = await appConfirm({
+        title: '전체 고객 발송 주의',
+        subtitle: '대량 발송 대상 조건 선택됨',
+        message: '발송 대상 조건이 "전체 고객"으로 설정되어 있습니다.\n저장 및 가동 시 등록된 전체 고객에게 대량 발송될 수 있습니다.\n\n정말 전체 고객 대상으로 저장하시겠습니까?',
+        variant: 'warning',
+        confirmText: '전체 고객으로 진행'
+      });
+      if (!okAll) {
+        return;
+      }
+    }
+
+    let targetCountLabel = '-';
+    if (condition_type === 'DIRECT_TEST') {
+      targetCountLabel = `${(tplDirectTestRecipients || []).length.toLocaleString()}명`;
+    } else {
+      try {
+        const cQs = new URLSearchParams({ condition: condition_type, days: String(condition_days || 0), targetScope: target_scope, limit: '1' });
+        if (condition_days_max !== null && condition_days_max !== undefined) cQs.set('maxDays', String(condition_days_max));
+        const cRes = await fetch('/api/notifications/sms/target-recipients?' + cQs.toString());
+        const cData = await cRes.json();
+        if (cData && cData.success) targetCountLabel = `${Number(cData.total || 0).toLocaleString()}명`;
+      } catch (e) {}
+    }
+
+    const scopeLabel = target_scope === 'TEST_ONLY' ? '테스트 계정 전용' : '운영 고객 전용';
+    const dupLabel = dup_prevent_days < 0 ? '중복 발송 허용' : '1회만 발송 (영구 제외)';
+    const katContentPreview = document.getElementById('tplContentInput')?.value?.trim() || '';
+    const okSave = await appConfirm({
+      title: '알림톡 배치 스케줄 저장 확인',
+      subtitle: `${document.getElementById('tplName')?.value || '알림톡'} · ${scopeLabel}`,
+      message: '설정하신 내용으로 알림톡 배치 스케줄을 저장하시겠습니까?',
+      metaText: `• 대상 범위: ${scopeLabel}\n• 예상 인원: ${targetCountLabel}\n• 중복 방지: ${dupLabel}\n• 발송 시각: ${send_time}`,
+      previewTitle: '발송될 알림톡 내용 미리보기',
+      previewText: katContentPreview,
+      variant: target_scope === 'TEST_ONLY' ? 'primary' : 'danger',
+      confirmText: '스케줄 저장'
+    });
+    if (!okSave) {
       return;
     }
 
@@ -2475,12 +3126,16 @@
           id,
           condition_type,
           condition_days,
+          condition_days_max,
           start_date,
           end_date,
           send_cycle,
           cycle_detail,
           send_time,
           target_category,
+          direct_receivers: condition_type === 'DIRECT_TEST' ? tplDirectTestRecipients : null,
+          target_scope,
+          dup_prevent_days,
           fallback_sms_yn,
           testmode_yn,
           use_yn
@@ -2505,7 +3160,14 @@
   async function toggleAlimtalkStatus(id, btn) {
     const targetTpl = templateList.find(t => Number(t.id) === Number(id));
     if (targetTpl && targetTpl.use_yn === 'Y') {
-      if (!confirm(`[${targetTpl.template_name || '알림톡 스케줄'}]\n\n중지하면 실행 중이던 해당 스케줄이 모두 정지됩니다.\n정말 중지하시겠습니까?`)) {
+      const ok = await appConfirm({
+        title: '알림톡 스케줄 중지 확인',
+        subtitle: targetTpl.template_name || '알림톡 스케줄',
+        message: '중지하면 실행 중이던 해당 자동 발송 스케줄이 모두 정지됩니다.\n정말 중지하시겠습니까?',
+        variant: 'warning',
+        confirmText: '스케줄 중지'
+      });
+      if (!ok) {
         return;
       }
     }
@@ -2599,7 +3261,14 @@
   }
 
   async function deleteAlimtalkTemplate(id, name) {
-    if (!confirm(`[${name}] 알림톡 템플릿 및 연결된 스케줄을 삭제하시겠습니까?`)) return;
+    const okDel = await appConfirm({
+      title: '알림톡 템플릿 및 스케줄 삭제',
+      subtitle: name,
+      message: `[${name}] 알림톡 템플릿 및 연결된 스케줄을 삭제하시겠습니까?\n삭제 후에는 복구할 수 없습니다.`,
+      variant: 'danger',
+      confirmText: '삭제하기'
+    });
+    if (!okDel) return;
     try {
       const res = await fetch(`/api/notifications/templates/${id}?channel=ALIMTALK`, {
         method: 'DELETE'
@@ -2617,7 +3286,14 @@
   }
 
   async function runAlimtalkScheduleNow(id, name) {
-    if (!confirm(`[${name}]\n\n스케줄 시간을 기다리지 않고 지금 즉시 1회 배치를 실행하시겠습니까?`)) return;
+    const ok = await appConfirm({
+      title: '알림톡 스케줄 즉시 1회 실행',
+      subtitle: name,
+      message: '정해진 스케줄 시각을 기다리지 않고 지금 즉시 1회 배치를 실행하시겠습니까?',
+      variant: 'primary',
+      confirmText: '즉시 실행'
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/notifications/schedules/${id}/run-now`, {
         method: 'POST',
@@ -2715,11 +3391,13 @@
   window.onChangeSendTargetMode = onChangeSendTargetMode;
   window.onTargetCondFilterChange = onTargetCondFilterChange;
   window.toggleAllAlimtalkRecipients = toggleAllAlimtalkRecipients;
+  window.toggleKatSelectAllMatching = toggleKatSelectAllMatching;
   window.updateSelectedRecipientCount = updateSelectedRecipientCount;
   window.applyRecipientToPreview = applyRecipientToPreview;
   window.jumpToAlimtalkTarget = jumpToAlimtalkTarget;
   window.fetchAlimtalkTargetRecipients = fetchAlimtalkTargetRecipients;
-  window.addAlimtalkCustomTestRecipient = addAlimtalkCustomTestRecipient;
+  window.addKatDirectRecipient = addKatDirectRecipient;
+  window.removeKatDirectRecipient = removeKatDirectRecipient;
   window.renderTargetPagination = renderTargetPagination;
   window.syncDirectPhoneToVar = syncDirectPhoneToVar;
   window.validateAlimtalkPhoneInput = validateAlimtalkPhoneInput;
@@ -2742,6 +3420,9 @@
   window.onTplDateChange = onTplDateChange;
   window.toggleTplEndless = toggleTplEndless;
   window.saveAlimtalkScheduleData = saveAlimtalkScheduleData;
+  window.openSelectedAlimtalkScheduleModal = openSelectedAlimtalkScheduleModal;
+  window.addKatScheduleDirectRecipient = addKatScheduleDirectRecipient;
+  window.removeKatScheduleDirectRecipient = removeKatScheduleDirectRecipient;
   window.saveAlimtalkTemplateData = saveAlimtalkScheduleData;
   window.toggleAlimtalkStatus = toggleAlimtalkStatus;
   window.toggleAlimtalkScheduleTestmode = toggleAlimtalkScheduleTestmode;
@@ -2750,7 +3431,8 @@
   window.runAlimtalkScheduleNow = runAlimtalkScheduleNow;
   window.filterAlimtalkTable = filterAlimtalkTable;
   window.fetchAlimtalkTargetRecipients = fetchAlimtalkTargetRecipients;
-  window.addAlimtalkCustomTestRecipient = addAlimtalkCustomTestRecipient;
+  window.addKatDirectRecipient = addKatDirectRecipient;
+  window.removeKatDirectRecipient = removeKatDirectRecipient;
 
   // 초기 로드 시 첫 번째 템플릿 자동 선택 및 직전 활성 탭(스케줄 탭 등) 복원
   document.addEventListener('DOMContentLoaded', () => {

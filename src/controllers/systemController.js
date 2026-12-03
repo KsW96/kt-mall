@@ -1,7 +1,100 @@
+const crypto = require('crypto');
 const SystemModel = require('../models/systemModel');
 const db = require('../config/db');
 
+const MENU_AUTH_COOKIE = 'ktmall_menu_auth';
+const MENU_AUTH_TTL_MS = 30 * 60 * 1000;
+const MENU_AUTH_SECRET = process.env.SESSION_SECRET || 'ktmall-portal-menu-auth-2026';
+
+function parseCookies(req) {
+  const header = req.headers && req.headers.cookie ? req.headers.cookie : '';
+  const map = {};
+  header.split(';').forEach(pair => {
+    const idx = pair.indexOf('=');
+    if (idx > 0) {
+      const k = pair.slice(0, idx).trim();
+      const v = pair.slice(idx + 1).trim();
+      try {
+        map[k] = decodeURIComponent(v);
+      } catch (e) {
+        map[k] = v;
+      }
+    }
+  });
+  return map;
+}
+
+function readUnlockedMap(req) {
+  const raw = parseCookies(req)[MENU_AUTH_COOKIE];
+  if (!raw || !raw.includes('.')) return {};
+  const dotIdx = raw.lastIndexOf('.');
+  const b64 = raw.slice(0, dotIdx);
+  const sig = raw.slice(dotIdx + 1);
+  const expectedSig = crypto.createHmac('sha256', MENU_AUTH_SECRET).update(b64).digest('hex');
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return {};
+  try {
+    const parsed = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8'));
+    if (!parsed || typeof parsed !== 'object') return {};
+    const now = Date.now();
+    const cleaned = {};
+    for (const [k, exp] of Object.entries(parsed)) {
+      if (Number(exp) > now) cleaned[k] = Number(exp);
+    }
+    return cleaned;
+  } catch (e) {
+    return {};
+  }
+}
+
+function signUnlockedMap(map) {
+  const b64 = Buffer.from(JSON.stringify(map), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', MENU_AUTH_SECRET).update(b64).digest('hex');
+  return `${b64}.${sig}`;
+}
+
+function isMenuPasswordVerified(req, menuId) {
+  const map = readUnlockedMap(req);
+  const exp = map[String(menuId)];
+  return Boolean(exp && exp > Date.now());
+}
+
 const systemController = {
+  isMenuPasswordVerified,
+
+  async verifyMenuPassword(req, res) {
+    try {
+      const menuId = parseInt(req.body && req.body.menu_id, 10);
+      const inputPw = String(req.body && req.body.password ? req.body.password : '').trim();
+      if (!menuId) {
+        return res.status(400).json({ success: false, message: '유효하지 않은 메뉴입니다.' });
+      }
+      const allMenus = await SystemModel.getAllMenus();
+      const targetMenu = allMenus.find(m => Number(m.menu_id) === menuId);
+      if (!targetMenu) {
+        return res.status(404).json({ success: false, message: '메뉴를 찾을 수 없습니다.' });
+      }
+      const expectedPw = targetMenu.access_password ? String(targetMenu.access_password).trim() : '';
+      if (!expectedPw) {
+        return res.json({ success: true, message: '비밀번호가 설정되지 않은 메뉴입니다.' });
+      }
+      if (!inputPw || inputPw !== expectedPw) {
+        return res.status(401).json({ success: false, message: '비밀번호가 일치하지 않습니다.' });
+      }
+      const map = readUnlockedMap(req);
+      map[String(menuId)] = Date.now() + MENU_AUTH_TTL_MS;
+      res.cookie(MENU_AUTH_COOKIE, signUnlockedMap(map), {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: MENU_AUTH_TTL_MS
+      });
+      return res.json({ success: true, message: '접근이 허용되었습니다.' });
+    } catch (err) {
+      return res.status(500).json({ success: false, message: '비밀번호 확인 중 오류: ' + err.message });
+    }
+  },
   /**
    * 1. 계층형 메뉴 관리 독립 페이지 (sys_menu)
    */
@@ -83,20 +176,24 @@ const systemController = {
 
   async createMenu(req, res) {
     try {
-      const { parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented } = req.body;
+      const { parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented, access_password } = req.body;
       if (!menu_name || !menu_name.trim()) {
         return res.status(400).json({ success: false, message: '메뉴 이름은 필수 입력값입니다.' });
       }
 
+      const normalizedUrl = (menu_url || '#').trim();
+      const effectivePw = (normalizedUrl && normalizedUrl !== '#') ? access_password : null;
+
       const result = await SystemModel.createMenu({
         parent_id: parent_id || null,
         menu_name: menu_name.trim(),
-        menu_url: menu_url || '#',
+        menu_url: normalizedUrl || '#',
         menu_icon: menu_icon || 'bi-circle',
         menu_depth: parseInt(menu_depth, 10) || 1,
         sort_order: parseInt(sort_order, 10) || 0,
         use_yn: use_yn === 'N' ? 'N' : 'Y',
-        is_unimplemented: is_unimplemented === 'Y' ? 'Y' : 'N'
+        is_unimplemented: is_unimplemented === 'Y' ? 'Y' : 'N',
+        access_password: effectivePw !== undefined ? effectivePw : null
       });
 
       return res.json({ success: true, message: '새 메뉴가 등록되었습니다.', result });
@@ -109,21 +206,25 @@ const systemController = {
   async updateMenu(req, res) {
     try {
       const menu_id = req.params.id;
-      const { parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented } = req.body;
+      const { parent_id, menu_name, menu_url, menu_icon, menu_depth, sort_order, use_yn, is_unimplemented, access_password } = req.body;
 
       if (!menu_name || !menu_name.trim()) {
         return res.status(400).json({ success: false, message: '메뉴 이름은 필수 입력값입니다.' });
       }
 
+      const normalizedUrl = (menu_url || '#').trim();
+      const effectivePw = (normalizedUrl && normalizedUrl !== '#') ? access_password : null;
+
       await SystemModel.updateMenu(menu_id, {
         parent_id: parent_id || null,
         menu_name: menu_name.trim(),
-        menu_url: menu_url || '#',
+        menu_url: normalizedUrl || '#',
         menu_icon: menu_icon || 'bi-circle',
         menu_depth: parseInt(menu_depth, 10) || 1,
         sort_order: parseInt(sort_order, 10) || 0,
         use_yn: use_yn === 'N' ? 'N' : 'Y',
-        is_unimplemented: is_unimplemented === 'Y' ? 'Y' : 'N'
+        is_unimplemented: is_unimplemented === 'Y' ? 'Y' : 'N',
+        access_password: effectivePw !== undefined ? effectivePw : null
       });
 
       return res.json({ success: true, message: '메뉴 정보가 수정되었습니다.' });
