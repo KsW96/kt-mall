@@ -245,9 +245,40 @@
             border-color: #28a745;
             background-color: #f8fff9;
         }
+#calcAppRoot .comparison-cards:has(.card.active-selected) .card:not(.active-selected) {
+            opacity: 0.72;
+            filter: saturate(0.85);
+        }
+#calcAppRoot .comparison-cards:has(.card.active-selected) .card:not(.active-selected):hover {
+            opacity: 0.96;
+            filter: none;
+        }
 #calcAppRoot .card.active-selected {
-            border-color: #0056b3;
-            box-shadow: 0 0 0 3px rgba(0,86,179,0.2);
+            border: 3px solid #0d6efd !important;
+            background: linear-gradient(180deg, #eff6ff 0%, #ffffff 45%) !important;
+            box-shadow: 0 12px 28px rgba(13, 110, 253, 0.22), 0 0 0 4px rgba(13, 110, 253, 0.18) !important;
+            transform: translateY(-3px);
+            z-index: 2;
+        }
+#calcAppRoot .card.active-selected h3 {
+            color: #0d6efd;
+            border-bottom-color: #bfdbfe;
+        }
+#calcAppRoot .selected-pill {
+            display: none;
+            position: absolute;
+            top: -12px;
+            left: 15px;
+            background: #0d6efd;
+            color: #ffffff;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 700;
+            box-shadow: 0 3px 8px rgba(13, 110, 253, 0.3);
+        }
+#calcAppRoot .card.active-selected .selected-pill {
+            display: inline-block;
         }
 #calcAppRoot .badge {
             position: absolute;
@@ -419,12 +450,155 @@
         }
     
 #calcAppRoot { background-color: transparent; padding: 0; }
-#calcAppRoot .container { max-width: 1120px; margin: 0; }
+#calcAppRoot .calc-page-wrapper {
+            display: flex;
+            align-items: flex-start;
+            gap: 24px;
+            width: 100%;
+        }
+#calcAppRoot .container {
+            flex: 1;
+            min-width: 0;
+            max-width: 1040px;
+            margin: 0;
+        }
+#calcAppRoot .mini-calc-panel {
+            width: 340px;
+            flex-shrink: 0;
+            position: sticky;
+            top: 20px;
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            border: 1px solid #dee2e6;
+            outline: none;
+        }
+#calcAppRoot .mini-calc-panel:focus {
+            border-color: #0056b3;
+        }
+#calcAppRoot .mini-calc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e9ecef;
+        }
+#calcAppRoot .mini-calc-title {
+            font-size: 17px;
+            font-weight: bold;
+            color: #0056b3;
+        }
+#calcAppRoot .mini-calc-copy {
+            background: #f8f9fa;
+            border: 1px solid #ced4da;
+            color: #495057;
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+#calcAppRoot .mini-calc-copy:hover {
+            background: #e2e6ea;
+        }
+#calcAppRoot .mini-calc-display {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 10px;
+            padding: 14px 16px;
+            text-align: right;
+            margin-bottom: 16px;
+            min-height: 76px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            word-break: break-all;
+        }
+#calcAppRoot .mini-calc-expr {
+            font-size: 14px;
+            color: #6c757d;
+            min-height: 20px;
+        }
+#calcAppRoot .mini-calc-val {
+            font-size: 32px;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-top: 4px;
+        }
+#calcAppRoot .mini-calc-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+#calcAppRoot .mc-btn {
+            padding: 18px 0;
+            font-size: 19px;
+            font-weight: 600;
+            border: 1px solid #dee2e6;
+            border-radius: 10px;
+            background: #ffffff;
+            color: #333;
+            cursor: pointer;
+            transition: all 0.15s;
+            user-select: none;
+        }
+#calcAppRoot .mc-btn:hover {
+            background: #f1f3f5;
+        }
+#calcAppRoot .mc-btn:active {
+            transform: scale(0.96);
+        }
+#calcAppRoot .mc-btn.op {
+            background: #e8f4f8;
+            color: #0056b3;
+            border-color: #b8daff;
+        }
+#calcAppRoot .mc-btn.op:hover {
+            background: #d0e8f2;
+        }
+#calcAppRoot .mc-btn.clear {
+            background: #fff5f5;
+            color: #dc3545;
+            border-color: #f5c6cb;
+            grid-column: span 2;
+        }
+#calcAppRoot .mc-btn.clear:hover {
+            background: #ffe3e3;
+        }
+#calcAppRoot .mc-btn.eq {
+            background: #0056b3;
+            color: white;
+            border-color: #0056b3;
+        }
+#calcAppRoot .mc-btn.eq:hover {
+            background: #004494;
+        }
+#calcAppRoot .mini-calc-hint {
+            margin-top: 12px;
+            font-size: 12px;
+            color: #868e96;
+            text-align: center;
+        }
+        @media (max-width: 960px) {
+#calcAppRoot .calc-page-wrapper {
+                flex-direction: column;
+                align-items: stretch;
+            }
+#calcAppRoot .container {
+                max-width: 100%;
+            }
+#calcAppRoot .mini-calc-panel {
+                width: auto;
+                position: static;
+            }
+        }
 
   </style>
 
   <div id="calcAppRoot">
-
+  <div class="calc-page-wrapper">
 
 <div class="container">
     <!-- 최상단 메인 탭 메뉴 -->
@@ -518,6 +692,7 @@
             <div class="comparison-cards">
                 <!-- 공시지원금 카드 -->
                 <div class="card" id="cardGongsi" onclick="selectCardType('gongsi')">
+                    <div class="selected-pill">✓ 선택됨</div>
                     <div class="badge" id="badgeGongsi" style="display:none;">추천 👍</div>
                     <h3>🎁 단말할인 (공시지원금)</h3>
                     <div class="card-row"><span>출고가</span><span id="gPrice">0 원</span></div>
@@ -535,6 +710,7 @@
 
                 <!-- 선택약정 카드 -->
                 <div class="card" id="cardSunyak" onclick="selectCardType('sunyak')">
+                    <div class="selected-pill">✓ 선택됨</div>
                     <div class="badge" id="badgeSunyak" style="display:none;">추천 👍</div>
                     <h3>📉 선택약정 (요금 25% 할인)</h3>
                     <div class="card-row"><span>출고가</span><span id="sPrice">0 원</span></div>
@@ -756,7 +932,45 @@
     </div>
 </div>
 
+<!-- 우측 고정 미니 계산기 (탭 이동 시 유지) -->
+<aside class="mini-calc-panel" id="miniCalcPanel" tabindex="0" aria-label="미니 계산기">
+    <div class="mini-calc-header">
+        <span class="mini-calc-title">🧮 미니 계산기</span>
+        <button type="button" class="mini-calc-copy" id="mcCopyBtn" onclick="mcCopyResult()">복사</button>
+    </div>
+    <div class="mini-calc-display">
+        <div class="mini-calc-expr" id="mcExpr"></div>
+        <div class="mini-calc-val" id="mcVal">0</div>
+    </div>
+    <div class="mini-calc-grid">
+        <button type="button" class="mc-btn clear" onclick="mcClear()">C</button>
+        <button type="button" class="mc-btn" onclick="mcBackspace()">⌫</button>
+        <button type="button" class="mc-btn op" onclick="mcOperator('/')">÷</button>
 
+        <button type="button" class="mc-btn" onclick="mcDigit('7')">7</button>
+        <button type="button" class="mc-btn" onclick="mcDigit('8')">8</button>
+        <button type="button" class="mc-btn" onclick="mcDigit('9')">9</button>
+        <button type="button" class="mc-btn op" onclick="mcOperator('*')">×</button>
+
+        <button type="button" class="mc-btn" onclick="mcDigit('4')">4</button>
+        <button type="button" class="mc-btn" onclick="mcDigit('5')">5</button>
+        <button type="button" class="mc-btn" onclick="mcDigit('6')">6</button>
+        <button type="button" class="mc-btn op" onclick="mcOperator('-')">−</button>
+
+        <button type="button" class="mc-btn" onclick="mcDigit('1')">1</button>
+        <button type="button" class="mc-btn" onclick="mcDigit('2')">2</button>
+        <button type="button" class="mc-btn" onclick="mcDigit('3')">3</button>
+        <button type="button" class="mc-btn op" onclick="mcOperator('+')">+</button>
+
+        <button type="button" class="mc-btn" onclick="mcDigit('0')">0</button>
+        <button type="button" class="mc-btn" onclick="mcDigit('00')">00</button>
+        <button type="button" class="mc-btn" onclick="mcDecimal()">.</button>
+        <button type="button" class="mc-btn eq" onclick="mcEquals()">=</button>
+    </div>
+    <div class="mini-calc-hint">계산기 클릭 후 키보드 입력 가능</div>
+</aside>
+
+  </div>
   </div>
 </main>
 
@@ -1413,6 +1627,223 @@
             guideEl.innerText = `👉 만 ${manAge}세: 일반 성인 요금제 대상`;
         }
     }
+
+    // 우측 고정 미니 계산기 (+, -, *, /)
+    let mcTokens = [];
+    let mcCurrent = '0';
+    let mcJustEvaluated = false;
+    let mcError = false;
+    let mcLastExpr = '';
+
+    function mcOpSymbol(op) {
+        if (op === '/') return '÷';
+        if (op === '*') return '×';
+        if (op === '-') return '−';
+        return '+';
+    }
+
+    function mcFormatNum(numStr) {
+        if (!numStr || numStr === '-') return numStr;
+        const isNeg = numStr.startsWith('-');
+        const clean = isNeg ? numStr.slice(1) : numStr;
+        const parts = clean.split('.');
+        const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        const formatted = parts.length > 1 ? `${intPart}.${parts[1]}` : intPart;
+        return isNeg ? `-${formatted}` : formatted;
+    }
+
+    function mcRender() {
+        const exprEl = document.getElementById('mcExpr');
+        const valEl = document.getElementById('mcVal');
+
+        if (mcError) {
+            exprEl.innerText = mcLastExpr;
+            valEl.innerText = '0으로 나눌 수 없음';
+            valEl.style.fontSize = '18px';
+            return;
+        }
+
+        valEl.style.fontSize = '32px';
+        if (mcJustEvaluated) {
+            exprEl.innerText = mcLastExpr;
+            valEl.innerText = mcFormatNum(mcCurrent);
+        } else {
+            const exprText = mcTokens.map(t => ['+', '-', '*', '/'].includes(t) ? mcOpSymbol(t) : mcFormatNum(t)).join(' ');
+            exprEl.innerText = exprText;
+            valEl.innerText = mcCurrent !== '' ? mcFormatNum(mcCurrent) : (mcTokens.length >= 2 ? mcFormatNum(mcTokens[mcTokens.length - 2]) : '0');
+        }
+    }
+
+    function mcClear() {
+        mcTokens = [];
+        mcCurrent = '0';
+        mcJustEvaluated = false;
+        mcError = false;
+        mcLastExpr = '';
+        mcRender();
+    }
+
+    function mcDigit(d) {
+        if (mcError || mcJustEvaluated) {
+            mcTokens = [];
+            mcCurrent = '0';
+            mcJustEvaluated = false;
+            mcError = false;
+            mcLastExpr = '';
+        }
+        if (mcCurrent === '' || mcCurrent === '0') {
+            mcCurrent = (d === '00') ? '0' : d;
+        } else if (mcCurrent.length + d.length <= 15) {
+            mcCurrent += d;
+        }
+        mcRender();
+    }
+
+    function mcDecimal() {
+        if (mcError || mcJustEvaluated) {
+            mcTokens = [];
+            mcCurrent = '0.';
+            mcJustEvaluated = false;
+            mcError = false;
+            mcLastExpr = '';
+            mcRender();
+            return;
+        }
+        if (mcCurrent === '') {
+            mcCurrent = '0.';
+        } else if (!mcCurrent.includes('.')) {
+            mcCurrent += '.';
+        }
+        mcRender();
+    }
+
+    function mcOperator(op) {
+        if (mcError) {
+            mcClear();
+            return;
+        }
+        if (mcJustEvaluated) {
+            mcTokens = [mcCurrent, op];
+            mcCurrent = '';
+            mcJustEvaluated = false;
+            mcLastExpr = '';
+            mcRender();
+            return;
+        }
+        if (mcCurrent === '' && mcTokens.length > 0) {
+            mcTokens[mcTokens.length - 1] = op;
+        } else {
+            const cleanNum = mcCurrent.endsWith('.') ? mcCurrent.slice(0, -1) : mcCurrent;
+            mcTokens.push(cleanNum || '0');
+            mcTokens.push(op);
+            mcCurrent = '';
+        }
+        mcRender();
+    }
+
+    function mcBackspace() {
+        if (mcError || mcJustEvaluated) {
+            mcClear();
+            return;
+        }
+        if (mcCurrent.length > 1) {
+            mcCurrent = mcCurrent.slice(0, -1);
+            if (mcCurrent === '-') mcCurrent = '0';
+        } else if (mcCurrent.length === 1) {
+            mcCurrent = '0';
+        } else if (mcTokens.length >= 2) {
+            mcTokens.pop();
+            mcCurrent = mcTokens.pop();
+        }
+        mcRender();
+    }
+
+    function mcEvaluateTokens(tokens) {
+        // 1단계: 곱셈, 나눗셈 우선 처리
+        const pass1 = [parseFloat(tokens[0])];
+        for (let i = 1; i < tokens.length; i += 2) {
+            const op = tokens[i];
+            const nextVal = parseFloat(tokens[i + 1]);
+            if (op === '*' || op === '/') {
+                const prev = pass1.pop();
+                if (op === '/' && nextVal === 0) return null;
+                pass1.push(op === '*' ? prev * nextVal : prev / nextVal);
+            } else {
+                pass1.push(op);
+                pass1.push(nextVal);
+            }
+        }
+        // 2단계: 덧셈, 뺄셈 처리
+        let result = pass1[0];
+        for (let i = 1; i < pass1.length; i += 2) {
+            const op = pass1[i];
+            const nextVal = pass1[i + 1];
+            result = (op === '+') ? result + nextVal : result - nextVal;
+        }
+        return Math.round(result * 1e10) / 1e10;
+    }
+
+    function mcEquals() {
+        if (mcError) return;
+        const fullTokens = [...mcTokens];
+        if (mcCurrent !== '') {
+            const cleanNum = mcCurrent.endsWith('.') ? mcCurrent.slice(0, -1) : mcCurrent;
+            fullTokens.push(cleanNum || '0');
+        } else if (fullTokens.length > 0 && ['+', '-', '*', '/'].includes(fullTokens[fullTokens.length - 1])) {
+            fullTokens.pop();
+        }
+        if (fullTokens.length === 0) return;
+
+        mcLastExpr = fullTokens.map(t => ['+', '-', '*', '/'].includes(t) ? mcOpSymbol(t) : mcFormatNum(t)).join(' ') + ' =';
+        const res = mcEvaluateTokens(fullTokens);
+
+        if (res === null || !isFinite(res)) {
+            mcError = true;
+            mcTokens = [];
+            mcCurrent = '0';
+            mcJustEvaluated = false;
+        } else {
+            mcTokens = [];
+            mcCurrent = String(res);
+            mcJustEvaluated = true;
+            mcError = false;
+        }
+        mcRender();
+    }
+
+    function mcCopyResult() {
+        if (mcError) return;
+        const val = mcCurrent !== '' ? mcCurrent : '0';
+        const btn = document.getElementById('mcCopyBtn');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(val).then(() => {
+                btn.innerText = '복사됨!';
+                setTimeout(() => { btn.innerText = '복사'; }, 1200);
+            });
+        }
+    }
+
+    document.getElementById('miniCalcPanel').addEventListener('keydown', function(e) {
+        if (e.key >= '0' && e.key <= '9') {
+            e.preventDefault();
+            mcDigit(e.key);
+        } else if (e.key === '.') {
+            e.preventDefault();
+            mcDecimal();
+        } else if (['+', '-', '*', '/'].includes(e.key)) {
+            e.preventDefault();
+            mcOperator(e.key);
+        } else if (e.key === 'Enter' || e.key === '=') {
+            e.preventDefault();
+            mcEquals();
+        } else if (e.key === 'Backspace') {
+            e.preventDefault();
+            mcBackspace();
+        } else if (e.key === 'Escape' || e.key === 'Delete') {
+            e.preventDefault();
+            mcClear();
+        }
+    });
 
 </script>
 

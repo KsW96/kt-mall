@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>KT공식몰 - <%= phone.name %> 상세 견적</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #E5E8EB;
+      color: #191F28;
+      font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; padding: 0; }
+
+    .kt-mall-viewport {
+      width: 100%;
+      max-width: 402px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: #ffffff;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+      position: relative;
+      overflow-x: hidden;
+      padding-bottom: 120px;
+    }
+
+    /* 상단 이벤트 바 */
+    .top-event-bar {
+      height: 35px;
+      background: #191F28;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 20px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .event-pill {
+      background: #2272EB;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 15px;
+    }
+
+    /* 헤더 & GNB */
+    .mall-header {
+      background: #fff;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid #F2F4F6;
+    }
+    .mall-header-top {
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+    }
+    .mall-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 18px;
+      font-weight: 800;
+      color: #191F28;
+      letter-spacing: -0.4px;
+    }
+    .mall-logo-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #E60012;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+    .mall-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 20px;
+      color: #191F28;
+    }
+    .mall-gnb {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 20px 12px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #4E5968;
+    }
+    .mall-gnb a.active { color: #191F28; font-weight: 700; }
+
+    /* 공통 */
+    .sec-pad { padding: 22px 20px; }
+    .sec-divider { height: 12px; background: #F2F4F6; width: 100%; }
+    .sec-title { font-size: 18px; font-weight: 700; color: #191F28; }
+
+    /* 상품 이미지 박스 */
+    .detail-gallery {
+      margin: 16px 20px 12px;
+      height: 310px;
+      background: #F2F4F6;
+      border: 1px solid #E5E8EB;
+      border-radius: 20px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gallery-pager {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      background: rgba(255,255,255,0.75);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+      border-radius: 15px;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #4E5968;
+    }
+    .badge-strip {
+      display: flex;
+      gap: 8px;
+      padding: 0 20px;
+      margin-bottom: 16px;
+    }
+    .badge-fast {
+      background: #E8F3FF;
+      color: #2272EB;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .badge-low {
+      background: #FFEEEE;
+      color: #F66570;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 5px;
+    }
+
+    /* 상품 헤더 */
+    .product-title { font-size: 22px; font-weight: 700; margin-bottom: 10px; }
+    .price-orig-row { display: flex; align-items: center; gap: 6px; font-size: 15px; margin-bottom: 4px; }
+    .price-main-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .price-compare-btn {
+      background: #F2F4F6;
+      color: #4E5968;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 5px;
+    }
+
+    /* 색상 칩 */
+    .color-row { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+    .color-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      border: 1px solid #E5E8EB;
+      cursor: pointer;
+    }
+    .color-dot.active { outline: 2px solid #2272EB; outline-offset: 2px; }
+
+    /* 메타 리스트 */
+    .meta-table { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; font-size: 13.5px; }
+    .meta-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .meta-k { width: 72px; flex-shrink: 0; color: #8B95A1; font-weight: 500; }
+    .meta-v { flex: 1; color: #4E5968; font-weight: 500; line-height: 1.45; }
+    .seller-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: #F2F4F6;
+      color: #4E5968;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 3px;
+      margin-left: 6px;
+    }
+
+    /* 선택 옵션 버튼 공통 */
+    .opt-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .opt-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .opt-btn {
+      border: 1px solid #E5E8EB;
+      background: #fff;
+      border-radius: 10px;
+      padding: 12px 10px;
+      text-align: center;
+      color: #8B95A1;
+      font-size: 15px;
+      font-weight: 500;
+      transition: all 0.14s;
+    }
+    .opt-btn.active {
+      background: rgba(232, 243, 255, 0.55);
+      border-color: #2272EB;
+      color: #191F28;
+      font-weight: 600;
+    }
+
+    /* 섹션 탭 */
+    .section-tabs {
+      position: sticky;
+      top: 90px;
+      z-index: 40;
+      background: #fff;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid #E5E8EB;
+    }
+    .sec-tab {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 500;
+      color: #8B95A1;
+      border-bottom: 2px solid transparent;
+    }
+    .sec-tab.active {
+      color: #2272EB;
+      font-weight: 700;
+      border-bottom-color: #2272EB;
+    }
+
+    /* 안내 박스 */
+    .info-box {
+      background: #F2F4F6;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      font-size: 12px;
+      color: #6B7684;
+      line-height: 1.5;
+    }
+
+    /* 카드형 옵션 (약정 / 혜택) */
+    .card-opt {
+      border: 1px solid #E5E8EB;
+      background: #fff;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: left;
+      position: relative;
+    }
+    .card-opt.active {
+      background: rgba(232, 243, 255, 0.55);
+      border-color: #2272EB;
+    }
+    .tag-rec {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: #2272EB;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+
+    /* 요금제 카드 */
+    .plan-card {
+      border: 1px solid #E5E8EB;
+      background: #fff;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .plan-card.active {
+      background: rgba(232, 243, 255, 0.55);
+      border-color: #2272EB;
+    }
+    .plan-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 15.5px;
+      font-weight: 600;
+    }
+    .plan-detail-grid {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #4E5968;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 10px;
+    }
+
+    /* 가로 스크롤 */
+    .h-scroll {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .h-scroll::-webkit-scrollbar { display: none; }
+
+    /* 사은품 3종 */
+    .gift-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .gift-card {
+      border: 1px solid #E5E8EB;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #F2F4F6;
+      text-align: center;
+    }
+    .gift-icon-area {
+      height: 112px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      color: #475569;
+    }
+    .gift-label {
+      background: #fff;
+      padding: 10px 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #4E5968;
+      min-height: 46px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    /* 하단 고정 결제 바 */
+    .sticky-bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 402px;
+      background: rgba(249, 250, 251, 0.96);
+      backdrop-filter: blur(4px);
+      border-top: 1px solid #E5E8EB;
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.06);
+      padding: 12px 20px 18px;
+      z-index: 70;
+    }
+    .bottom-est-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .bottom-cta-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-wish {
+      width: 48px;
+      height: 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: #8B95A1;
+      flex-shrink: 0;
+    }
+    .btn-detail-sub {
+      width: 86px;
+      height: 48px;
+      border-radius: 10px;
+      border: 1px solid #D1D6DB;
+      background: #fff;
+      color: #4E5968;
+      font-size: 14px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .btn-apply-main {
+      flex: 1;
+      height: 48px;
+      border-radius: 10px;
+      background: #2272EB;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 푸터 */
+    .mall-footer {
+      background: #F2F4F6;
+      padding: 26px 20px 36px;
+      font-size: 11px;
+      color: #8B95A1;
+    }
+  </style>
+</head>
+<body>
+  <div class="kt-mall-viewport">
+    <!-- 상단 이벤트 바 -->
+    <div class="top-event-bar" id="topEventBar">
+      <span class="event-pill">EVENT</span>
+      <a href="/kt-mall-new/mb#newPhones">갤럭시 S27 사전예약 알림신청 바로가기</a>
+      <button type="button" onclick="document.getElementById('topEventBar').style.display='none'" aria-label="닫기" style="color:#fff;font-size:16px;">
+        <i class="bi bi-x"></i>
+      </button>
+    </div>
+
+    <!-- 헤더 & GNB -->
+    <header class="mall-header">
+      <div class="mall-header-top">
+        <a href="/kt-mall-new/mb" class="mall-logo">
+          <span class="mall-logo-mark">KT</span>
+          <span>공식몰</span>
+        </a>
+        <div class="mall-header-actions">
+          <button type="button" aria-label="검색"><i class="bi bi-search"></i></button>
+          <button type="button" aria-label="전체메뉴"><i class="bi bi-list"></i></button>
+        </div>
+      </div>
+      <nav class="mall-gnb">
+        <a href="/kt-mall-new/mb/phones" class="active">휴대폰</a>
+        <a href="/kt-mall-new/mb#newPhones">스마트기기</a>
+        <a href="/kt-mall-new/mb#events">가전구독</a>
+        <a href="/kt-mall-new/mb#board">USIM/eSIM</a>
+        <a href="/kt-mall-new/mb#events">이벤트</a>
+      </nav>
+    </header>
+
+    <!-- 상품 이미지 & 뱃지 -->
+    <div class="detail-gallery">
+      <i class="bi bi-phone" style="font-size:132px;color:#334155;"></i>
+      <span class="gallery-pager">1 ㅣ 4</span>
+    </div>
+
+    <div class="badge-strip">
+      <span class="badge-fast"><i class="bi bi-truck"></i> 4시 30분 전 해피콜 완료 시 당일 발송</span>
+      <span class="badge-low">품절 임박</span>
+    </div>
+
+    <!-- 기본 정보 & 용량 -->
+    <section class="sec-pad" style="padding-top:8px;">
+      <div class="product-title"><%= phone.name %></div>
+      <div class="price-orig-row">
+        <span style="color:#4E5968;font-weight:700;"><%= phone.discountPct %>%</span>
+        <span style="color:#8B95A1;text-decoration:line-through;"><%= phone.retailPrice.toLocaleString() %>원</span>
+      </div>
+      <div class="price-main-row">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:24px;font-weight:700;"><%= phone.salePrice.toLocaleString() %>원</span>
+          <span style="font-size:15px;font-weight:600;color:#2272EB;">최대할인가 <i class="bi bi-chevron-right" style="font-size:12px;"></i></span>
+        </div>
+        <a href="/calculator" class="price-compare-btn">가격 비교하기</a>
+      </div>
+
+      <div class="color-row">
+        <button type="button" class="color-dot active" style="background:#D2C9DE;" onclick="selectColor(this)" aria-label="라벤더"></button>
+        <button type="button" class="color-dot" style="background:#F3F3F3;" onclick="selectColor(this)" aria-label="실버"></button>
+        <button type="button" class="color-dot" style="background:#666666;" onclick="selectColor(this)" aria-label="그라파이트"></button>
+      </div>
+
+      <div class="meta-table">
+        <div class="meta-row">
+          <span class="meta-k">평점•리뷰</span>
+          <span class="meta-v"><i class="bi bi-star-fill" style="color:#F59E0B;"></i> 5.0 (142)</span>
+          <i class="bi bi-chevron-right" style="color:#8B95A1;"></i>
+        </div>
+        <div class="meta-row">
+          <span class="meta-k">배송 일정</span>
+          <span class="meta-v">수도권 당일 퀵 • 우체국 택배 1-2일 내 도착 예정</span>
+          <i class="bi bi-chevron-right" style="color:#8B95A1;"></i>
+        </div>
+        <div class="meta-row">
+          <span class="meta-k">구매 조건</span>
+          <span class="meta-v">
+            요금제 자유 선택 • 부가서비스, 반납 조건 X
+            <div style="font-size:12px;color:#8B95A1;margin-top:2px;">의무사용기간 6개월 • KT 2년 약정</div>
+          </span>
+          <i class="bi bi-chevron-right" style="color:#8B95A1;"></i>
+        </div>
+        <div class="meta-row">
+          <span class="meta-k">판매자</span>
+          <span class="meta-v">KT공식몰 <span class="seller-badge"><i class="bi bi-shield-check" style="color:#2272EB;"></i> 공식인증대리점</span></span>
+          <i class="bi bi-chevron-right" style="color:#8B95A1;"></i>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:14px;font-weight:500;color:#8B95A1;margin-bottom:8px;">
+          저장용량 선택 <span style="color:#2272EB;">*</span>
+          <span id="selectedCapLabel" style="color:#4E5968;margin-left:6px;">256GB</span>
+        </div>
+        <div class="opt-grid-2" style="max-width:200px;">
+          <button type="button" class="opt-btn active" onclick="selectOption(this, 'selectedCapLabel', '256GB')">256GB</button>
+          <button type="button" class="opt-btn" onclick="selectOption(this, 'selectedCapLabel', '512GB')">512GB</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="sec-divider"></div>
+
+    <!-- 섹션 이동 탭 -->
+    <div class="section-tabs">
+      <a href="#secQuote" class="sec-tab active" onclick="activateTab(this)">견적서</a>
+      <a href="#secBenefits" class="sec-tab" onclick="activateTab(this)">추가 혜택</a>
+      <a href="#secSpec" class="sec-tab" onclick="activateTab(this)">상품 정보</a>
+      <a href="#secNotice" class="sec-tab" onclick="activateTab(this)">유의사항</a>
+    </div>
+
+    <!-- 견적서 설정 -->
+    <section class="sec-pad" id="secQuote" style="display:flex;flex-direction:column;gap:26px;">
+      <div class="info-box">
+        <i class="bi bi-info-circle-fill" style="color:#8B95A1;margin-top:2px;"></i>
+        <div>현재는 최대 할인이 가능한 조건대로 설정되어 있어요.<br>스크롤하여 <strong>원하시는 조건 선택 후 최종 월 납부 금액</strong>을 확인해주세요.</div>
+      </div>
+
+      <!-- 가입 유형 -->
+      <div>
+        <div class="sec-title" style="margin-bottom:12px;">가입 유형을 선택해주세요. <span style="color:#2272EB;">*</span></div>
+        <div class="opt-grid-3">
+          <button type="button" class="opt-btn active" onclick="selectJoinType(this, '이용 중인 KT 번호 그대로 기기변경')">기기변경</button>
+          <button type="button" class="opt-btn" onclick="selectJoinType(this, '타 통신사에서 번호 그대로 이동')">번호이동</button>
+          <button type="button" class="opt-btn" onclick="selectJoinType(this, '신규 번호로 새롭게 개통')">신규가입</button>
+        </div>
+        <div style="margin-top:10px;font-size:13px;color:#8B95A1;display:flex;align-items:center;gap:6px;">
+          <i class="bi bi-check2" style="color:#2272EB;"></i>
+          <span id="joinTypeDesc">이용 중인 KT 번호 그대로 기기변경</span>
+        </div>
+      </div>
+
+      <!-- 약정 유형 -->
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div class="sec-title">약정 유형을 선택해주세요. <span style="color:#2272EB;">*</span></div>
+          <span style="font-size:12px;color:#8B95A1;">24개월 약정 조건 <i class="bi bi-question-circle"></i></span>
+        </div>
+        <div class="opt-grid-2">
+          <button type="button" class="card-opt active" onclick="selectContract(this, 600000, 'gongsi')">
+            <span class="tag-rec">추천</span>
+            <div style="font-size:12px;color:#8B95A1;margin-bottom:4px;">기기값에서 1회 할인</div>
+            <div style="font-size:16px;font-weight:700;color:#191F28;margin-bottom:6px;">공통지원금</div>
+            <div style="font-size:13.5px;font-weight:600;color:#2272EB;"><i class="bi bi-percent"></i> 총 600,000원 할인</div>
+          </button>
+          <button type="button" class="card-opt" onclick="selectContract(this, 540000, 'sunyak')">
+            <div style="font-size:12px;color:#8B95A1;margin-bottom:4px;">매 월 통신요금 할인</div>
+            <div style="font-size:16px;font-weight:600;color:#8B95A1;margin-bottom:6px;">선택약정 25%</div>
+            <div style="font-size:13.5px;font-weight:600;color:#8B95A1;"><i class="bi bi-percent"></i> 총 540,000원 할인</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 요금제 선택 -->
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div class="sec-title">요금제를 선택해주세요. <span style="color:#2272EB;">*</span></div>
+          <span style="font-size:12px;color:#8B95A1;">요금제 유지 기간 <i class="bi bi-question-circle"></i></span>
+        </div>
+
+        <div class="plan-card active" onclick="selectPlan(this, 90000)">
+          <div class="plan-card-head">
+            <span>초이스90 유튜브 프리미엄</span>
+            <span style="color:#2272EB;">월 90,000원</span>
+          </div>
+          <div class="plan-detail-grid">
+            <span><i class="bi bi-wifi"></i> 데이터 <strong>완전 무제한</strong></span>
+            <span><i class="bi bi-broadcast"></i> 공유데이터 <strong>60GB</strong></span>
+            <span><i class="bi bi-telephone"></i> 음성/문자 <strong>무제한</strong></span>
+            <span><i class="bi bi-globe"></i> 로밍 <strong>무제한</strong></span>
+            <span><i class="bi bi-award"></i> 멤버십 <strong>VIP 제공</strong></span>
+            <span><i class="bi bi-play-btn-fill" style="color:#E60012;"></i> 유튜브 라이트 제공</span>
+          </div>
+        </div>
+
+        <div class="plan-card" onclick="selectPlan(this, 61000)">
+          <div class="plan-card-head">
+            <span style="color:#6B7684;">베이직 30GB</span>
+            <span style="color:#8B95A1;">월 61,000원</span>
+          </div>
+        </div>
+
+        <div class="plan-card" onclick="selectPlan(this, 37000)">
+          <div class="plan-card-head">
+            <span style="color:#6B7684;">베이직 4GB</span>
+            <span style="color:#8B95A1;">월 37,000원</span>
+          </div>
+        </div>
+
+        <a href="/calculator" style="display:flex;align-items:center;justify-content:center;height:46px;border:1px solid #D1D6DB;border-radius:10px;font-size:14px;font-weight:500;color:#4E5968;margin-top:8px;">
+          다른 요금제 확인하기
+        </a>
+      </div>
+
+      <!-- 할부 기간 -->
+      <div>
+        <div class="sec-title" style="margin-bottom:12px;">단말기 할부 기간을 선택해주세요. <span style="color:#2272EB;">*</span></div>
+        <div class="h-scroll">
+          <button type="button" class="opt-btn" style="flex:0 0 100px;" onclick="selectInstallment(this, 0)">일시불</button>
+          <button type="button" class="opt-btn active" style="flex:0 0 108px;position:relative;" onclick="selectInstallment(this, 24)">24개월</button>
+          <button type="button" class="opt-btn" style="flex:0 0 100px;" onclick="selectInstallment(this, 30)">30개월</button>
+          <button type="button" class="opt-btn" style="flex:0 0 100px;" onclick="selectInstallment(this, 36)">36개월</button>
+          <button type="button" class="opt-btn" style="flex:0 0 100px;" onclick="selectInstallment(this, 48)">48개월</button>
+        </div>
+      </div>
+
+      <!-- KT몰 단독 혜택 -->
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div class="sec-title">KT몰 단독 혜택을 선택해주세요. <span style="color:#2272EB;">*</span></div>
+          <span style="font-size:12px;color:#8B95A1;">혜택 유의사항 <i class="bi bi-question-circle"></i></span>
+        </div>
+        <div class="opt-grid-2">
+          <button type="button" class="card-opt active" onclick="selectBenefit(this, 320000)">
+            <span class="tag-rec">추천</span>
+            <div style="font-size:15px;font-weight:700;color:#191F28;margin-bottom:6px;">KT몰 지원금</div>
+            <div style="font-size:13.5px;font-weight:600;color:#2272EB;">320,000원 할인</div>
+          </button>
+          <button type="button" class="card-opt" onclick="selectBenefit(this, 0)">
+            <div style="font-size:15px;font-weight:600;color:#8B95A1;margin-bottom:6px;">특급사은품 + 패키지</div>
+            <div style="font-size:12px;color:#8B95A1;">사은품 목록 확인 <i class="bi bi-chevron-right"></i></div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 배송 방법 -->
+      <div>
+        <div class="sec-title" style="margin-bottom:12px;">배송 방법을 선택해주세요. <span style="color:#2272EB;">*</span></div>
+        <div class="opt-grid-3">
+          <button type="button" class="opt-btn active" onclick="selectDelivery(this, '영업일 기준 1~2일 소요 (도서산간 지역 제외)')">우체국택배</button>
+          <button type="button" class="opt-btn" onclick="selectDelivery(this, '수도권 당일 퀵 배송 가능 (4시 30분 전 해피콜)')">오늘도착(퀵)</button>
+          <button type="button" class="opt-btn" onclick="selectDelivery(this, '사전 예약 후 지정 지점 방문 수령')">방문 수령</button>
+        </div>
+        <div style="margin-top:10px;font-size:13px;color:#8B95A1;display:flex;align-items:center;gap:6px;">
+          <i class="bi bi-check2" style="color:#2272EB;"></i>
+          <span id="deliveryDesc">영업일 기준 1~2일 소요 (도서산간 지역 제외)</span>
+        </div>
+      </div>
+
+      <a href="/calculator" style="height:48px;background:#F2F4F6;border-radius:10px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;color:#4E5968;">
+        <span>다른 조건으로 금액 한 눈에 비교하기</span>
+        <i class="bi bi-chevron-right"></i>
+      </a>
+    </section>
+
+    <div class="sec-divider"></div>
+
+    <!-- 기본 3종 사은품 -->
+    <section class="sec-pad">
+      <div class="sec-title">기본 3종 사은품 100% 증정</div>
+      <div class="gift-grid">
+        <div class="gift-card">
+          <div class="gift-icon-area"><i class="bi bi-phone"></i></div>
+          <div class="gift-label">클리어 케이스</div>
+        </div>
+        <div class="gift-card">
+          <div class="gift-icon-area"><i class="bi bi-shield-shaded"></i></div>
+          <div class="gift-label">강화유리 필름</div>
+        </div>
+        <div class="gift-card">
+          <div class="gift-icon-area"><i class="bi bi-plug-fill"></i></div>
+          <div class="gift-label">45W 2포트 어댑터<span style="font-size:10px;color:#B0B8C1;">(케이블 미포함)</span></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sec-divider"></div>
+
+    <!-- 추가 혜택 -->
+    <section class="sec-pad" id="secBenefits" style="display:flex;flex-direction:column;gap:24px;">
+      <div class="info-box">
+        <i class="bi bi-info-circle-fill" style="color:#8B95A1;margin-top:2px;"></i>
+        <div>필수 사항이 아닌, 추가로 할인 받아볼 수 있는 선택 사항이에요.<br>희망하시는 경우 각 버튼을 눌러 적용 방법을 확인해주세요.</div>
+      </div>
+
+      <div>
+        <div class="sec-title" style="margin-bottom:12px;">추가 할인을 받을 수 있어요.</div>
+        <div class="opt-grid-2">
+          <div class="opt-btn" style="display:flex;align-items:center;justify-content:space-between;padding:14px 12px;font-size:13.5px;color:#4E5968;">
+            <span><i class="bi bi-phone-flip me-1"></i> 중고폰 보상 판매</span><i class="bi bi-chevron-right"></i>
+          </div>
+          <div class="opt-btn" style="display:flex;align-items:center;justify-content:space-between;padding:14px 12px;font-size:13.5px;color:#4E5968;">
+            <span><i class="bi bi-people me-1"></i> KT 결합할인</span><i class="bi bi-chevron-right"></i>
+          </div>
+          <div class="opt-btn" style="display:flex;align-items:center;justify-content:space-between;padding:14px 12px;font-size:13.5px;color:#4E5968;">
+            <span><i class="bi bi-coin me-1"></i> 포인트파크</span><i class="bi bi-chevron-right"></i>
+          </div>
+          <div class="opt-btn" style="display:flex;align-items:center;justify-content:space-between;padding:14px 12px;font-size:13.5px;color:#4E5968;">
+            <span><i class="bi bi-heart me-1"></i> KT 복지할인</span><i class="bi bi-chevron-right"></i>
+          </div>
+          <div class="opt-btn" style="display:flex;align-items:center;justify-content:space-between;padding:14px 12px;font-size:13.5px;color:#4E5968;">
+            <span><i class="bi bi-credit-card me-1"></i> 제휴카드 할인</span><i class="bi bi-chevron-right"></i>
+          </div>
+          <div class="opt-btn" style="display:flex;align-items:center;justify-content:space-between;padding:14px 12px;font-size:13.5px;color:#4E5968;">
+            <span><i class="bi bi-tv me-1"></i> 인터넷+TV</span><i class="bi bi-chevron-right"></i>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title" style="margin-bottom:12px;">KT몰 단독 이벤트를 확인해보세요.</div>
+        <a href="https://www.kt-mall.co.kr/bbs/board.php?bo_table=event&wr_id=1" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <span style="width:36px;height:36px;border-radius:9999px;background:#F2F4F6;display:flex;align-items:center;justify-content:center;"><i class="bi bi-people-fill" style="color:#4E5968;"></i></span>
+            <div>
+              <div style="font-size:14px;font-weight:500;color:#4E5968;">2인 이상 구매 시 동시구매 사은품 증정</div>
+              <div style="font-size:12px;color:#2272EB;">같은 달에 동시 구매하시는 고객님 대상</div>
+            </div>
+          </div>
+          <i class="bi bi-chevron-right" style="color:#8B95A1;"></i>
+        </a>
+        <a href="https://www.kt-mall.co.kr/bbs/board.php?bo_table=event&wr_id=2" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <span style="width:36px;height:36px;border-radius:9999px;background:#F2F4F6;display:flex;align-items:center;justify-content:center;"><i class="bi bi-ticket-perforated-fill" style="color:#4E5968;"></i></span>
+            <div>
+              <div style="font-size:14px;font-weight:500;color:#4E5968;">포토 상품평 등록 시 최대 2만원</div>
+              <div style="font-size:12px;color:#2272EB;">홈페이지•인스타 각 5,000원ㅣ블로그 10,000원</div>
+            </div>
+          </div>
+          <i class="bi bi-chevron-right" style="color:#8B95A1;"></i>
+        </a>
+      </div>
+    </section>
+
+    <div class="sec-divider"></div>
+
+    <!-- 상품 정보 & 유의사항 -->
+    <section class="sec-pad" id="secSpec">
+      <div class="sec-title" style="margin-bottom:12px;">상품 정보</div>
+      <div style="background:#F8FAFC;border:1px solid #E5E8EB;border-radius:12px;padding:24px;text-align:center;color:#6B7684;font-size:13px;">
+        <i class="bi bi-phone" style="font-size:48px;color:#94A3B8;display:block;margin-bottom:10px;"></i>
+        <strong><%= phone.name %></strong> 공식 스펙 및 상세 이미지 영역<br>
+        <span style="font-size:11px;color:#8B95A1;">미개봉 새상품 정품 · KT 공식인증대리점 직발송</span>
+      </div>
+    </section>
+
+    <div class="sec-divider"></div>
+
+    <section class="sec-pad" id="secNotice">
+      <div class="sec-title" style="margin-bottom:14px;">유의사항을 확인해주세요.</div>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:12px;color:#4E5968;line-height:1.5;">
+        <div><i class="bi bi-check2" style="color:#2272EB;margin-right:6px;"></i>공식 신청서까지 작성해주셔야 기기 배정 및 개통이 가능합니다.</div>
+        <div><i class="bi bi-check2" style="color:#2272EB;margin-right:6px;"></i>KT 인증을 받아 공식 절차대로 진행됩니다. 안심하고 신청하세요.</div>
+        <div><i class="bi bi-check2" style="color:#2272EB;margin-right:6px;"></i>공통지원금과 선택약정 25%는 중복 적용이 불가합니다.</div>
+        <div><i class="bi bi-check2" style="color:#2272EB;margin-right:6px;"></i>가입 첫 달은 기본료 및 데이터·통화료가 일할 계산됩니다.</div>
+      </div>
+    </section>
+
+    <!-- 푸터 -->
+    <footer class="mall-footer">
+      <div style="color:#191F28;font-size:12px;font-weight:600;margin-bottom:4px;">KT공식몰</div>
+      <div style="font-size:12px;font-weight:600;margin-bottom:12px;">(주) 화인지에스티</div>
+      <div style="font-size:10px;line-height:1.7;">
+        모든 콘텐츠는 저작권법의 보호를 받습니다. 무단복제•도용시 민/형사상 처벌 및 손해배상 청구.<br>
+        COPYRIGHT©2007-2027 KT공식몰 ALL RIGHTS RESERVED.
+      </div>
+    </footer>
+
+    <!-- 하단 고정 결제/신청 바 -->
+    <div class="sticky-bottom-bar">
+      <div class="bottom-est-row">
+        <span style="font-size:11px;color:#8B95A1;">월 납부 예상 금액</span>
+        <span style="font-size:15px;font-weight:700;color:#191F28;" id="bottomMonthlyEstimate">143,450원</span>
+        <span style="font-size:10px;color:#8B95A1;">부가세 포함 • 할부이자 별도</span>
+      </div>
+      <div class="bottom-cta-row">
+        <button type="button" class="btn-wish" onclick="toggleWish(this)">
+          <i class="bi bi-heart" style="font-size:18px;"></i>
+          <span id="wishCount">241</span>
+        </button>
+        <a href="/kt-mall-new/mb/apply/step1?model=<%= encodeURIComponent(phone.name) %>" class="btn-detail-sub" style="display:flex;align-items:center;justify-content:center;">상세내역</a>
+        <a href="/kt-mall-new/mb/apply/step1?model=<%= encodeURIComponent(phone.name) %>" class="btn-apply-main">공식신청서 작성하기</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const baseSalePrice = <%= phone.salePrice %>;
+    let state = {
+      planFee: 90000,
+      months: 24,
+      contractType: 'gongsi',
+      contractDiscount: 600000,
+      ktMallDiscount: 320000
+    };
+
+    function recalcEstimate() {
+      const principal = Math.max(0, baseSalePrice);
+      const monthlyDevice = state.months > 0 ? Math.round(principal / state.months) : 0;
+      const monthlyPlan = state.contractType === 'sunyak' ? Math.round(state.planFee * 0.75) : state.planFee;
+      const totalMonthly = monthlyDevice + monthlyPlan;
+      document.getElementById('bottomMonthlyEstimate').textContent = totalMonthly.toLocaleString() + '원';
+    }
+
+    function selectColor(el) {
+      document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    function selectOption(el, labelId, val) {
+      el.parentElement.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      if (labelId) document.getElementById(labelId).textContent = val;
+    }
+
+    function activateTab(el) {
+      document.querySelectorAll('.sec-tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    function selectJoinType(el, desc) {
+      el.parentElement.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('joinTypeDesc').textContent = desc;
+    }
+
+    function selectContract(el, discount, type) {
+      el.parentElement.querySelectorAll('.card-opt').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      state.contractType = type;
+      state.contractDiscount = discount;
+      recalcEstimate();
+    }
+
+    function selectPlan(el, fee) {
+      document.querySelectorAll('.plan-card').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      state.planFee = fee;
+      recalcEstimate();
+    }
+
+    function selectInstallment(el, months) {
+      el.parentElement.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      state.months = months;
+      recalcEstimate();
+    }
+
+    function selectBenefit(el, discount) {
+      el.parentElement.querySelectorAll('.card-opt').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      state.ktMallDiscount = discount;
+      recalcEstimate();
+    }
+
+    function selectDelivery(el, desc) {
+      el.parentElement.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('deliveryDesc').textContent = desc;
+    }
+
+    function toggleWish(btn) {
+      const icon = btn.querySelector('i');
+      const countEl = document.getElementById('wishCount');
+      const liked = icon.classList.toggle('bi-heart-fill');
+      icon.classList.toggle('bi-heart', !liked);
+      icon.style.color = liked ? '#F66570' : '';
+      countEl.textContent = liked ? '242' : '241';
+    }
+
+    recalcEstimate();
+  </script>
+</body>
+</html>

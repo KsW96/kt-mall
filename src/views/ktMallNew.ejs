@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>KT공식몰 모바일 (kt-mall-new/mb)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #E5E8EB;
+      color: #191F28;
+      font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; padding: 0; }
+
+    .kt-mall-viewport {
+      width: 100%;
+      max-width: 402px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: #ffffff;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* 상단 이벤트 띠배너 */
+    .top-event-bar {
+      height: 35px;
+      background: #191F28;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 20px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .event-pill {
+      background: #2272EB;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 15px;
+      letter-spacing: 0.3px;
+    }
+
+    /* 헤더 & GNB */
+    .mall-header {
+      background: #fff;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid #F2F4F6;
+    }
+    .mall-header-top {
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+    }
+    .mall-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 18px;
+      font-weight: 800;
+      color: #191F28;
+      letter-spacing: -0.4px;
+    }
+    .mall-logo-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #E60012;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 3px 7px;
+      border-radius: 6px;
+      letter-spacing: 0.2px;
+    }
+    .mall-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 20px;
+      color: #191F28;
+    }
+    .mall-gnb {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 20px 12px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #191F28;
+    }
+    .mall-gnb a:hover { color: #2272EB; }
+
+    /* 공통 섹션 */
+    .sec-pad { padding: 20px; }
+    .sec-divider { height: 12px; background: #F2F4F6; width: 100%; }
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .sec-title {
+      font-size: 21px;
+      font-weight: 700;
+      color: #191F28;
+      letter-spacing: -0.4px;
+    }
+    .sec-more { font-size: 16px; color: #4E5968; }
+
+    /* 히어로 배너 */
+    .hero-banner {
+      position: relative;
+      height: 160px;
+      border-radius: 15px;
+      border: 1px solid #E5E8EB;
+      background: linear-gradient(135deg, #1E293B 0%, #0F4C81 55%, #2272EB 100%);
+      padding: 22px 20px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .hero-banner-badge {
+      display: inline-block;
+      width: fit-content;
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.28);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 20px;
+      margin-bottom: 8px;
+    }
+    .hero-banner-title { font-size: 19px; font-weight: 700; line-height: 1.3; margin-bottom: 6px; }
+    .hero-banner-sub { font-size: 12px; color: rgba(255,255,255,0.85); }
+    .hero-pager {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      background: rgba(255,255,255,0.75);
+      color: #4E5968;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 15px;
+    }
+
+    /* 파란 CTA 버튼 */
+    .cta-calc-btn {
+      margin-top: 12px;
+      width: 100%;
+      height: 48px;
+      background: #2272EB;
+      color: #fff;
+      border-radius: 10px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .cta-calc-btn strong { font-weight: 700; }
+
+    /* 5종 퀵 카테고리 */
+    .quick-cats {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-top: 22px;
+    }
+    .quick-cat-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #191F28;
+    }
+    .quick-cat-box {
+      width: 60px;
+      height: 60px;
+      background: #F2F4F6;
+      border: 1px solid #E5E8EB;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      color: #191F28;
+    }
+
+    /* 필터 칩 */
+    .chip-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .filter-chip {
+      height: 30px;
+      padding: 0 14px;
+      border-radius: 50px;
+      background: #F2F4F6;
+      border: 1px solid #E5E8EB;
+      color: #8B95A1;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .filter-chip.active {
+      background: #191F28;
+      border-color: #191F28;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* 가로 스크롤 영역 */
+    .h-scroll {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .h-scroll::-webkit-scrollbar { display: none; }
+
+    /* 세로형 인기 휴대폰 카드 */
+    .phone-v-card {
+      flex: 0 0 164px;
+      border-radius: 15px;
+      border: 1px solid #E5E8EB;
+      background: #fff;
+      overflow: hidden;
+    }
+    .phone-v-thumb {
+      position: relative;
+      height: 136px;
+      background: #F2F4F6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tag-new {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: #2272EB;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+    .tag-preorder {
+      position: absolute;
+      top: 10px;
+      left: 45px;
+      background: #6B7684;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+    .compare-mini-btn {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: #fff;
+      border: 1px solid #E5E8EB;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #4E5968;
+    }
+    .phone-v-body { padding: 14px 12px; }
+    .phone-name { font-size: 15px; font-weight: 600; color: #191F28; margin-bottom: 3px; }
+    .phone-cap { font-size: 11px; color: #8B95A1; margin-bottom: 10px; }
+    .phone-price-row { display: flex; align-items: baseline; gap: 6px; margin-bottom: 14px; }
+    .price-label { font-size: 12px; font-weight: 600; color: #2272EB; }
+    .price-val { font-size: 14px; font-weight: 700; color: #191F28; }
+    .phone-plan-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #8B95A1;
+    }
+
+    /* 가로형 신규 휴대폰 카드 */
+    .phone-h-card {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .phone-h-thumb {
+      position: relative;
+      flex: 0 0 163px;
+      height: 150px;
+      background: #F2F4F6;
+      border: 1px solid #E5E8EB;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .phone-h-info { flex: 1; min-width: 0; }
+    .btn-all-phones {
+      width: 100%;
+      height: 48px;
+      background: #fff;
+      border: 1px solid #D1D6DB;
+      border-radius: 10px;
+      color: #4E5968;
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    /* 실시간 후기 섹션 */
+    .review-section { background: #F2F4F6; padding: 26px 20px 30px; }
+    .review-card {
+      flex: 0 0 324px;
+      background: #fff;
+      border: 1px solid #E5E8EB;
+      border-radius: 15px;
+      padding: 18px;
+    }
+    .review-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .review-title { font-size: 14px; font-weight: 600; color: #191F28; }
+    .review-date { font-size: 11px; color: #B0B8C1; }
+    .review-stars { display: flex; align-items: center; gap: 3px; font-size: 12px; color: #F59E0B; margin-bottom: 10px; }
+    .review-author { color: #6B7684; font-weight: 500; margin-left: 6px; }
+    .review-body { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+    .review-text { font-size: 11.5px; color: #6B7684; line-height: 1.48; flex: 1; }
+    .review-thumb {
+      flex: 0 0 70px;
+      height: 70px;
+      border-radius: 8px;
+      background: #F2F4F6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .review-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #6B7684;
+      padding-top: 8px;
+      border-top: 1px solid #F2F4F6;
+    }
+
+    /* 이벤트 카드 */
+    .event-card {
+      flex: 0 0 294px;
+      height: 139px;
+      border-radius: 15px;
+      border: 1px solid #E5E8EB;
+      padding: 20px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* 정보 게시판 */
+    .board-row {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      padding: 10px 0;
+    }
+    .board-thumb {
+      flex: 0 0 135px;
+      height: 86px;
+      border-radius: 10px;
+      border: 1px solid #E5E8EB;
+      background: #F8FAFC;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #2272EB;
+      font-size: 28px;
+    }
+    .board-title { font-size: 14px; font-weight: 600; color: #191F28; line-height: 1.4; margin-bottom: 10px; }
+    .board-meta { display: flex; gap: 14px; font-size: 11px; color: #8B95A1; }
+
+    /* 고객센터 리스트 */
+    .help-row {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 500;
+      color: #191F28;
+    }
+    .help-left { display: flex; align-items: center; gap: 10px; }
+    .help-right { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #8B95A1; font-weight: 400; }
+
+    /* 푸터 */
+    .mall-footer {
+      background: #F2F4F6;
+      padding: 26px 20px 44px;
+      font-size: 11px;
+      color: #8B95A1;
+    }
+    .sns-row { display: flex; gap: 8px; margin: 14px 0 16px; }
+    .sns-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: #fff;
+      border: 1px solid #E5E8EB;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #4E5968;
+    }
+    .cert-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      margin: 14px 0 18px;
+      font-size: 11px;
+    }
+    .cert-item { display: inline-flex; align-items: center; gap: 5px; }
+
+    /* 플로팅 + 버튼 */
+    .fab-plus {
+      position: fixed;
+      bottom: 24px;
+      right: max(20px, calc(50% - 181px));
+      width: 50px;
+      height: 50px;
+      border-radius: 9999px;
+      background: #2272EB;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(16, 139, 255, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body>
+  <div class="kt-mall-viewport">
+    <!-- 상단 이벤트 바 -->
+    <div class="top-event-bar" id="topEventBar">
+      <span class="event-pill">EVENT</span>
+      <a href="#newPhones">갤럭시 S27 사전예약 알림신청 바로가기</a>
+      <button type="button" onclick="document.getElementById('topEventBar').style.display='none'" aria-label="닫기" style="color:#fff;font-size:16px;">
+        <i class="bi bi-x"></i>
+      </button>
+    </div>
+
+    <!-- 헤더 & GNB -->
+    <header class="mall-header">
+      <div class="mall-header-top">
+        <a href="/kt-mall-new/mb" class="mall-logo">
+          <span class="mall-logo-mark">KT</span>
+          <span>공식몰</span>
+        </a>
+        <div class="mall-header-actions">
+          <button type="button" aria-label="검색"><i class="bi bi-search"></i></button>
+          <button type="button" aria-label="전체메뉴"><i class="bi bi-list"></i></button>
+        </div>
+      </div>
+      <nav class="mall-gnb">
+        <a href="/kt-mall-new/mb/phones">휴대폰</a>
+        <a href="#newPhones">스마트기기</a>
+        <a href="#events">가전구독</a>
+        <a href="#board">USIM/eSIM</a>
+        <a href="#events">이벤트</a>
+      </nav>
+    </header>
+
+    <!-- 히어로 배너 + 요금 계산기 CTA + 5종 카테고리 -->
+    <section class="sec-pad">
+      <div class="hero-banner">
+        <span class="hero-banner-badge">KT공식몰 단독 혜택</span>
+        <div class="hero-banner-title">아이폰18 프로 · 갤럭시 S27<br>공식몰 최대 지원금 안내</div>
+        <div class="hero-banner-sub">빠른 해피콜 · 당일 퀵/무료배송 · 요금 컨설팅</div>
+        <span class="hero-pager">1 ㅣ 8</span>
+      </div>
+
+      <a href="/calculator" class="cta-calc-btn">
+        <span><strong>내 조건에 딱 맞는 휴대폰</strong> 요금 계산해보기</span>
+        <i class="bi bi-chevron-right"></i>
+      </a>
+
+      <div class="quick-cats">
+        <a href="#popularPhones" class="quick-cat-item">
+          <div class="quick-cat-box"><i class="bi bi-phone text-primary" style="color:#2272EB;"></i></div>
+          <span>갤럭시</span>
+        </a>
+        <a href="#popularPhones" class="quick-cat-item">
+          <div class="quick-cat-box"><i class="bi bi-apple"></i></div>
+          <span>애플</span>
+        </a>
+        <a href="#events" class="quick-cat-item">
+          <div class="quick-cat-box"><i class="bi bi-wifi" style="color:#2272EB;"></i></div>
+          <span>인터넷</span>
+        </a>
+        <a href="#popularPhones" class="quick-cat-item">
+          <div class="quick-cat-box"><i class="bi bi-arrow-repeat" style="color:#4E5968;"></i></div>
+          <span>중고폰</span>
+        </a>
+        <a href="#events" class="quick-cat-item">
+          <div class="quick-cat-box"><i class="bi bi-credit-card-2-front" style="color:#191F28;"></i></div>
+          <span>제휴카드</span>
+        </a>
+      </div>
+    </section>
+
+    <div class="sec-divider"></div>
+
+    <!-- 지금 인기있는 휴대폰 -->
+    <section class="sec-pad" id="popularPhones">
+      <div class="sec-head">
+        <div class="sec-title">지금 인기있는 휴대폰</div>
+        <i class="bi bi-chevron-right sec-more"></i>
+      </div>
+
+      <div class="chip-row">
+        <button type="button" class="filter-chip active" onclick="selectChip(this)">추천</button>
+        <button type="button" class="filter-chip" onclick="selectChip(this)">갤럭시</button>
+        <button type="button" class="filter-chip" onclick="selectChip(this)">애플</button>
+        <button type="button" class="filter-chip" onclick="selectChip(this)">특가폰</button>
+      </div>
+
+      <div class="h-scroll">
+        <a href="/kt-mall-new/mb/phone?model=아이폰18 프로" class="phone-v-card">
+          <div class="phone-v-thumb">
+            <span class="tag-new">NEW</span>
+            <i class="bi bi-phone" style="font-size:56px;color:#334155;"></i>
+            <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+          </div>
+          <div class="phone-v-body">
+            <div class="phone-name">아이폰18 프로</div>
+            <div class="phone-cap">256GBㅣ512GBㅣ1TB</div>
+            <div class="phone-price-row">
+              <span class="price-label">최대 혜택가</span>
+              <span class="price-val">1,291,000원</span>
+            </div>
+            <div class="phone-plan-row">
+              <span>초이스110 유튜브 기준</span>
+              <i class="bi bi-chevron-right"></i>
+            </div>
+          </div>
+        </a>
+
+        <a href="/kt-mall-new/mb/phone?model=갤럭시 Z폴드8" class="phone-v-card">
+          <div class="phone-v-thumb">
+            <i class="bi bi-phone-flip" style="font-size:56px;color:#1E40AF;"></i>
+            <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+          </div>
+          <div class="phone-v-body">
+            <div class="phone-name">갤럭시 Z폴드8</div>
+            <div class="phone-cap">256GBㅣ512GB</div>
+            <div class="phone-price-row">
+              <span class="price-label">최대 혜택가</span>
+              <span class="price-val">1,358,100원</span>
+            </div>
+            <div class="phone-plan-row">
+              <span>초이스90 유튜브 기준</span>
+              <i class="bi bi-chevron-right"></i>
+            </div>
+          </div>
+        </a>
+
+        <a href="/kt-mall-new/mb/phone?model=아이폰17" class="phone-v-card">
+          <div class="phone-v-thumb">
+            <i class="bi bi-phone" style="font-size:56px;color:#475569;"></i>
+            <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+          </div>
+          <div class="phone-v-body">
+            <div class="phone-name">아이폰17</div>
+            <div class="phone-cap">256GBㅣ512GB</div>
+            <div class="phone-price-row">
+              <span class="price-label">최대 혜택가</span>
+              <span class="price-val">582,000원</span>
+            </div>
+            <div class="phone-plan-row">
+              <span>초이스90 유튜브 기준</span>
+              <i class="bi bi-chevron-right"></i>
+            </div>
+          </div>
+        </a>
+
+        <a href="/kt-mall-new/mb/phone?model=갤럭시 S26" class="phone-v-card">
+          <div class="phone-v-thumb">
+            <i class="bi bi-phone" style="font-size:56px;color:#0F766E;"></i>
+            <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+          </div>
+          <div class="phone-v-body">
+            <div class="phone-name">갤럭시S26</div>
+            <div class="phone-cap">256GBㅣ512GB</div>
+            <div class="phone-price-row">
+              <span class="price-label">최대 혜택가</span>
+              <span class="price-val">234,000원</span>
+            </div>
+            <div class="phone-plan-row">
+              <span>초이스90 유튜브 기준</span>
+              <i class="bi bi-chevron-right"></i>
+            </div>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- 고객님들의 실시간 후기 -->
+    <section class="review-section">
+      <div class="sec-head">
+        <div class="sec-title">고객님들의 실시간 후기</div>
+        <i class="bi bi-chevron-right sec-more"></i>
+      </div>
+
+      <div class="h-scroll">
+        <div class="review-card">
+          <div class="review-head">
+            <span class="review-title">KT몰에서 아이폰 17 프로 받았습니다~</span>
+            <span class="review-date">2026.10.21</span>
+          </div>
+          <div class="review-stars">
+            <i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i>
+            <span class="review-author">장**님</span>
+          </div>
+          <div class="review-body">
+            <div class="review-text">기기 이상도 없고 배송 진짜 빠르네요 퀵 요청으로 당일 받았습니다. 해피콜도 빠르게 보내주셨고 진행 빨라서 너무 마음에 듭니다.</div>
+            <div class="review-thumb"><i class="bi bi-phone" style="font-size:30px;color:#475569;"></i></div>
+          </div>
+          <div class="review-foot">
+            <span><i class="bi bi-bag-check-fill me-1" style="color:#2272EB;"></i> 애플 • 아이폰17 프로</span>
+            <span style="color:#B0B8C1;">확인하러 가기 <i class="bi bi-chevron-right"></i></span>
+          </div>
+        </div>
+
+        <div class="review-card">
+          <div class="review-head">
+            <span class="review-title">Kt몰 s26+폰 드디어 구입했습니다</span>
+            <span class="review-date">2026.10.15</span>
+          </div>
+          <div class="review-stars">
+            <i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i>
+            <span class="review-author">최**님</span>
+          </div>
+          <div class="review-body">
+            <div class="review-text">담당 상담사분 정말 친절하게 감사합니다. 편하게 폰 변경했네요. 잘 사용하겠습니다~</div>
+            <div class="review-thumb"><i class="bi bi-phone" style="font-size:30px;color:#1E40AF;"></i></div>
+          </div>
+          <div class="review-foot">
+            <span><i class="bi bi-bag-check-fill me-1" style="color:#2272EB;"></i> 삼성 • 갤럭시 S26 플러스</span>
+            <span style="color:#B0B8C1;">확인하러 가기 <i class="bi bi-chevron-right"></i></span>
+          </div>
+        </div>
+
+        <div class="review-card">
+          <div class="review-head">
+            <span class="review-title">KT몰에서 S26울트라 구매후기</span>
+            <span class="review-date">2026.09.28</span>
+          </div>
+          <div class="review-stars">
+            <i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i>
+            <span class="review-author">임**님</span>
+          </div>
+          <div class="review-body">
+            <div class="review-text">꼼꼼히 비교하면서 찾아보던 곳 중에 눈이 들어온 KT몰! 친절한 카톡상담으로 속전속결 진행했습니다.</div>
+            <div class="review-thumb"><i class="bi bi-phone" style="font-size:30px;color:#0F766E;"></i></div>
+          </div>
+          <div class="review-foot">
+            <span><i class="bi bi-bag-check-fill me-1" style="color:#2272EB;"></i> 삼성 • 갤럭시 S26 울트라</span>
+            <span style="color:#B0B8C1;">확인하러 가기 <i class="bi bi-chevron-right"></i></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 이번에 새로 나왔어요 -->
+    <section class="sec-pad" id="newPhones">
+      <div class="sec-head">
+        <div class="sec-title">이번에 새로 나왔어요</div>
+        <i class="bi bi-chevron-right sec-more"></i>
+      </div>
+
+      <a href="/kt-mall-new/mb/phone?model=아이폰 듀오" class="phone-h-card">
+        <div class="phone-h-thumb">
+          <span class="tag-new">NEW</span>
+          <span class="tag-preorder">예약발송</span>
+          <i class="bi bi-phone" style="font-size:62px;color:#1E293B;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-h-info">
+          <div class="phone-name">아이폰 듀오</div>
+          <div class="phone-cap">256GBㅣ512GBㅣ1TB</div>
+          <div class="phone-price-row">
+            <span class="price-label">최대 혜택가</span>
+            <span class="price-val">2,600,000원</span>
+          </div>
+          <div class="phone-plan-row">
+            <span>초이스110 유튜브 요금제 기준</span>
+            <i class="bi bi-chevron-right"></i>
+          </div>
+        </div>
+      </a>
+
+      <a href="/kt-mall-new/mb/phone?model=아이폰18 프로" class="phone-h-card">
+        <div class="phone-h-thumb">
+          <span class="tag-new">NEW</span>
+          <i class="bi bi-phone" style="font-size:62px;color:#334155;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-h-info">
+          <div class="phone-name">아이폰18 프로</div>
+          <div class="phone-cap">256GBㅣ512GBㅣ1TB</div>
+          <div class="phone-price-row">
+            <span class="price-label">최대 혜택가</span>
+            <span class="price-val">1,291,000원</span>
+          </div>
+          <div class="phone-plan-row">
+            <span>초이스110 유튜브 요금제 기준</span>
+            <i class="bi bi-chevron-right"></i>
+          </div>
+        </div>
+      </a>
+
+      <a href="/kt-mall-new/mb/phones" class="btn-all-phones">전체 휴대폰 확인하기</a>
+    </section>
+
+    <div class="sec-divider"></div>
+
+    <!-- 진행 중인 이벤트 -->
+    <section class="sec-pad" id="events">
+      <div class="sec-head">
+        <div class="sec-title">진행 중인 이벤트</div>
+        <i class="bi bi-chevron-right sec-more"></i>
+      </div>
+      <div class="h-scroll">
+        <div class="event-card" style="background:linear-gradient(135deg,#2272EB,#1D4ED8);">
+          <span style="font-size:11px;opacity:0.85;">KT공식몰 단독</span>
+          <div style="font-size:16px;font-weight:700;line-height:1.35;">아이폰18 프로 최대<br>단독 지원금 25만원</div>
+        </div>
+        <div class="event-card" style="background:linear-gradient(135deg,#191F28,#334155);">
+          <span style="font-size:11px;opacity:0.85;">사전예약 이벤트</span>
+          <div style="font-size:16px;font-weight:700;line-height:1.35;">갤럭시 S27 알림신청 시<br>추가 사은품 증정</div>
+        </div>
+        <div class="event-card" style="background:linear-gradient(135deg,#0F766E,#0D9488);">
+          <span style="font-size:11px;opacity:0.85;">제휴카드 혜택</span>
+          <div style="font-size:16px;font-weight:700;line-height:1.35;">KT 제휴카드 자동이체<br>월 최대 2.5만원 할인</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sec-divider"></div>
+
+    <!-- 정보 게시판 -->
+    <section class="sec-pad" id="board">
+      <div class="sec-head">
+        <div class="sec-title">정보 게시판</div>
+        <i class="bi bi-chevron-right sec-more"></i>
+      </div>
+
+      <div class="board-row">
+        <div class="board-thumb"><i class="bi bi-phone-vibrate"></i></div>
+        <div>
+          <div class="board-title">갤럭시 S27 사전예약 알림신청 KT몰<br>금액ㅣ스펙ㅣ출시일 총정리</div>
+          <div class="board-meta">
+            <span><i class="bi bi-pencil"></i> 2026. 11. 02</span>
+            <span><i class="bi bi-eye"></i> 231</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="board-row">
+        <div class="board-thumb"><i class="bi bi-stars"></i></div>
+        <div>
+          <div class="board-title">아이폰 듀오 구매는 어디서?<br>KT몰 혜택 비교ㅣ아이폰 듀오 금액</div>
+          <div class="board-meta">
+            <span><i class="bi bi-pencil"></i> 2026. 10. 13</span>
+            <span><i class="bi bi-eye"></i> 1,392</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="board-row">
+        <div class="board-thumb"><i class="bi bi-gift"></i></div>
+        <div>
+          <div class="board-title">아이폰18 프로 최대 할인 혜택<br>KT공식몰 단독 지원금 25만원 제공</div>
+          <div class="board-meta">
+            <span><i class="bi bi-pencil"></i> 2026. 9. 18</span>
+            <span><i class="bi bi-eye"></i> 99</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sec-divider"></div>
+
+    <!-- 도움이 필요 하신가요? -->
+    <section class="sec-pad">
+      <div class="sec-title" style="margin-bottom:14px;">도움이 필요 하신가요?</div>
+
+      <a href="#board" class="help-row">
+        <span class="help-left"><i class="bi bi-megaphone"></i> 공지사항</span>
+        <span class="help-right"><i class="bi bi-chevron-right"></i></span>
+      </a>
+      <a href="#board" class="help-row">
+        <span class="help-left"><i class="bi bi-question-circle"></i> 자주 묻는 질문</span>
+        <span class="help-right"><i class="bi bi-chevron-right"></i></span>
+      </a>
+      <a href="#board" class="help-row">
+        <span class="help-left"><i class="bi bi-chat-dots-fill" style="color:#FEE500;text-shadow:0 0 1px #3c1e1e;"></i> 카카오톡 상담 • 문의하기</span>
+        <span class="help-right">영업시간 내 응답 <i class="bi bi-chevron-right"></i></span>
+      </a>
+      <a href="tel:1577-3795" class="help-row">
+        <span class="help-left"><i class="bi bi-telephone-fill" style="color:#2272EB;"></i> 1577-3795 • 유선 문의</span>
+        <span class="help-right">평일•토요일 09:00 - 18:00 <i class="bi bi-chevron-right"></i></span>
+      </a>
+    </section>
+
+    <!-- 푸터 -->
+    <footer class="mall-footer">
+      <div style="color:#191F28;font-size:12px;font-weight:600;margin-bottom:6px;">
+        KT공식몰 <i class="bi bi-chevron-down" style="font-size:10px;margin-left:4px;"></i>
+      </div>
+      <div style="font-size:12px;font-weight:600;">(주) 화인지에스티</div>
+
+      <div class="sns-row">
+        <span class="sns-badge"><i class="bi bi-chat-fill"></i></span>
+        <span class="sns-badge"><i class="bi bi-instagram"></i></span>
+        <span class="sns-badge"><i class="bi bi-youtube"></i></span>
+        <span class="sns-badge"><i class="bi bi-globe"></i></span>
+      </div>
+
+      <div style="font-size:12px;margin-bottom:14px;">
+        <strong style="color:#6B7684;">개인정보처리방침</strong> ㅣ 이용약관 ㅣ 법적고지 ㅣ 사이트 소개
+      </div>
+
+      <div class="cert-grid">
+        <span class="cert-item"><i class="bi bi-patch-check-fill" style="color:#2272EB;"></i> 온라인공식인증 • KT공식몰 정보</span>
+        <span class="cert-item"><i class="bi bi-shield-check"></i> 공정거래위원회</span>
+        <span class="cert-item"><i class="bi bi-award"></i> 한국정보통신진흥협회</span>
+        <span class="cert-item"><i class="bi bi-check-circle"></i> 통신시장유통질서건전화</span>
+      </div>
+
+      <div style="font-size:10px;line-height:1.7;">
+        모든 콘텐츠는 저작권법의 보호를 받습니다. 무단복제•도용시 민/형사상 처벌 및 손해배상 청구.<br>
+        COPYRIGHT©2007-2027 KT공식몰 ALL RIGHTS RESERVED.
+      </div>
+    </footer>
+
+    <!-- 플로팅 + 버튼 -->
+    <button type="button" class="fab-plus" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="맨 위로">
+      <i class="bi bi-plus"></i>
+    </button>
+  </div>
+
+  <script>
+    function selectChip(el) {
+      document.querySelectorAll('.filter-chip').forEach(btn => btn.classList.remove('active'));
+      el.classList.add('active');
+    }
+  </script>
+</body>
+</html>

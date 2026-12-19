@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>KT공식몰 - 휴대폰 목록 (kt-mall-new/mb/phones)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #E5E8EB;
+      color: #191F28;
+      font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; padding: 0; }
+
+    .kt-mall-viewport {
+      width: 100%;
+      max-width: 402px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: #ffffff;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* 상단 이벤트 띠배너 */
+    .top-event-bar {
+      height: 35px;
+      background: #191F28;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px 0 20px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .event-pill {
+      background: #2272EB;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 15px;
+      letter-spacing: 0.3px;
+    }
+
+    /* 헤더 & GNB */
+    .mall-header {
+      background: #fff;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid #F2F4F6;
+    }
+    .mall-header-top {
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+    }
+    .mall-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 18px;
+      font-weight: 800;
+      color: #191F28;
+      letter-spacing: -0.4px;
+    }
+    .mall-logo-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #E60012;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+    .mall-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 20px;
+      color: #191F28;
+    }
+    .mall-gnb {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 20px 12px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #4E5968;
+    }
+    .mall-gnb a.active {
+      color: #191F28;
+      font-weight: 700;
+    }
+
+    /* 필터 & 정렬 바 */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px 16px;
+      background: #fff;
+    }
+    .chip-row { display: flex; gap: 6px; }
+    .filter-chip {
+      height: 30px;
+      padding: 0 13px;
+      border-radius: 50px;
+      background: #F2F4F6;
+      border: 1px solid #E5E8EB;
+      color: #8B95A1;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .filter-chip.active {
+      background: #191F28;
+      border-color: #191F28;
+      color: #fff;
+      font-weight: 600;
+    }
+    .sort-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #4E5968;
+    }
+
+    /* 2열 휴대폰 그리드 */
+    .phones-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 26px 12px;
+      padding: 4px 20px 36px;
+    }
+    .phone-card {
+      display: flex;
+      flex-direction: column;
+    }
+    .phone-thumb {
+      position: relative;
+      height: 160px;
+      background: #F2F4F6;
+      border: 1px solid #E5E8EB;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+    .tag-new {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: #2272EB;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+    .tag-preorder {
+      position: absolute;
+      top: 10px;
+      left: 45px;
+      background: #6B7684;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 3px;
+    }
+    .compare-mini-btn {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: #fff;
+      border: 1px solid #E5E8EB;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #4E5968;
+    }
+    .phone-cap { font-size: 11px; font-weight: 500; color: #8B95A1; margin-bottom: 4px; padding-left: 2px; }
+    .phone-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+      margin-bottom: 6px;
+    }
+    .phone-name { font-size: 15px; font-weight: 600; color: #191F28; }
+    .phone-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 0 2px;
+      margin-bottom: 8px;
+    }
+    .discount-pct { font-size: 16px; font-weight: 700; color: #2272EB; }
+    .price-val { font-size: 16px; font-weight: 700; color: #191F28; }
+    .plan-pill {
+      display: inline-block;
+      background: #F2F4F6;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 11px;
+      color: #8B95A1;
+      width: fit-content;
+    }
+
+    /* 푸터 */
+    .mall-footer {
+      background: #F2F4F6;
+      padding: 26px 20px 44px;
+      font-size: 11px;
+      color: #8B95A1;
+    }
+    .sns-row { display: flex; gap: 8px; margin: 14px 0 16px; }
+    .sns-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: #fff;
+      border: 1px solid #E5E8EB;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #4E5968;
+    }
+    .cert-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      margin: 14px 0 18px;
+      font-size: 11px;
+    }
+    .cert-item { display: inline-flex; align-items: center; gap: 5px; }
+
+    /* 플로팅 + 버튼 */
+    .fab-plus {
+      position: fixed;
+      bottom: 24px;
+      right: max(20px, calc(50% - 181px));
+      width: 50px;
+      height: 50px;
+      border-radius: 9999px;
+      background: #2272EB;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(16, 139, 255, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body>
+  <div class="kt-mall-viewport">
+    <!-- 상단 이벤트 바 -->
+    <div class="top-event-bar" id="topEventBar">
+      <span class="event-pill">EVENT</span>
+      <a href="/kt-mall-new/mb#newPhones">갤럭시 S27 사전예약 알림신청 바로가기</a>
+      <button type="button" onclick="document.getElementById('topEventBar').style.display='none'" aria-label="닫기" style="color:#fff;font-size:16px;">
+        <i class="bi bi-x"></i>
+      </button>
+    </div>
+
+    <!-- 헤더 & GNB -->
+    <header class="mall-header">
+      <div class="mall-header-top">
+        <a href="/kt-mall-new/mb" class="mall-logo">
+          <span class="mall-logo-mark">KT</span>
+          <span>공식몰</span>
+        </a>
+        <div class="mall-header-actions">
+          <button type="button" aria-label="검색"><i class="bi bi-search"></i></button>
+          <button type="button" aria-label="전체메뉴"><i class="bi bi-list"></i></button>
+        </div>
+      </div>
+      <nav class="mall-gnb">
+        <a href="/kt-mall-new/mb/phones" class="active">휴대폰</a>
+        <a href="/kt-mall-new/mb#newPhones">스마트기기</a>
+        <a href="/kt-mall-new/mb#events">가전구독</a>
+        <a href="/kt-mall-new/mb#board">USIM/eSIM</a>
+        <a href="/kt-mall-new/mb#events">이벤트</a>
+      </nav>
+    </header>
+
+    <!-- 필터 칩 & 정렬 -->
+    <div class="filter-bar">
+      <div class="chip-row">
+        <button type="button" class="filter-chip active" onclick="filterPhones(this, 'ALL')">전체</button>
+        <button type="button" class="filter-chip" onclick="filterPhones(this, 'GALAXY')">갤럭시</button>
+        <button type="button" class="filter-chip" onclick="filterPhones(this, 'APPLE')">애플</button>
+        <button type="button" class="filter-chip" onclick="filterPhones(this, 'SPECIAL')">특가폰</button>
+      </div>
+      <button type="button" class="sort-btn" onclick="toggleSortOrder(this)">
+        <span id="sortLabel">출시순</span>
+        <i class="bi bi-chevron-down" style="font-size:11px;"></i>
+      </button>
+    </div>
+
+    <!-- 휴대폰 2열 목록 -->
+    <div class="phones-grid" id="phonesGrid">
+      <div class="phone-card" data-brand="APPLE" data-special="N">
+        <div class="phone-thumb">
+          <span class="tag-new">NEW</span>
+          <span class="tag-preorder">예약발송</span>
+          <i class="bi bi-phone" style="font-size:64px;color:#1E293B;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-cap">256GBㅣ512GBㅣ1TB</div>
+        <div class="phone-name-row">
+          <span class="phone-name">아이폰 듀오</span>
+          <i class="bi bi-chevron-right" style="font-size:12px;color:#8B95A1;"></i>
+        </div>
+        <div class="phone-price-row">
+          <span class="discount-pct">18%</span>
+          <span class="price-val">2,600,000원</span>
+        </div>
+        <div class="plan-pill">초이스110 유튜브 요금제 기준</div>
+      </div>
+
+      <div class="phone-card" data-brand="APPLE" data-special="N">
+        <div class="phone-thumb">
+          <span class="tag-new">NEW</span>
+          <i class="bi bi-phone" style="font-size:64px;color:#334155;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-cap">256GBㅣ512GBㅣ1TB</div>
+        <div class="phone-name-row">
+          <span class="phone-name">아이폰18 프로</span>
+        </div>
+        <div class="phone-price-row">
+          <span class="discount-pct">30%</span>
+          <span class="price-val">1,291,000원</span>
+        </div>
+        <div class="plan-pill">초이스110 유튜브 요금제 기준</div>
+      </div>
+
+      <div class="phone-card" data-brand="APPLE" data-special="N">
+        <div class="phone-thumb">
+          <i class="bi bi-phone" style="font-size:64px;color:#475569;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-cap">256GBㅣ512GBㅣ1TB</div>
+        <div class="phone-name-row">
+          <span class="phone-name">아이폰18 프로맥스</span>
+        </div>
+        <div class="phone-price-row">
+          <span class="discount-pct">16%</span>
+          <span class="price-val">1,699,000원</span>
+        </div>
+        <div class="plan-pill">초이스110 유튜브 요금제 기준</div>
+      </div>
+
+      <div class="phone-card" data-brand="GALAXY" data-special="N">
+        <div class="phone-thumb">
+          <i class="bi bi-phone-flip" style="font-size:64px;color:#1E40AF;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-cap">256GBㅣ512GB</div>
+        <div class="phone-name-row">
+          <span class="phone-name">갤럭시 Z폴드8</span>
+        </div>
+        <div class="phone-price-row">
+          <span class="discount-pct">40%</span>
+          <span class="price-val">1,358,000원</span>
+        </div>
+        <div class="plan-pill">초이스90 유튜브 요금제 기준</div>
+      </div>
+
+      <div class="phone-card" data-brand="GALAXY" data-special="N">
+        <div class="phone-thumb">
+          <i class="bi bi-phone-flip" style="font-size:64px;color:#0F172A;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-cap">256GBㅣ512GB</div>
+        <div class="phone-name-row">
+          <span class="phone-name">갤럭시 Z폴드8 울트라</span>
+        </div>
+        <div class="phone-price-row">
+          <span class="discount-pct">31%</span>
+          <span class="price-val">1,757,300원</span>
+        </div>
+        <div class="plan-pill">초이스90 유튜브 요금제 기준</div>
+      </div>
+
+      <div class="phone-card" data-brand="GALAXY" data-special="N">
+        <div class="phone-thumb">
+          <i class="bi bi-phone" style="font-size:64px;color:#7C3AED;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-cap">256GBㅣ512GB</div>
+        <div class="phone-name-row">
+          <span class="phone-name">갤럭시 Z플립8</span>
+        </div>
+        <div class="phone-price-row">
+          <span class="discount-pct">40%</span>
+          <span class="price-val">863,000원</span>
+        </div>
+        <div class="plan-pill">초이스90 유튜브 요금제 기준</div>
+      </div>
+
+      <div class="phone-card" data-brand="GALAXY" data-special="Y">
+        <div class="phone-thumb">
+          <i class="bi bi-phone" style="font-size:64px;color:#334155;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-cap">256GBㅣ512GB</div>
+        <div class="phone-name-row">
+          <span class="phone-name">갤럭시 S26 울트라</span>
+        </div>
+        <div class="phone-price-row">
+          <span class="discount-pct">62%</span>
+          <span class="price-val">777,400원</span>
+        </div>
+        <div class="plan-pill">초이스90 유튜브 요금제 기준</div>
+      </div>
+
+      <div class="phone-card" data-brand="GALAXY" data-special="Y">
+        <div class="phone-thumb">
+          <i class="bi bi-phone" style="font-size:64px;color:#2563EB;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-cap">256GBㅣ512GB</div>
+        <div class="phone-name-row">
+          <span class="phone-name">갤럭시 S26 플러스</span>
+        </div>
+        <div class="phone-price-row">
+          <span class="discount-pct">75%</span>
+          <span class="price-val">432,000원</span>
+        </div>
+        <div class="plan-pill">초이스90 유튜브 요금제 기준</div>
+      </div>
+
+      <div class="phone-card" data-brand="GALAXY" data-special="Y">
+        <div class="phone-thumb">
+          <i class="bi bi-phone" style="font-size:64px;color:#0F766E;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-cap">256GBㅣ512GB</div>
+        <div class="phone-name-row">
+          <span class="phone-name">갤럭시 S26</span>
+        </div>
+        <div class="phone-price-row">
+          <span class="discount-pct">85%</span>
+          <span class="price-val">234,000원</span>
+        </div>
+        <div class="plan-pill">초이스90 유튜브 요금제 기준</div>
+      </div>
+
+      <div class="phone-card" data-brand="APPLE" data-special="Y">
+        <div class="phone-thumb">
+          <i class="bi bi-phone" style="font-size:64px;color:#64748B;"></i>
+          <span class="compare-mini-btn"><i class="bi bi-plus"></i></span>
+        </div>
+        <div class="phone-cap">256GBㅣ512GB</div>
+        <div class="phone-name-row">
+          <span class="phone-name">아이폰17</span>
+        </div>
+        <div class="phone-price-row">
+          <span class="discount-pct">62%</span>
+          <span class="price-val">482,000원</span>
+        </div>
+        <div class="plan-pill">초이스90 유튜브 요금제 기준</div>
+      </div>
+    </div>
+
+    <!-- 푸터 -->
+    <footer class="mall-footer">
+      <div style="color:#191F28;font-size:12px;font-weight:600;margin-bottom:6px;">
+        KT공식몰 <i class="bi bi-chevron-down" style="font-size:10px;margin-left:4px;"></i>
+      </div>
+      <div style="font-size:12px;font-weight:600;">(주) 화인지에스티</div>
+
+      <div class="sns-row">
+        <span class="sns-badge"><i class="bi bi-chat-fill"></i></span>
+        <span class="sns-badge"><i class="bi bi-instagram"></i></span>
+        <span class="sns-badge"><i class="bi bi-youtube"></i></span>
+        <span class="sns-badge"><i class="bi bi-globe"></i></span>
+      </div>
+
+      <div style="font-size:12px;margin-bottom:14px;">
+        <strong style="color:#6B7684;">개인정보처리방침</strong> ㅣ 이용약관 ㅣ 법적고지 ㅣ 사이트 소개
+      </div>
+
+      <div class="cert-grid">
+        <span class="cert-item"><i class="bi bi-patch-check-fill" style="color:#2272EB;"></i> 온라인공식인증 • KT공식몰 정보</span>
+        <span class="cert-item"><i class="bi bi-shield-check"></i> 공정거래위원회</span>
+        <span class="cert-item"><i class="bi bi-award"></i> 한국정보통신진흥협회</span>
+        <span class="cert-item"><i class="bi bi-check-circle"></i> 통신시장유통질서건전화</span>
+      </div>
+
+      <div style="font-size:10px;line-height:1.7;">
+        모든 콘텐츠는 저작권법의 보호를 받습니다. 무단복제•도용시 민/형사상 처벌 및 손해배상 청구.<br>
+        COPYRIGHT©2007-2027 KT공식몰 ALL RIGHTS RESERVED.
+      </div>
+    </footer>
+
+    <!-- 플로팅 + 버튼 -->
+    <button type="button" class="fab-plus" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="맨 위로">
+      <i class="bi bi-plus"></i>
+    </button>
+  </div>
+
+  <script>
+    document.querySelectorAll('#phonesGrid .phone-card').forEach(card => {
+      card.style.cursor = 'pointer';
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.compare-mini-btn')) return;
+        const name = card.querySelector('.phone-name')?.textContent?.trim() || '갤럭시 Z폴드8';
+        location.href = '/kt-mall-new/mb/phone?model=' + encodeURIComponent(name);
+      });
+    });
+
+    function filterPhones(btn, category) {
+      document.querySelectorAll('.filter-chip').forEach(el => el.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('#phonesGrid .phone-card').forEach(card => {
+        const brand = card.getAttribute('data-brand');
+        const special = card.getAttribute('data-special');
+        let show = true;
+        if (category === 'GALAXY') show = brand === 'GALAXY';
+        else if (category === 'APPLE') show = brand === 'APPLE';
+        else if (category === 'SPECIAL') show = special === 'Y';
+        card.style.display = show ? 'flex' : 'none';
+      });
+    }
+
+    let sortMode = '출시순';
+    function toggleSortOrder() {
+      sortMode = sortMode === '출시순' ? '할인율순' : '출시순';
+      document.getElementById('sortLabel').textContent = sortMode;
+      const grid = document.getElementById('phonesGrid');
+      const cards = Array.from(grid.children);
+      if (sortMode === '할인율순') {
+        cards.sort((a, b) => {
+          const pa = parseInt(a.querySelector('.discount-pct')?.textContent || '0', 10);
+          const pb = parseInt(b.querySelector('.discount-pct')?.textContent || '0', 10);
+          return pb - pa;
+        });
+        cards.forEach(c => grid.appendChild(c));
+      } else {
+        location.reload();
+      }
+    }
+  </script>
+</body>
+</html>

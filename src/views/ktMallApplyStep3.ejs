@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>KT공식몰 - 최종 신청서 이동 (3/3)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #E5E8EB;
+      color: #191F28;
+      font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; padding: 0; }
+
+    .kt-mall-viewport {
+      width: 100%;
+      max-width: 402px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: #F9FAFB;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 136px;
+    }
+
+    /* 상단 진행바 & 헤더 */
+    .step-top {
+      padding: 24px 33px 18px;
+      background: #F9FAFB;
+    }
+    .step-bars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .step-bar {
+      height: 3px;
+      border-radius: 2px;
+      background: #E5E8EB;
+      overflow: hidden;
+      position: relative;
+    }
+    .step-bar.active { background: #2272EB; }
+    .step-bar-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: #2272EB;
+      transition: width 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .step-bar.filled .step-bar-fill {
+      width: 100%;
+    }
+
+    .step-num-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .step-num {
+      font-size: 18px;
+      font-weight: 600;
+      color: #2272EB;
+    }
+    .step-prev-link {
+      font-size: 12px;
+      font-weight: 500;
+      color: #8B95A1;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .step-prev-link:hover { color: #4E5968; }
+    .step-title {
+      font-size: 22px;
+      font-weight: 600;
+      color: #191F28;
+      line-height: 1.35;
+      margin-bottom: 8px;
+    }
+    .step-desc {
+      font-size: 14px;
+      font-weight: 500;
+      color: #8B95A1;
+      line-height: 1.48;
+    }
+    .help-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #8B95A1;
+      font-size: 14px;
+      vertical-align: middle;
+      margin-left: 3px;
+    }
+    .help-btn:hover { color: #2272EB; }
+
+    /* 본문 */
+    .step-body {
+      padding: 6px 33px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .summary-card {
+      background: #F2F4F6;
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .summary-thumb {
+      width: 74px;
+      height: 74px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid #E5E8EB;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #4E5968;
+      font-size: 28px;
+    }
+    .summary-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .summary-model {
+      font-size: 16px;
+      font-weight: 600;
+      color: #4E5968;
+      margin-bottom: 2px;
+    }
+    .summary-meta {
+      font-size: 12px;
+      font-weight: 400;
+      color: #8B95A1;
+      line-height: 1.4;
+    }
+
+    .notice-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #4E5968;
+      line-height: 1.45;
+    }
+    .notice-row i {
+      font-size: 15px;
+      color: #6B7684;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .applicant-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #E8F3FF;
+      color: #2272EB;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      align-self: flex-start;
+    }
+
+    .redirect-status {
+      margin-top: 4px;
+      padding: 14px 16px;
+      background: #fff;
+      border: 1px solid #E5E8EB;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: #4E5968;
+      font-weight: 500;
+    }
+    .spinner-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #2272EB;
+      animation: pulseDot 1s infinite ease-in-out;
+      flex-shrink: 0;
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(0.85); opacity: 0.45; }
+      50% { transform: scale(1.15); opacity: 1; }
+    }
+
+    /* 하단 고정 CTA */
+    .step-bottom {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 402px;
+      padding: 18px 33px 22px;
+      background: rgba(249, 250, 251, 0.95);
+      backdrop-filter: blur(4px);
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      transform: translateX(-50%) translateY(8px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .step-bottom.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .btn-complete {
+      width: 100%;
+      height: 48px;
+      border-radius: 10px;
+      background: #2272EB;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-complete:active { background: #1B5FC7; }
+    .trouble-link {
+      font-size: 12px;
+      font-weight: 400;
+      color: #6B7684;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* 간단 안내 모달 */
+    .info-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(25, 31, 40, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 20px;
+    }
+    .info-modal-backdrop.open { display: flex; }
+    .info-modal-card {
+      width: 100%;
+      max-width: 336px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 22px 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+    }
+    .info-modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #191F28;
+      margin-bottom: 8px;
+    }
+    .info-modal-text {
+      font-size: 13px;
+      color: #4E5968;
+      line-height: 1.55;
+      margin-bottom: 16px;
+    }
+    .info-modal-close {
+      width: 100%;
+      height: 42px;
+      border-radius: 10px;
+      background: #2272EB;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="kt-mall-viewport">
+    <div class="step-top">
+      <div class="step-bars">
+        <div class="step-bar active"></div>
+        <div class="step-bar active"></div>
+        <div id="thirdBar" class="step-bar">
+          <div class="step-bar-fill"></div>
+        </div>
+      </div>
+      <div class="step-num-row">
+        <div class="step-num">3 / 3</div>
+        <a href="/kt-mall-new/mb/apply/step2?model=<%= encodeURIComponent(phone.name) %>" class="step-prev-link">
+          <i class="bi bi-chevron-left"></i> 이전 단계
+        </a>
+      </div>
+      <div class="step-title">최종 신청서로 넘어갈게요</div>
+      <div class="step-desc">
+        최종적으로 온라인 신청서를 작성해야 신청이 완료돼요.<br>
+        작성 완료 시 1577-3795로 연락을 드려요.
+        <button type="button" class="help-btn" aria-label="안내 보기" onclick="openHelpModal()">
+          <i class="bi bi-question-circle"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="step-body">
+      <% if (applicantName || applicantPhone) { %>
+        <div class="applicant-pill">
+          <i class="bi bi-person-check-fill"></i>
+          <span><%= applicantName || '신청자' %><% if (applicantPhone) { %> · <%= applicantPhone %><% } %></span>
+        </div>
+      <% } %>
+
+      <div class="summary-card">
+        <div class="summary-thumb">
+          <i class="bi bi-phone"></i>
+        </div>
+        <div class="summary-info">
+          <div class="summary-model"><%= phone.name %> 256GB</div>
+          <div class="summary-meta">색상 라벤더 · 기기변경 · 할부 24개월</div>
+          <div class="summary-meta">공통지원금 약정 · 초이스90 유튜브 프리미엄</div>
+        </div>
+      </div>
+
+      <div class="notice-row">
+        <i class="bi bi-info-circle"></i>
+        <span>온라인 신청서를 위 조건과 다르게 신청할 경우 최종 금액이 달라져요.</span>
+      </div>
+
+      <div id="redirectStatus" class="redirect-status">
+        <span class="spinner-dot"></span>
+        <span>KT 공식 온라인 신청서 연결을 준비하고 있어요...</span>
+      </div>
+    </div>
+
+    <div id="stepBottom" class="step-bottom">
+      <a href="/kt-mall-new/mb/apply/step4?model=<%= encodeURIComponent(phone.name) %>&name=<%= encodeURIComponent(applicantName || '') %>&phone=<%= encodeURIComponent(applicantPhone || '') %>" class="btn-complete">
+        완료했어요
+      </a>
+      <button type="button" class="trouble-link" onclick="openTroubleModal()">신청서 작성이 되지 않아요</button>
+    </div>
+  </div>
+
+  <div id="infoModal" class="info-modal-backdrop" onclick="if (event.target === this) closeModal()">
+    <div class="info-modal-card">
+      <div id="modalTitle" class="info-modal-title">안내</div>
+      <div id="modalText" class="info-modal-text"></div>
+      <button type="button" class="info-modal-close" onclick="closeModal()">확인</button>
+    </div>
+  </div>
+
+  <script>
+    const thirdBar = document.getElementById('thirdBar');
+    const stepBottom = document.getElementById('stepBottom');
+    const redirectStatus = document.getElementById('redirectStatus');
+    const infoModal = document.getElementById('infoModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalText = document.getElementById('modalText');
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => {
+        thirdBar.classList.add('filled');
+      }, 120);
+
+      setTimeout(() => {
+        redirectStatus.innerHTML = '<i class="bi bi-check-circle-fill" style="color:#2272EB;font-size:15px;"></i><span>온라인 신청서 작성 후 아래 완료 버튼을 눌러주세요.</span>';
+        stepBottom.classList.add('visible');
+      }, 900);
+    });
+
+    function openHelpModal() {
+      modalTitle.textContent = '해피콜 안내';
+      modalText.textContent = '온라인 공식신청서 작성을 마치시면 평일·토요일 09:00~18:00 기준 1577-3795 번호로 개통 확인 해피콜을 드립니다.';
+      infoModal.classList.add('open');
+    }
+
+    function openTroubleModal() {
+      modalTitle.textContent = '신청서 작성에 어려움이 있으신가요?';
+      modalText.textContent = '1577-3795 고객센터로 전화 주시거나 카카오톡 상담으로 문의해 주시면 전문 상담사가 신청서 작성을 도와드립니다.';
+      infoModal.classList.add('open');
+    }
+
+    function closeModal() {
+      infoModal.classList.remove('open');
+    }
+  </script>
+</body>
+</html>

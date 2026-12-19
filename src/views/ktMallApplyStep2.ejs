@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>KT공식몰 - 필수 약관 동의 (2/3)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #E5E8EB;
+      color: #191F28;
+      font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; padding: 0; }
+    input { font-family: inherit; }
+
+    .kt-mall-viewport {
+      width: 100%;
+      max-width: 402px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: #F9FAFB;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 104px;
+    }
+
+    /* 상단 진행바 & 헤더 */
+    .step-top {
+      padding: 24px 33px 20px;
+      background: #F9FAFB;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .step-bars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .step-bar {
+      height: 3px;
+      border-radius: 2px;
+      background: #E5E8EB;
+    }
+    .step-bar.active { background: #2272EB; }
+    .step-num-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .step-num {
+      font-size: 18px;
+      font-weight: 600;
+      color: #2272EB;
+    }
+    .step-prev-link {
+      font-size: 12px;
+      font-weight: 500;
+      color: #8B95A1;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .step-prev-link:hover { color: #4E5968; }
+    .step-title {
+      font-size: 22px;
+      font-weight: 600;
+      color: #191F28;
+      line-height: 1.35;
+    }
+
+    /* 본문 */
+    .step-body {
+      padding: 4px 33px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .field-label {
+      font-size: 16px;
+      font-weight: 600;
+      color: #4E5968;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .field-label .req {
+      color: #2272EB;
+      font-weight: 500;
+    }
+    .field-input {
+      width: 100%;
+      height: 48px;
+      padding: 0 16px;
+      background: #fff;
+      border: 1px solid #D1D6DB;
+      border-radius: 10px;
+      font-size: 14px;
+      color: #191F28;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .field-input::placeholder {
+      color: #B0B8C1;
+    }
+    .field-input:focus {
+      border-color: #2272EB;
+      box-shadow: 0 0 0 3px rgba(34, 114, 235, 0.12);
+    }
+
+    /* 약관 아코디언 */
+    .terms-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .term-item {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .term-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+      padding: 2px 0;
+      color: #4E5968;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+    .term-trigger i {
+      font-size: 12px;
+      color: #8B95A1;
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+    }
+    .term-item.open .term-trigger i {
+      transform: rotate(90deg);
+      color: #4E5968;
+    }
+    .term-content {
+      display: none;
+      background: #F2F4F6;
+      border-radius: 10px;
+      padding: 14px 18px;
+      color: #6B7684;
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.55;
+    }
+    .term-item.open .term-content {
+      display: block;
+    }
+    .term-content p {
+      margin: 0;
+    }
+    .term-content p + p {
+      margin-top: 8px;
+    }
+
+    /* 전체 동의 버튼 */
+    .agree-box {
+      width: 100%;
+      height: 48px;
+      padding: 0 14px;
+      background: #fff;
+      border: 1px solid #D1D6DB;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #4E5968;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+      margin-top: 4px;
+    }
+    .agree-box i {
+      font-size: 17px;
+      color: #B0B8C1;
+      transition: color 0.15s ease;
+    }
+    .agree-box.checked {
+      border-color: #2272EB;
+      background: rgba(232, 243, 255, 0.5);
+      color: #191F28;
+    }
+    .agree-box.checked i {
+      color: #2272EB;
+    }
+
+    /* 하단 고정 CTA */
+    .step-bottom {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 402px;
+      padding: 16px 33px 24px;
+      background: rgba(249, 250, 251, 0.95);
+      backdrop-filter: blur(4px);
+      z-index: 40;
+    }
+    .btn-next {
+      width: 100%;
+      height: 48px;
+      border-radius: 10px;
+      background: #D1D6DB;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease;
+      cursor: not-allowed;
+    }
+    .btn-next.ready {
+      background: #2272EB;
+      cursor: pointer;
+    }
+    .btn-next.ready:active {
+      background: #1B5FC7;
+    }
+  </style>
+</head>
+<body>
+  <div class="kt-mall-viewport">
+    <div class="step-top">
+      <div class="step-bars">
+        <div class="step-bar active"></div>
+        <div class="step-bar active"></div>
+        <div class="step-bar"></div>
+      </div>
+      <div class="step-num-row">
+        <div class="step-num">2 / 3</div>
+        <a href="/kt-mall-new/mb/apply/step1?model=<%= encodeURIComponent(phone.name) %>" class="step-prev-link">
+          <i class="bi bi-chevron-left"></i> 견적 다시 보기
+        </a>
+      </div>
+      <div class="step-title">신청 전 필수 약관에 동의해주세요</div>
+    </div>
+
+    <div class="step-body">
+      <div class="form-field">
+        <label class="field-label" for="applicantName">명의자 성함 <span class="req">*</span></label>
+        <input id="applicantName" class="field-input" type="text" placeholder="실명을 입력해주세요" autocomplete="name" />
+      </div>
+
+      <div class="form-field">
+        <label class="field-label" for="applicantPhone">개통하실 휴대폰 번호 <span class="req">*</span></label>
+        <input id="applicantPhone" class="field-input" type="tel" inputmode="numeric" maxlength="13" placeholder="010-0000-0000" autocomplete="tel" />
+      </div>
+
+      <div class="terms-list">
+        <div class="term-item open">
+          <button type="button" class="term-trigger" onclick="toggleTerm(this)">
+            <span>다음 단계의 온라인 신청서에는 KT몰 지원금이 미적용돼요.</span>
+            <i class="bi bi-chevron-right"></i>
+          </button>
+          <div class="term-content">
+            <p>특급사은품이 아닌 KT몰 지원금을 선택 후 견적을 확인하셨다면, 온라인 신청서 상에는 KT몰 지원금이 적용되지 않아요.</p>
+            <p>KT몰 지원금은 개통 시 추가지원금 형태로 적용되며 개통 이후 적용된 금액으로 확인할 수 있으니 안심하세요.</p>
+          </div>
+        </div>
+
+        <div class="term-item">
+          <button type="button" class="term-trigger" onclick="toggleTerm(this)">
+            <span>약정은 24개월이며, 요금제는 최소 184일 유지해주세요.</span>
+            <i class="bi bi-chevron-right"></i>
+          </button>
+          <div class="term-content">
+            <p>KT 공식 약정 기간은 24개월이며, 개통일 기준 최소 184일(6개월) 동안 선택하신 요금제를 유지해 주셔야 지원금 혜택이 정상 유지됩니다.</p>
+          </div>
+        </div>
+
+        <div class="term-item">
+          <button type="button" class="term-trigger" onclick="toggleTerm(this)">
+            <span>명의자 본인 실사용 목적으로 신청 및 개통해주세요.</span>
+            <i class="bi bi-chevron-right"></i>
+          </button>
+          <div class="term-content">
+            <p>명의자 본인의 실사용 목적에 한해 개통이 진행되며, 타인 양도·재판매 등 비정상 개통 시 이용 제한 및 지원금 환수가 발생할 수 있습니다.</p>
+          </div>
+        </div>
+
+        <div class="term-item">
+          <button type="button" class="term-trigger" onclick="toggleTerm(this)">
+            <span>개인정보 수집 및 이용 동의</span>
+            <i class="bi bi-chevron-right"></i>
+          </button>
+          <div class="term-content">
+            <p>개통 상담 및 공식 신청서 접수를 위해 명의자 성함과 연락처를 수집·이용합니다. 수집된 정보는 개통 처리 완료 및 법정 보관 기간 경과 후 지체 없이 파기됩니다.</p>
+          </div>
+        </div>
+
+        <button type="button" id="agreeAllBtn" class="agree-box" onclick="toggleAgree()">
+          <i id="agreeIcon" class="bi bi-check-circle"></i>
+          <span>위 내용을 모두 확인하고 이에 동의합니다.</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="step-bottom">
+      <button type="button" id="nextStepBtn" class="btn-next" disabled onclick="goNextStep()">다음</button>
+    </div>
+  </div>
+
+  <script>
+    const MODEL_NAME = <%- JSON.stringify(phone.name) %>;
+    let isAgreed = false;
+
+    const nameInput = document.getElementById('applicantName');
+    const phoneInput = document.getElementById('applicantPhone');
+    const agreeBtn = document.getElementById('agreeAllBtn');
+    const agreeIcon = document.getElementById('agreeIcon');
+    const nextBtn = document.getElementById('nextStepBtn');
+
+    function formatPhone(val) {
+      const digits = val.replace(/\D/g, '').slice(0, 11);
+      if (digits.length <= 3) return digits;
+      if (digits.length <= 7) return digits.slice(0, 3) + '-' + digits.slice(3);
+      return digits.slice(0, 3) + '-' + digits.slice(3, 7) + '-' + digits.slice(7);
+    }
+
+    function validateForm() {
+      const nameOk = nameInput.value.trim().length >= 2;
+      const digits = phoneInput.value.replace(/\D/g, '');
+      const phoneOk = digits.length >= 10 && digits.length <= 11;
+      const ready = nameOk && phoneOk && isAgreed;
+
+      nextBtn.disabled = !ready;
+      nextBtn.classList.toggle('ready', ready);
+    }
+
+    function toggleTerm(btn) {
+      const item = btn.closest('.term-item');
+      if (item) item.classList.toggle('open');
+    }
+
+    function toggleAgree() {
+      isAgreed = !isAgreed;
+      agreeBtn.classList.toggle('checked', isAgreed);
+      agreeIcon.className = isAgreed ? 'bi bi-check-circle-fill' : 'bi bi-check-circle';
+      validateForm();
+    }
+
+    function goNextStep() {
+      if (nextBtn.disabled) return;
+      const name = nameInput.value.trim();
+      const phone = phoneInput.value.trim();
+      try {
+        sessionStorage.setItem('ktMallApplyDraft', JSON.stringify({ model: MODEL_NAME, name, phone }));
+      } catch (e) {}
+      const qs = new URLSearchParams({ model: MODEL_NAME, name, phone });
+      window.location.href = '/kt-mall-new/mb/apply/step3?' + qs.toString();
+    }
+
+    nameInput.addEventListener('input', validateForm);
+    phoneInput.addEventListener('input', (e) => {
+      e.target.value = formatPhone(e.target.value);
+      validateForm();
+    });
+
+    validateForm();
+  </script>
+</body>
+</html>
