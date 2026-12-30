@@ -278,8 +278,10 @@
     </div>
   </div>
 
+  <div id="step1Bootstrap" data-sale-price="<%= phone.salePrice %>" hidden></div>
   <script>
-    const baseDeviceMonthly = Math.round(<%= phone.salePrice %> / 24);
+    const step1El = document.getElementById('step1Bootstrap');
+    const baseDeviceMonthly = Math.round(Number(step1El ? step1El.dataset.salePrice : 0) / 24);
     const interestMonthly = 6677;
     const planMonthly = 90000;
 

@@ -14,8 +14,7 @@ let mockMenus = [
   { menu_id: 10, parent_id: null, menu_name: '메세지 관리', menu_url: '#', menu_icon: 'bi-chat-square-text-fill', menu_depth: 1, sort_order: 8, use_yn: 'Y', is_unimplemented: 'N' },
   { menu_id: 11, parent_id: 10, menu_name: '문자 관리', menu_url: '/notifications/sms', menu_icon: 'bi-chat-dots-fill', menu_depth: 2, sort_order: 1, use_yn: 'Y', is_unimplemented: 'N' },
   { menu_id: 12, parent_id: 10, menu_name: '알림톡 관리', menu_url: '/notifications/alimtalk', menu_icon: 'bi-chat-quote-fill', menu_depth: 2, sort_order: 2, use_yn: 'Y', is_unimplemented: 'N' },
-  { menu_id: 13, parent_id: 10, menu_name: '메세지 발송 이력', menu_url: '/notifications/history', menu_icon: 'bi-clock-history', menu_depth: 2, sort_order: 3, use_yn: 'Y', is_unimplemented: 'N' },
-  { menu_id: 14, parent_id: 10, menu_name: '테스트 계정 등록', menu_url: '/notifications/test-accounts', menu_icon: 'bi-person-check-fill', menu_depth: 2, sort_order: 4, use_yn: 'Y', is_unimplemented: 'N' }
+  { menu_id: 13, parent_id: 10, menu_name: '메세지 발송 이력', menu_url: '/notifications/history', menu_icon: 'bi-clock-history', menu_depth: 2, sort_order: 3, use_yn: 'Y', is_unimplemented: 'N' }
 ];
 
 let mockConfigs = [
@@ -97,9 +96,12 @@ const SystemModel = {
             if (r.menu_url === '/user-activations' && r.menu_name && r.menu_name.includes('어플')) r.menu_name = '회원 개통 이력';
           });
 
-          // 13, 14: 메세지 발송 이력 / 테스트 계정 등록 메뉴 자동 추가 동기화
+          // 13: 메세지 발송 이력 메뉴 자동 동기화 및 레거시 테스트 계정 등록 메뉴 정리
+          try {
+            await db.query("DELETE FROM sys_menu WHERE menu_url = '/notifications/test-accounts'");
+          } catch (e) {}
           let needReloadMenu = false;
-          for (const targetId of [13, 14]) {
+          for (const targetId of [13]) {
             const mDef = mockMenus.find(m => m.menu_id === targetId);
             if (mDef && !rows.some(r => r.menu_url === mDef.menu_url)) {
               await db.query(
@@ -114,7 +116,7 @@ const SystemModel = {
             return syncedRows;
           }
 
-          return rows;
+          return rows.filter(r => r.menu_url !== '/notifications/test-accounts');
         }
         // DB 테이블이 비어있는 경우 기본 메뉴 세팅
         for (const m of mockMenus) {

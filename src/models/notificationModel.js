@@ -91,11 +91,8 @@ const NotificationModel = {
     const days = parseInt(conditionDays, 10) || 0;
     const maxDaysRaw = (conditionDaysMax !== null && conditionDaysMax !== undefined && conditionDaysMax !== '') ? parseInt(conditionDaysMax, 10) : null;
     const maxDays = (maxDaysRaw !== null && !isNaN(maxDaysRaw) && maxDaysRaw > 0) ? maxDaysRaw : null;
-    if (conditionType === 'TEST_ACCOUNTS') {
-      return '테스트 계정 전용';
-    }
-    if (conditionType === 'DIRECT_TEST') {
-      return directCount > 0 ? `직접 입력 테스트 (${directCount}명)` : '직접 입력 (테스트용)';
+    if (conditionType === 'DIRECT_TEST' || conditionType === 'DIRECT') {
+      return directCount > 0 ? `직접 번호 입력 (${directCount}명)` : '직접 번호 입력';
     }
     if (conditionType === 'AFTER_RANGE') {
       return maxDays !== null ? `개통 후 ${days}일 ~ ${maxDays}일 경과` : `개통 후 ${days}일 이상 경과`;
@@ -689,13 +686,13 @@ const NotificationModel = {
         parsedFilter = typeof item.filter_json === 'string' ? JSON.parse(item.filter_json || '{}') : (item.filter_json || {});
       } catch (e) {}
       const rawCond = String(item.condition_type || 'D_DAY').toUpperCase();
-      if (rawCond === 'DIRECT_TEST') {
+      if (rawCond === 'DIRECT_TEST' || rawCond === 'DIRECT') {
         item.target_count = Array.isArray(parsedFilter.directReceivers) ? parsedFilter.directReceivers.filter(r => r && r.phone).length : 0;
         item.target_scope = 'DIRECT_TEST';
         continue;
       }
-      const targetScope = rawCond === 'TEST_ACCOUNTS' ? 'TEST_ONLY' : (parsedFilter.targetScope || 'REAL');
-      const cond = rawCond === 'TEST_ACCOUNTS' ? 'ALL' : rawCond;
+      const targetScope = 'REAL';
+      const cond = rawCond;
       item.target_scope = targetScope;
       const days = parseInt(item.condition_days, 10) || 0;
       const maxDays = (item.condition_days_max !== null && item.condition_days_max !== undefined && item.condition_days_max !== '')
@@ -891,7 +888,7 @@ const NotificationModel = {
       variables = [],
       direct_receivers = null,
       target_scope = 'REAL',
-      testmode_yn = 'Y',
+      testmode_yn = 'N',
       dup_prevent_days = 0,
       use_yn = 'Y'
     } = data;
@@ -900,15 +897,12 @@ const NotificationModel = {
       ? (parseInt(condition_days_max, 10) || null)
       : null;
     const directList = Array.isArray(direct_receivers) ? direct_receivers.filter(r => r && r.phone) : [];
-    if (condition_type === 'DIRECT_TEST' && directList.length === 0) {
-      return { success: false, message: '직접 입력 (테스트용) 수신 번호가 비어 있어 저장할 수 없습니다.' };
+    if ((condition_type === 'DIRECT_TEST' || condition_type === 'DIRECT') && directList.length === 0) {
+      return { success: false, message: '직접 입력 수신 번호가 비어 있어 저장할 수 없습니다.' };
     }
-    const cleanScope = ['REAL', 'TEST_ONLY', 'ALL_INCL_TEST'].includes(String(target_scope || '').toUpperCase())
-      ? String(target_scope).toUpperCase()
-      : 'REAL';
-    const filterObj = condition_type === 'DIRECT_TEST'
+    const filterObj = (condition_type === 'DIRECT_TEST' || condition_type === 'DIRECT')
       ? { directReceivers: directList, targetScope: 'DIRECT_TEST' }
-      : { targetScope: cleanScope };
+      : { targetScope: 'REAL' };
     const filterJson = JSON.stringify(filterObj);
     const parsedDupDays = (dup_prevent_days !== undefined && dup_prevent_days !== null && String(dup_prevent_days).trim() !== '' && !isNaN(Number(dup_prevent_days)))
       ? parseInt(dup_prevent_days, 10)
@@ -1013,7 +1007,7 @@ const NotificationModel = {
       content = '',
       buttons = [],
       variables = [],
-      testmode_yn = 'Y',
+      testmode_yn = 'N',
       fallback_sms_yn = 'N',
       dup_prevent_days = 30,
       use_yn = 'Y'
@@ -1139,7 +1133,7 @@ const NotificationModel = {
       send_time = '10:00',
       target_category = '전체',
       direct_receivers = null,
-      testmode_yn = 'Y',
+      testmode_yn = 'N',
       fallback_sms_yn = 'N',
       dup_prevent_days = 0,
       target_scope = 'REAL',
@@ -1150,16 +1144,13 @@ const NotificationModel = {
       ? (parseInt(condition_days_max, 10) || null)
       : null;
     const directList = Array.isArray(direct_receivers) ? direct_receivers.filter(r => r && r.phone) : [];
-    if (condition_type === 'DIRECT_TEST' && directList.length === 0) {
-      return { success: false, message: '직접 입력 (테스트용) 수신 번호가 비어 있어 저장할 수 없습니다.' };
+    if ((condition_type === 'DIRECT_TEST' || condition_type === 'DIRECT') && directList.length === 0) {
+      return { success: false, message: '직접 입력 수신 번호가 비어 있어 저장할 수 없습니다.' };
     }
-    const cleanScope = ['REAL', 'TEST_ONLY', 'ALL_INCL_TEST'].includes(String(target_scope || '').toUpperCase())
-      ? String(target_scope).toUpperCase()
-      : 'REAL';
     const filterJson = JSON.stringify(
-      condition_type === 'DIRECT_TEST'
+      (condition_type === 'DIRECT_TEST' || condition_type === 'DIRECT')
         ? { directReceivers: directList, targetScope: 'DIRECT_TEST' }
-        : { targetScope: cleanScope }
+        : { targetScope: 'REAL' }
     );
     const parsedDupDays = (dup_prevent_days !== undefined && dup_prevent_days !== null && String(dup_prevent_days).trim() !== '' && !isNaN(Number(dup_prevent_days)))
       ? parseInt(dup_prevent_days, 10)
@@ -1939,13 +1930,7 @@ const NotificationModel = {
     // 레거시 및 공통코드(SEND_CONDITION) 조건 호환 매핑
     const origCond = condition || 'AFTER_OVER';
     let normCond = origCond;
-    let normScope = ['REAL', 'TEST_ONLY', 'ALL_INCL_TEST'].includes(String(targetScope || '').toUpperCase())
-      ? String(targetScope).toUpperCase()
-      : 'REAL';
-    if (normCond === 'TEST_ACCOUNTS') {
-      normCond = 'ALL';
-      normScope = 'TEST_ONLY';
-    }
+    let normScope = 'REAL';
     let targetDays = days !== undefined && days !== '' ? parseInt(days, 10) : 183;
     if (isNaN(targetDays)) targetDays = 0;
     const rawMax = (maxDays !== null && maxDays !== undefined && maxDays !== '') ? parseInt(maxDays, 10) : null;
@@ -1989,7 +1974,7 @@ const NotificationModel = {
     }
 
     // 안전 가드: 인식되지 않은 조건이나 DIRECT_TEST가 getTargetRecipients로 넘어와 전체 고객이 조회되는 사고 원천 차단
-    const ALLOWED_TARGET_CONDS = ['D_DAY', 'AFTER_D', 'AFTER_OVER', 'AFTER_RANGE', 'BEFORE_D', 'APP_UNJOINED', 'ALL', 'CUSTOM_FILTER', 'TEST_ACCOUNTS'];
+    const ALLOWED_TARGET_CONDS = ['D_DAY', 'AFTER_D', 'AFTER_OVER', 'AFTER_RANGE', 'BEFORE_D', 'APP_UNJOINED', 'ALL', 'CUSTOM_FILTER'];
     if (!ALLOWED_TARGET_CONDS.includes(normCond)) {
       return {
         condition: origCond,

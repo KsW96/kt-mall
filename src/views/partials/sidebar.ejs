@@ -25,8 +25,7 @@
                (activeMenu === 'system-configs' && c.menu_url === '/system/configs') ||
                (activeMenu === 'notification-sms' && c.menu_url === '/notifications/sms') ||
                (activeMenu === 'notification-alimtalk' && c.menu_url === '/notifications/alimtalk') ||
-               (activeMenu === 'notification-history' && c.menu_url === '/notifications/history') ||
-               (activeMenu === 'notification-test-accounts' && c.menu_url === '/notifications/test-accounts')
+               (activeMenu === 'notification-history' && c.menu_url === '/notifications/history')
              ))); %>
           <% const isGroupActive = isRootActive || isChildActive; %>
 
@@ -58,8 +57,7 @@
                            (activeMenu === 'system-configs' && sub.menu_url === '/system/configs') ||
                            (activeMenu === 'notification-sms' && sub.menu_url === '/notifications/sms') ||
                            (activeMenu === 'notification-alimtalk' && sub.menu_url === '/notifications/alimtalk') ||
-                           (activeMenu === 'notification-history' && sub.menu_url === '/notifications/history') ||
-                           (activeMenu === 'notification-test-accounts' && sub.menu_url === '/notifications/test-accounts')
+                           (activeMenu === 'notification-history' && sub.menu_url === '/notifications/history')
                          )); %>
                       <% const isSubGroupActive = isSubActive || (hasSubChildren && sub.children.some(leaf => typeof activeMenu !== 'undefined' && (leaf.menu_url === '/' + activeMenu))); %>
                       <% const isSubUnimplemented = sub.is_unimplemented === 'Y'; %>

@@ -81,7 +81,7 @@
             <span class="text-muted small">명 (오늘 <strong id="kpiAppTodayActive"><%= Number(app.todayActiveCount || 0).toLocaleString() %></strong>명)</span>
           </div>
           <div class="progress mb-2" style="height: 5px;">
-            <div class="progress-bar bg-success" id="kpiAppJoinBar" style="width: <%= app.joinRate || 0 %>%;"></div>
+            <div class="progress-bar bg-success" id="kpiAppJoinBar" data-width="<%= app.joinRate || 0 %>%"></div>
           </div>
           <div class="d-flex justify-content-between small text-secondary">
             <span>가입률: <strong class="text-dark" id="kpiAppJoinRate"><%= app.joinRate || 0 %>%</strong> (<span id="kpiAppJoined"><%= Number(app.joinedUsers || 0).toLocaleString() %></span>명)</span>
@@ -314,9 +314,13 @@
   </div>
 </main>
 
+<div id="dashBootstrap" data-dash-stats="<%= JSON.stringify((typeof dashboardStats !== 'undefined' && dashboardStats) ? dashboardStats : {}) %>" data-dash-period="<%= flt.period || '30d' %>" hidden></div>
 <script>
-  let currentDashData = <%- JSON.stringify((typeof dashboardStats !== 'undefined' && dashboardStats) ? dashboardStats : {}) %>;
-  let currentDashPeriod = '<%= flt.period || "30d" %>';
+  const kpiBarEl = document.getElementById('kpiAppJoinBar');
+  if (kpiBarEl && kpiBarEl.dataset.width) kpiBarEl.style.width = kpiBarEl.dataset.width;
+  const dashBootEl = document.getElementById('dashBootstrap');
+  let currentDashData = JSON.parse((dashBootEl && dashBootEl.dataset.dashStats) || '{}');
+  let currentDashPeriod = (dashBootEl && dashBootEl.dataset.dashPeriod) || '30d';
   let currentDemoMode = 'join';
 
   let chartOpening = null;

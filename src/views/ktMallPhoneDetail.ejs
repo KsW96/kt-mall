@@ -810,8 +810,10 @@
     </div>
   </div>
 
+  <div id="detailBootstrap" data-sale-price="<%= phone.salePrice %>" hidden></div>
   <script>
-    const baseSalePrice = <%= phone.salePrice %>;
+    const detailBootEl = document.getElementById('detailBootstrap');
+    const baseSalePrice = Number(detailBootEl ? detailBootEl.dataset.salePrice : 0) || 0;
     let state = {
       planFee: 90000,
       months: 24,

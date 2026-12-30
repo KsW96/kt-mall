@@ -4,7 +4,8 @@ const db = require('../config/db');
 
 const MENU_AUTH_COOKIE = 'ktmall_menu_auth';
 const MENU_AUTH_TTL_MS = 30 * 60 * 1000;
-const MENU_AUTH_SECRET = process.env.SESSION_SECRET || 'ktmall-portal-menu-auth-2026';
+// 서버 재기동 시 이전 브라우저 쿠키가 자동 통과되지 않도록 부팅마다 고유 시크릿 생성
+const MENU_AUTH_SECRET = crypto.randomBytes(32).toString('hex');
 
 function parseCookies(req) {
   const header = req.headers && req.headers.cookie ? req.headers.cookie : '';

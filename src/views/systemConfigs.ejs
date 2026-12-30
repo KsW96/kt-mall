@@ -113,7 +113,7 @@
 
       <div class="d-flex align-items-center gap-2">
         <!-- 그룹 필터 -->
-        <select class="form-select form-select-sm" style="width: auto;" onchange="filterConfigGroup(this.value)">
+        <select id="configGroupFilter" class="form-select form-select-sm" style="width: auto;" onchange="filterConfigGroup(this.value)">
           <option value="">전체 그룹 코드</option>
           <% groupCodes.forEach(g => { %>
             <option value="<%= g %>" <%= groupFilter === g ? 'selected' : '' %>><%= g %></option>
@@ -398,7 +398,8 @@
     document.getElementById('configIdInput').value = '';
     document.getElementById('modalConfigTitle').innerHTML = '<i class="bi bi-sliders text-success me-1"></i> 신규 설정/코드 등록';
     document.getElementById('configUseSelect').value = 'Y';
-    const activeFilter = '<%= groupFilter || "" %>';
+    const filterEl = document.getElementById('configGroupFilter');
+    const activeFilter = filterEl ? (filterEl.value || '') : '';
     applyConfigGroupMode(activeFilter || '__NEW__', false);
     const modalEl = document.getElementById('modalConfig');
     const modal = (window.bootstrap && bootstrap.Modal) ? bootstrap.Modal.getOrCreateInstance(modalEl) : null;

@@ -10,11 +10,9 @@ router.get('/notifications/sms', notificationController.renderSmsPage);
 router.get('/notifications/alimtalk', notificationController.renderAlimtalkPage);
 router.get('/notifications/history', notificationController.renderHistoryPage);
 router.get('/api/notifications/history/export', notificationController.exportHistoryExcel);
-router.get('/notifications/test-accounts', notificationController.renderTestAccountsPage);
-router.post('/api/notifications/test-accounts/save', notificationController.saveTestAccount);
-router.delete('/api/notifications/test-accounts/:id', notificationController.deleteTestAccount);
 
 // Aligo SMS 연동 API
+router.post('/api/notifications/sms/send-single', notificationController.sendTestSms);
 router.post('/api/notifications/sms/send-test', notificationController.sendTestSms);
 router.post('/api/notifications/sms/send-bulk', notificationController.sendBulkSms);
 router.post('/api/notifications/sms/config', notificationController.saveConfig);
@@ -25,6 +23,7 @@ router.get('/api/notifications/sms/target-recipients', notificationController.ge
 router.post('/api/notifications/alimtalk/config', notificationController.saveSurebizConfig);
 router.post('/api/notifications/alimtalk/sync-templates', notificationController.syncAlimtalkTemplates);
 router.post('/api/notifications/alimtalk/schedule/save', notificationController.saveAlimtalkSchedule);
+router.post('/api/notifications/alimtalk/send-single', notificationController.sendTestAlimtalk);
 router.post('/api/notifications/alimtalk/send-test', notificationController.sendTestAlimtalk);
 router.post('/api/notifications/alimtalk/send-bulk', notificationController.sendBulkAlimtalk);
 router.post('/api/notifications/alimtalk/sync-reports', notificationController.syncAlimtalkReports);
@@ -34,7 +33,6 @@ router.post('/api/notifications/templates/save', notificationController.saveTemp
 router.post('/api/notifications/templates/:id/toggle', notificationController.toggleTemplateStatus);
 router.delete('/api/notifications/templates/:id', notificationController.deleteTemplate);
 router.post('/api/notifications/schedules/:id/run-now', notificationController.runScheduleBatchNow);
-router.post('/api/notifications/schedules/:id/toggle-testmode', notificationController.toggleScheduleTestmode);
 router.post('/api/notifications/schedules/pause-all', notificationController.pauseAllSchedules);
 router.post('/api/notifications/global-lock/toggle', notificationController.toggleGlobalSendLock);
 

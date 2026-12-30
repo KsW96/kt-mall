@@ -140,7 +140,7 @@
                   <td class="text-center">
                     <div class="d-flex align-items-center justify-content-center gap-2">
                       <div class="progress flex-grow-1" style="height: 6px; max-width: 80px;">
-                        <div class="progress-bar bg-primary" role="progressbar" style="width: <%= countShare %>%"></div>
+                        <div class="progress-bar bg-primary" role="progressbar" data-width="<%= countShare %>%"></div>
                       </div>
                       <span class="small text-muted"><%= countShare %>%</span>
                     </div>
@@ -161,9 +161,14 @@
   </div>
 </main>
 
+<div id="statsBootstrap" data-category-stats="<%= JSON.stringify(categoryStats || []) %>" data-status-dist="<%= JSON.stringify(statusDistribution || []) %>" hidden></div>
 <script>
-  const categoryStats = <%- JSON.stringify(categoryStats || []) %>;
-  const statusDistribution = <%- JSON.stringify(statusDistribution || []) %>;
+  document.querySelectorAll('.progress-bar[data-width]').forEach(el => {
+    el.style.width = el.dataset.width || '0%';
+  });
+  const statsBootEl = document.getElementById('statsBootstrap');
+  const categoryStats = JSON.parse((statsBootEl && statsBootEl.dataset.categoryStats) || '[]');
+  const statusDistribution = JSON.parse((statsBootEl && statsBootEl.dataset.statusDist) || '[]');
 
   // 1. Category Bar Chart
   const barCtx = document.getElementById('categoryBarChart').getContext('2d');

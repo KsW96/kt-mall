@@ -330,7 +330,7 @@
             </div>
 
             <div class="card-body p-0">
-              <div class="table-responsive" style="<%= (templates && templates.length > 10) ? 'max-height: 520px; overflow-y: auto;' : '' %>">
+              <div class="table-responsive <%= (templates && templates.length > 10) ? 'kat-scroll-520' : '' %>">
                 <table class="table table-hover align-middle mb-0 small">
                   <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
                     <tr>
@@ -1013,7 +1013,7 @@
           </div>
         </div>
         <div class="card-body p-0">
-          <div class="table-responsive" style="<%= (registeredScheduleTemplates.length > 10) ? 'max-height: 520px; overflow-y: auto;' : '' %>">
+          <div class="table-responsive <%= (registeredScheduleTemplates.length > 10) ? 'kat-scroll-520' : '' %>">
             <table class="table table-hover align-middle mb-0 small">
               <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
                 <tr>
@@ -1473,7 +1473,7 @@
         <div class="alert alert-light border small text-secondary mb-3">
           <i class="bi bi-info-circle-fill text-primary me-1"></i>
           SureBiz 계약 후 발급받은 <strong>계정 아이디</strong>, <strong>REST API 키</strong>, <strong>40자리 발신프로필 키</strong>를 입력합니다.
-          미입력 또는 테스트모드 설정 시에는 100% 안전한 내부 시뮬레이션으로 동작합니다.
+          입력 완료 시 모든 발송은 SureBiz 실전 API를 통해 즉시 발송됩니다.
         </div>
         <div class="mb-2.5">
           <label class="form-label small fw-bold text-dark mb-1">SureBiz 계정 아이디 <!-- userCode --></label>
@@ -1510,13 +1510,6 @@
             <input type="text" class="form-control form-control-sm font-monospace" id="cfgSurebizEndpointBackup" value="<%= sbConfig.endpointBackup || 'https://gw.surem.com' %>" placeholder="https://gw.surem.com">
           </div>
         </div>
-        <div class="mb-1">
-          <label class="form-label small fw-bold text-dark mb-1">기본 발송 모드 <!-- testmode_yn --></label>
-          <select class="form-select form-select-sm fw-semibold" id="cfgSurebizTestmodeYn">
-            <option value="Y" <%= sbConfig.testmodeYn !== 'N' ? 'selected' : '' %>>안전 테스트 시뮬레이션 모드 (외부 미발송 · 권장)</option>
-            <option value="N" <%= sbConfig.testmodeYn === 'N' ? 'selected' : '' %>>실제 운영 발송 모드 (SureBiz 실전 호출)</option>
-          </select>
-        </div>
       </div>
       <div class="modal-footer bg-light py-2">
         <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">취소</button>
@@ -1528,8 +1521,13 @@
   </div>
 </div>
 
+<style>
+  .kat-scroll-520 { max-height: 520px; overflow-y: auto; }
+</style>
+<div id="katBootstrap" data-templates="<%= JSON.stringify(templates || []) %>" data-target-count="<%= Number(typeof targetCount !== 'undefined' ? targetCount : (initialRecipients ? initialRecipients.length : 0)) %>" data-init-total="<%= Number(typeof targetCount !== 'undefined' ? targetCount : 0) || 0 %>" hidden></div>
 <script>
-  const templateList = <%- JSON.stringify(templates || []) %>;
+  const katBootEl = document.getElementById('katBootstrap');
+  const templateList = (() => { try { return JSON.parse((katBootEl && katBootEl.dataset.templates) || '[]'); } catch (e) { return []; } })();
   let currentSelectedTpl = templateList.length > 0 ? templateList[0] : null;
 
   function extractAlimtalkVarNames(content) {
@@ -1986,7 +1984,7 @@
     `;
   }
 
-  let katTotalMatchedCount = <%= Number(typeof targetCount !== 'undefined' ? targetCount : (initialRecipients ? initialRecipients.length : 0)) %>;
+  let katTotalMatchedCount = Number(katBootEl ? katBootEl.dataset.targetCount : 0) || 0;
   let katSelectAllMatching = false;
   const katManualSelectionMap = new Map();
   let lastKatTargetQueryKey = '';
@@ -2477,7 +2475,7 @@
     const resendYn = document.getElementById('cfgSurebizResendYn').value;
     const endpoint = document.getElementById('cfgSurebizEndpoint').value.trim();
     const endpointBackup = document.getElementById('cfgSurebizEndpointBackup') ? document.getElementById('cfgSurebizEndpointBackup').value.trim() : 'https://gw.surem.com';
-    const testmodeYn = document.getElementById('cfgSurebizTestmodeYn').value;
+    const testmodeYn = 'N';
 
     try {
       const res = await fetch('/api/notifications/alimtalk/config', {
@@ -2654,7 +2652,7 @@
     const opt = sel && sel.selectedOptions ? sel.selectedOptions[0] : null;
     const defDays = opt ? (parseInt(opt.getAttribute('data-default-days'), 10) || 0) : 0;
     const isDirect = typeVal === 'DIRECT_TEST';
-    const isFixedZero = ['D_DAY', 'ALL', 'DIRECT_TEST', 'TEST_ACCOUNTS'].includes(typeVal);
+    const isFixedZero = ['D_DAY', 'ALL', 'DIRECT_TEST'].includes(typeVal);
     const isRange = typeVal === 'AFTER_RANGE';
     daysEl.disabled = isFixedZero;
     if (isFixedZero) {
@@ -2796,14 +2794,14 @@
     document.getElementById('tplTitleInput').value = t.title || '-';
     document.getElementById('tplTargetCategory').value = t.target_category || '전체';
     document.getElementById('tplFallbackSmsYn').value = t.fallback_sms_yn || 'N';
-    document.getElementById('tplTestmodeYn').value = t.testmode_yn || 'Y';
+    document.getElementById('tplTestmodeYn').value = 'N';
     let parsedTplFilter = {};
     try {
       parsedTplFilter = typeof t.filter_json === 'string' ? JSON.parse(t.filter_json || '{}') : (t.filter_json || {});
     } catch (e) {}
     const scopeEl = document.getElementById('tplTargetScope');
     if (scopeEl) {
-      scopeEl.value = t.condition_type === 'TEST_ACCOUNTS' ? 'TEST_ONLY' : (parsedTplFilter.targetScope || 'REAL');
+      scopeEl.value = 'REAL';
     }
     const dupEl = document.getElementById('tplDupPreventDays');
     if (dupEl) {
@@ -3439,7 +3437,7 @@
     if (templateList.length > 0) {
       selectAlimtalkTemplateById(templateList[0].id);
     }
-    const initTotal = Number(<%= typeof targetCount !== 'undefined' ? targetCount : 0 %>) || 0;
+    const initTotal = Number(katBootEl ? katBootEl.dataset.initTotal : 0) || 0;
     if (initTotal > 0) {
       renderTargetPagination('alimtalkTargetPagination', 1, Math.max(1, Math.ceil(initTotal / 50)), initTotal, 'fetchAlimtalkTargetRecipients');
     }

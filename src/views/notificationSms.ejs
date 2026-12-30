@@ -1786,24 +1786,6 @@
             <div class="form-text small">알리고에 통신서비스 이용증명원 등록을 마친 인증 발신번호여야 합니다.</div>
           </div>
 
-          <div class="mb-3">
-            <label class="form-label small fw-semibold text-secondary">발송 모드 기본값</label>
-            <div class="d-flex gap-3">
-              <div class="form-check">
-                <input class="form-check-input" type="radio" name="cfgTestmode" id="cfgModeTest" value="Y" <%= (!aligoConfig || aligoConfig.testmodeYn === 'Y') ? 'checked' : '' %>>
-                <label class="form-check-label small" for="cfgModeTest">
-                  <strong>테스트 모드</strong> <span class="text-muted">(건수 차감 없음)</span>
-                </label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input" type="radio" name="cfgTestmode" id="cfgModeProd" value="N" <%= (aligoConfig && aligoConfig.testmodeYn === 'N') ? 'checked' : '' %>>
-                <label class="form-check-label small" for="cfgModeProd">
-                  <strong>실제 발송 모드</strong> <span class="text-danger">(잔여건수 차감)</span>
-                </label>
-              </div>
-            </div>
-          </div>
-
           <div class="d-flex justify-content-end gap-2 pt-2 border-top">
             <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">닫기</button>
             <button type="submit" class="btn btn-sm btn-primary px-3 shadow-sm" id="btnSaveAligoConfig">
@@ -1829,7 +1811,9 @@
 <!-- ======================================================== -->
 <!-- 클라이언트 인터랙션 및 Aligo 연동 스크립트 -->
 <!-- ======================================================== -->
+<div id="smsBootstrap" data-target-count="<%= Number(typeof targetCount !== 'undefined' ? targetCount : (initialRecipients ? initialRecipients.length : 0)) %>" data-init-total="<%= Number(typeof targetCount !== 'undefined' ? targetCount : 0) || 0 %>" hidden></div>
 <script>
+  const smsBootEl = document.getElementById('smsBootstrap');
   // 서버로부터 전달받은 템플릿 원본 데이터
   const templatesData = (() => {
     try {
@@ -1855,7 +1839,7 @@
   let selectedRecipientIds = new Set(recipientsData.map(r => r.id));
   const smsManualSelectionMap = new Map();
   let lastSmsQueryKey = '';
-  let smsTotalMatchedCount = <%= Number(typeof targetCount !== 'undefined' ? targetCount : (initialRecipients ? initialRecipients.length : 0)) %>;
+  let smsTotalMatchedCount = Number(smsBootEl ? smsBootEl.dataset.targetCount : 0) || 0;
   let smsSelectAllMatching = false;
   let activeRecipient = recipientsData.length > 0 ? recipientsData[0] : null;
   let currentSendMode = 'BULK'; // 'BULK' (단체 발송) 또는 'DIRECT' (직접 입력)
@@ -2147,7 +2131,7 @@
     if (!daysInput) return;
 
     const isRange = condition === 'AFTER_RANGE';
-    if (condition === 'D_DAY' || condition === 'ALL' || condition === 'TEST_ACCOUNTS') {
+    if (condition === 'D_DAY' || condition === 'ALL') {
       daysInput.value = 0;
       daysInput.disabled = true;
     } else {
@@ -3059,8 +3043,8 @@
                 ${targetSummaryStr} 대상 Aligo 문자 발송 요청이 성공적으로 접수되었습니다.
               </div>
               <div class="small text-muted font-monospace" style="font-size: 0.73rem;">
-                • 타겟 조건: <strong>개통 183일 경과 대상</strong><br>
-                • 발송 모드: ${testmode === 'Y' ? '<span class=\"text-warning-emphasis fw-bold\">테스트모드 (건수 미차감)</span>' : '<span class=\"text-primary fw-bold\">실제 단체 발송 완료</span>'}
+                • 타겟 조건: <strong>조건 매칭 대상</strong><br>
+                • 발송 방식: <span class="text-primary fw-bold">실제 단체 발송 완료</span>
               </div>
               <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
                 <span class="small text-secondary">발송 이력에 정상 기록되었습니다.</span>
@@ -3205,7 +3189,7 @@
             <div class="small text-dark mb-1">${data.message || '성공적으로 전송요청 하였습니다.'}</div>
             <div class="small text-muted font-monospace" style="font-size: 0.73rem;">
               • 메시지 ID: <strong>${data.msg_id || '-'}</strong> | 수신번호: <strong>${receiver}</strong><br>
-              • 발송 모드: ${data.testmode ? '<span class=\"text-warning-emphasis fw-bold\">테스트모드 (건수 미차감)</span>' : '<span class=\"text-primary fw-bold\">실제 발송 완료</span>'}
+              • 발송 방식: <span class="text-primary fw-bold">실제 발송 완료</span>
             </div>
             <div class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center">
               <span class="small text-secondary">발송 이력에 정상 기록되었습니다.</span>
@@ -3479,7 +3463,7 @@
     if (!daysEl) return;
     const isRange = condType === 'AFTER_RANGE';
     const isDirect = condType === 'DIRECT_TEST';
-    if (condType === 'D_DAY' || condType === 'ALL' || condType === 'TEST_ACCOUNTS' || isDirect) {
+    if (condType === 'D_DAY' || condType === 'ALL' || isDirect) {
       daysEl.value = 0;
       daysEl.disabled = true;
     } else {
@@ -3727,9 +3711,7 @@
     const useBadge = t.use_yn === 'Y'
       ? '<span class="badge bg-success-subtle text-success border border-success-subtle">🟢 사용중</span>'
       : '<span class="badge bg-secondary-subtle text-secondary border">⏸ 중지</span>';
-    const modeBadge = t.testmode_yn === 'N'
-      ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">실제 발송</span>'
-      : '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">테스트 모드</span>';
+    const modeBadge = '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">실제 발송</span>';
     const cycleBadge = `<span class="badge bg-light text-dark border font-monospace">${escapeHtml(t.send_cycle_desc || t.send_cycle || 'DAILY')}</span>`;
     const timeBadge = `<span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace"><i class="bi bi-clock me-1"></i>${escapeHtml(t.send_time || '10:00')}</span>`;
     const condBadge = `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">${escapeHtml(t.condition_desc || t.condition_type || '-')}</span>`;
@@ -3774,8 +3756,8 @@
       try {
         parsedSummaryFilter = typeof t.filter_json === 'string' ? JSON.parse(t.filter_json || '{}') : (t.filter_json || {});
       } catch (e) {}
-      const summaryScope = t.condition_type === 'TEST_ACCOUNTS' ? 'TEST_ONLY' : (parsedSummaryFilter.targetScope || 'REAL');
-      const summaryCond = t.condition_type === 'TEST_ACCOUNTS' ? 'ALL' : (t.condition_type || 'D_DAY');
+      const summaryScope = 'REAL';
+      const summaryCond = t.condition_type || 'D_DAY';
       const qs = new URLSearchParams({
         condition: summaryCond,
         days: String(t.condition_days || 0),
@@ -3838,14 +3820,14 @@
     initTemplateScheduleDefaults();
     const scopeEl = document.getElementById('editTargetScope');
     if (scopeEl) {
-      scopeEl.value = t.condition_type === 'TEST_ACCOUNTS' ? 'TEST_ONLY' : (parsedFilter.targetScope || 'REAL');
+      scopeEl.value = 'REAL';
     }
     const dupEl = document.getElementById('editDupPreventDays');
     if (dupEl) {
       dupEl.value = Number(t.dup_prevent_days) < 0 ? '-1' : '0';
     }
     const testEl = document.getElementById('editTestmodeYn');
-    if (testEl) testEl.value = t.testmode_yn || 'Y';
+    if (testEl) testEl.value = 'N';
 
     const { todayStr, nextTimeStr } = getNextHalfHourSlotInfo();
     const startDateEl = document.getElementById('editStartDate');
@@ -4055,7 +4037,7 @@
     const apiKey = document.getElementById('cfgApiKey').value.trim();
     const userId = document.getElementById('cfgUserId').value.trim();
     const sender = document.getElementById('cfgSender').value.trim();
-    const testmodeYn = document.querySelector('input[name="cfgTestmode"]:checked').value;
+    const testmodeYn = 'N';
 
     const btn = document.getElementById('btnSaveAligoConfig');
     btn.disabled = true;
@@ -4141,7 +4123,7 @@
 
   // 탭 상태 보존 및 복원 (스케줄 설정 저장/토글로 새로고침 시 이전 탭으로 튕기지 않도록 유지)
   document.addEventListener('DOMContentLoaded', () => {
-    const initSmsTotal = Number(<%= typeof targetCount !== 'undefined' ? targetCount : 0 %>) || 0;
+    const initSmsTotal = Number(smsBootEl ? smsBootEl.dataset.initTotal : 0) || 0;
     if (initSmsTotal > 0) {
       renderSmsTargetPagination(1, Math.max(1, Math.ceil(initSmsTotal / 50)), initSmsTotal);
     }

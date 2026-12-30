@@ -114,15 +114,13 @@ const AligoService = {
    */
   async sendSingle({
     receiver,
-    receiverName = '테스트수신자',
+    receiverName = '고객',
     title = '',
     content = '',
     templateCode = null,
-    isTest = true,
     destination = '',
     rdate = '',
     rtime = '',
-    testmode = null,
     scheduleId = null,
     sendSource = 'MANUAL'
   }) {
@@ -148,65 +146,24 @@ const AligoService = {
       throw new Error('발송할 메시지 내용이 비어있습니다.');
     }
 
-    // 1-1. [안전 보호장치] 가상 더미 번호(010-0000-xxxx 등) 감지 시 실제 외부 발송 원천 차단
+    // 1-1. [안전 보호장치] 가상 더미 번호(010-0000-xxxx 등) 감지 시 실제 외부 발송 차단
     if (this.isVirtualDummyPhone(cleanReceiver)) {
-      console.warn(`[AligoService:SafetyGuard] 가상 더미 번호(${cleanReceiver}) 감지 -> 실제 문자 발송 차단 및 안전 시뮬레이션 완료`);
-      
-      const safeDesc = '가상 더미 번호 안전 발송 완료 (통신망 외부 발송 원천 차단됨)';
-      const mockMsgId = 'SAFE_MOCK_' + Date.now();
-
-      // DB 로그 기록 (정상 발송 성공으로 기록하되 안전 시뮬레이션 표기)
-      const logResult = await NotificationModel.createLog({
-        msg_type: msgType,
-        sender_phone: cleanSender || '02-805-1999',
-        receiver_name: receiverName,
-        receiver_phone: cleanReceiver,
-        title: title || (msgType === 'LMS' ? '[KT몰] 알림' : '-'),
-        content,
-        template_code: templateCode,
-        status: 'SUCCESS',
-        status_desc: safeDesc,
-        result_code: '1',
-        msg_id: mockMsgId,
-        carrier: 'KT',
-        is_test: 'Y'
-      });
-
       return {
-        success: true,
-        result_code: '1',
-        message: safeDesc,
-        raw_message: '가상 번호는 외부로 발송되지 않고 안전하게 성공 처리되었습니다.',
-        msg_id: mockMsgId,
-        success_cnt: 1,
-        error_cnt: 0,
+        success: false,
+        result_code: '-997',
+        message: `가상 더미 번호(${cleanReceiver})로는 실제 문자를 발송할 수 없습니다. 실제 수신 가능한 휴대폰 번호를 입력해 주세요.`,
         msg_type: msgType,
-        byteLength,
-        testmode: true,
-        isSafeMock: true,
-        log_id: logResult ? logResult.log_id : null
+        byteLength
       };
     }
 
     // Aligo 계정 정보 확인
     const hasCredentials = config.apiKey && config.userId && cleanSender;
 
-    // 만약 계정 정보가 아직 입력되지 않은 경우 안내 및 모의 처리
+    // 만약 계정 정보가 아직 입력되지 않은 경우 실패 반환 및 로그 기록
     if (!hasCredentials) {
-      const mockResult = {
-        success: false,
-        isSimulated: true,
-        message: 'Aligo API Key 또는 발신번호가 아직 설정되지 않았습니다. 상단 [연동 설정]에서 계정 정보를 등록해 주세요.',
-        details: {
-          msg_type: msgType,
-          byteLength,
-          receiver: cleanReceiver,
-          sender: cleanSender || '미설정',
-          testmode_yn: testmode !== null ? testmode : config.testmodeYn
-        }
-      };
+      const errMsg = 'Aligo API Key, User ID 또는 발신번호가 아직 설정되지 않았습니다. 상단 [연동 설정]에서 계정 정보를 등록해 주세요.';
 
-      // 실패 로그 기록
       await NotificationModel.createLog({
         msg_type: msgType,
         sender_phone: cleanSender || '미설정',
@@ -219,18 +176,25 @@ const AligoService = {
         status_desc: 'Aligo 연동 정보(API Key / User ID / 발신번호) 미설정',
         result_code: '-999',
         carrier: 'KT',
-        is_test: isTest ? 'Y' : 'N'
+        is_test: 'N',
+        send_source: sendSource,
+        schedule_id: scheduleId
       });
 
-      return mockResult;
+      return {
+        success: false,
+        message: errMsg,
+        details: {
+          msg_type: msgType,
+          byteLength,
+          receiver: cleanReceiver,
+          sender: cleanSender || '미설정'
+        }
+      };
     }
 
-    // 2. 실제 Aligo API 발송 파라미터 바인딩 (sms_sample 규격)
+    // 2. 실제 Aligo API 발송 파라미터 바인딩
     try {
-      const activeTestmode = (testmode !== null && testmode !== undefined && testmode !== '') 
-        ? testmode 
-        : config.testmodeYn;
-
       const params = new URLSearchParams();
       params.append('key', config.apiKey);
       params.append('user_id', config.userId);
@@ -265,11 +229,6 @@ const AligoService = {
         }
       }
 
-      // testmode_yn (Y: 건수 차감 없는 테스트 모드, N: 실제 발송)
-      if (activeTestmode === 'Y') {
-        params.append('testmode_yn', 'Y');
-      }
-
       const response = await fetch(ALIGO_SEND_URL, {
         method: 'POST',
         headers: {
@@ -288,9 +247,7 @@ const AligoService = {
 
       // Aligo 성공 규격: result_code === "1" 또는 1
       const isSuccess = String(aligoRes.result_code) === '1';
-      let statusDesc = isSuccess 
-        ? (activeTestmode === 'Y' ? '테스트모드 발송 성공 (건수 미차감)' : '정상 발송 완료')
-        : (aligoRes.message || '발송 실패');
+      let statusDesc = isSuccess ? '정상 발송 완료' : (aligoRes.message || '발송 실패');
 
       if (!isSuccess && aligoRes.message && aligoRes.message.includes('IP')) {
         statusDesc = '알리고 IP 인증 오류: 알리고 관리자(smartsms.aligo.in) > API 연동관리에서 현재 서버 IP를 등록해 주세요. (' + aligoRes.message + ')';
@@ -310,7 +267,7 @@ const AligoService = {
         result_code: String(aligoRes.result_code),
         msg_id: aligoRes.msg_id ? String(aligoRes.msg_id) : null,
         carrier: 'KT',
-        is_test: isTest ? 'Y' : 'N',
+        is_test: 'N',
         send_source: sendSource,
         schedule_id: scheduleId
       });
@@ -325,7 +282,6 @@ const AligoService = {
         error_cnt: aligoRes.error_cnt,
         msg_type: aligoRes.msg_type || msgType,
         byteLength,
-        testmode: config.testmodeYn === 'Y',
         log_id: logResult ? logResult.log_id : null
       };
     } catch (netErr) {
@@ -342,7 +298,9 @@ const AligoService = {
         status_desc: 'Aligo API 통신 에러: ' + netErr.message,
         result_code: '-500',
         carrier: 'KT',
-        is_test: isTest ? 'Y' : 'N'
+        is_test: 'N',
+        send_source: sendSource,
+        schedule_id: scheduleId
       });
 
       throw netErr;
@@ -359,7 +317,6 @@ const AligoService = {
     templateCode = null,
     rdate = '',
     rtime = '',
-    testmode = null,
     scheduleId = null,
     sendSource = 'MANUAL'
   }) {
@@ -393,10 +350,10 @@ const AligoService = {
           title,
           content: replacedContent,
           templateCode,
-          isTest: testmode === 'Y',
           rdate,
           rtime,
-          testmode
+          scheduleId,
+          sendSource
         });
 
         if (res.blockedByGlobalLock) {

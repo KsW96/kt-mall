@@ -329,8 +329,10 @@
     </div>
   </div>
 
+  <div id="step2Bootstrap" data-model="<%= phone.name %>" hidden></div>
   <script>
-    const MODEL_NAME = <%- JSON.stringify(phone.name) %>;
+    const step2El = document.getElementById('step2Bootstrap');
+    const MODEL_NAME = step2El ? (step2El.dataset.model || '') : '';
     let isAgreed = false;
 
     const nameInput = document.getElementById('applicantName');

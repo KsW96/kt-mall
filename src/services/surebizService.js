@@ -115,7 +115,6 @@ const SurebizService = {
     params = {},
     rdate = '',
     rtime = '',
-    testmode = 'Y',
     resendYn = '',
     scheduleId = null,
     sendSource = 'MANUAL'
@@ -182,7 +181,6 @@ const SurebizService = {
     }
 
     const formattedButtons = this.formatSurebizButtons(tpl.buttons);
-    const activeTestmode = (testmode || config.testmodeYn || 'Y').toUpperCase();
     const activeResend = (resendYn || tpl.fallback_sms_yn || config.resendYn || 'N').toUpperCase();
     const isDummy = this.isVirtualDummyPhone(cleanReceiver);
     const activeSecretKey = config.secretKey || config.deptcode || '';
@@ -222,18 +220,16 @@ const SurebizService = {
       attachment: formattedButtons.length > 0 ? { button: formattedButtons } : undefined
     };
 
-    // 5. 3중 실발송 차단 안전 가드:
-    // (1) 가상 더미 번호(010-0000-xxxx)이거나, (2) 테스트모드(Y)이거나, (3) 슈어비즈 인증키 미입력 상태이면 100% 내부 안전 시뮬레이션 수행
-    if (isDummy || activeTestmode === 'Y' || !hasCredentials) {
-      const simReason = isDummy
-        ? '가상 더미 번호 보호 가드 작동 (실발송 차단)'
-        : (activeTestmode === 'Y' ? '테스트 시뮬레이션 모드 (건수 미차감)' : '슈어비즈 API 키 미설정 (자동 시뮬레이션)');
+    // 5. 가상 더미 번호 및 API 인증키 필수 검증 (시뮬레이션 없이 실제 발송만 수행)
+    if (isDummy) {
+      return {
+        success: false,
+        message: `가상 더미 번호(${receiver})로는 실제 알림톡을 발송할 수 없습니다. 실제 수신 가능한 휴대폰 번호를 입력해 주세요.`
+      };
+    }
 
-      const statusDesc = reservationDt
-        ? `[예약:${reservationDt}] 슈어비즈 알림톡 시뮬레이션 완료 (${simReason})`
-        : `슈어비즈 알림톡 시뮬레이션 완료 (${simReason})`;
-
-      const logRes = await NotificationModel.createLog({
+    if (!hasCredentials) {
+      await NotificationModel.createLog({
         msg_type: 'ALIMTALK',
         sender_phone: config.sender || '02-805-1999',
         receiver_name: mergedParams.cust_nm,
@@ -242,30 +238,18 @@ const SurebizService = {
         content: finalMessage,
         template_code: tpl.kakao_code || tpl.template_code,
         reservation_dt: reservationDt,
-        status: 'SUCCESS',
-        status_desc: statusDesc,
-        result_code: '200 (SIM)',
-        msg_id: `SUREBIZ_SIM_${Date.now()}`,
+        status: 'FAIL',
+        status_desc: 'SureBiz API 인증 정보(usercode / secretKey / yellowidKey) 미설정',
+        result_code: 'NO_CONFIG',
+        msg_id: `SUREBIZ_NOCFG_${Date.now()}`,
         carrier: 'KAKAO',
-        is_test: 'Y',
+        is_test: 'N',
         send_source: sendSource,
         schedule_id: scheduleId || tpl.id
       });
-
       return {
-        success: true,
-        simulated: true,
-        testmode: 'Y',
-        logId: logRes.log_id,
-        templateCode: tpl.kakao_code || tpl.template_code,
-        templateName: tpl.template_name,
-        resendYn: activeResend,
-        reservationDt,
-        payloadPreview: {
-          ...surebizPayload,
-          senderKey: config.yellowidKey ? `${config.yellowidKey.slice(0, 6)}***MASKED***` : 'DEMO_KEY'
-        },
-        message: `[안전 시뮬레이션 완료] 슈어비즈 알림톡 규격 검증 및 내부 발송 이력(sms_log) 기록이 완료되었습니다.\n• 사유: ${simReason}\n• 템플릿: ${tpl.template_name} (${tpl.kakao_code})`
+        success: false,
+        message: 'SureBiz API 연동 정보가 설정되지 않았습니다. 상단 [연동 설정]에서 계정 정보를 등록해 주세요.'
       };
     }
 
@@ -316,8 +300,6 @@ const SurebizService = {
 
       return {
         success: isOk,
-        simulated: false,
-        testmode: 'N',
         logId: logRes.log_id,
         messageId: String(suremMessageId),
         resultCode,
@@ -345,7 +327,6 @@ const SurebizService = {
 
       return {
         success: false,
-        simulated: false,
         message: `슈어비즈 API 서버 통신 중 오류가 발생했습니다: ${err.message}`
       };
     }
@@ -360,7 +341,6 @@ const SurebizService = {
     receiverList = [],
     rdate = '',
     rtime = '',
-    testmode = 'Y',
     resendYn = '',
     scheduleId = null,
     sendSource = 'MANUAL'
@@ -391,12 +371,8 @@ const SurebizService = {
       };
     }
 
-    const config = await NotificationModel.getSurebizConfig();
-    const effectiveTestmode = String(testmode || config.testmodeYn || 'Y').toUpperCase() === 'N' ? 'N' : 'Y';
-
     let successCount = 0;
     let failCount = 0;
-    let simulatedCount = 0;
     let blockedByGlobalLock = false;
 
     for (const item of receiverList) {
@@ -414,8 +390,9 @@ const SurebizService = {
         },
         rdate,
         rtime,
-        testmode: effectiveTestmode,
-        resendYn
+        resendYn,
+        scheduleId,
+        sendSource
       });
       if (res && res.blockedByGlobalLock) {
         blockedByGlobalLock = true;
@@ -425,7 +402,6 @@ const SurebizService = {
 
       if (res.success) {
         successCount++;
-        if (res.simulated) simulatedCount++;
       } else {
         failCount++;
       }
@@ -437,13 +413,11 @@ const SurebizService = {
       totalCount: receiverList.length,
       successCount,
       failCount,
-      simulatedCount,
-      testmode: effectiveTestmode,
       templateName: tpl.template_name,
       kakaoCode: tpl.kakao_code,
       message: blockedByGlobalLock
         ? `🚨 [긴급 발송 중단] 전체 발송 차단 상태가 감지되어 알림톡 단체 발송이 즉시 중단되었습니다. (성공 ${successCount}건 / 총 ${receiverList.length}건)`
-        : `슈어비즈 알림톡 단체 발송 완료: 총 ${receiverList.length}건 중 성공 ${successCount}건 / 실패 ${failCount}건 (${effectiveTestmode === 'Y' || simulatedCount === successCount ? '테스트/안전 시뮬레이션' : '실발송 완료'})`
+        : `슈어비즈 알림톡 발송 완료: 총 ${receiverList.length}건 중 성공 ${successCount}건 / 실패 ${failCount}건`
     };
   },
 

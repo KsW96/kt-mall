@@ -60,25 +60,35 @@ app.use(async (req, res, next) => {
 
     res.locals.sidebarTree = tree;
 
-    // 현재 요청 URL 경로에 매칭되는 메뉴 객체 자동 탐색 (화면 내부 제목 동기화용)
+    // 현재 요청 URL 경로에 매칭되는 메뉴 객체 자동 탐색 (동일 URL 중 하위 메뉴·비밀번호 설정 메뉴 우선)
     const currentPath = req.path;
-    let currentMenu = allMenus.find(m => m.menu_url === currentPath);
-    if (!currentMenu) {
-      // 하위 경로 매칭 (예: /users?page=1, /system/...)
-      currentMenu = allMenus.find(m => m.menu_url && m.menu_url !== '#' && m.menu_url !== '/' && currentPath.startsWith(m.menu_url));
-    }
-    res.locals.currentMenu = currentMenu || null;
+    const exactMatches = allMenus.filter(m => m.menu_url === currentPath);
+    const prefixMatches = exactMatches.length === 0
+      ? allMenus.filter(m => m.menu_url && m.menu_url !== '#' && m.menu_url !== '/' && currentPath.startsWith(m.menu_url))
+      : [];
+    const matchedMenus = (exactMatches.length > 0 ? exactMatches : prefixMatches)
+      .slice()
+      .sort((a, b) => {
+        const aHasPw = (a.access_password && String(a.access_password).trim() !== '') ? 1 : 0;
+        const bHasPw = (b.access_password && String(b.access_password).trim() !== '') ? 1 : 0;
+        if (bHasPw !== aHasPw) return bHasPw - aHasPw;
+        const depthDiff = (Number(b.menu_depth) || 1) - (Number(a.menu_depth) || 1);
+        if (depthDiff !== 0) return depthDiff;
+        return (b.menu_url || '').length - (a.menu_url || '').length;
+      });
+    const currentMenu = matchedMenus[0] || null;
+    res.locals.currentMenu = currentMenu;
     res.locals.allMenus = allMenus;
 
     // 메뉴별 접근 비밀번호가 설정된 경우(NULL/빈값 제외) 접근 시 비밀번호 확인 화면 표시
-    if (req.method === 'GET' && !currentPath.startsWith('/api/') && currentMenu) {
-      const menuPw = currentMenu.access_password ? String(currentMenu.access_password).trim() : '';
-      if (menuPw !== '' && !systemController.isMenuPasswordVerified(req, currentMenu.menu_id)) {
+    if (req.method === 'GET' && !currentPath.startsWith('/api/') && matchedMenus.length > 0) {
+      const lockedMenu = matchedMenus.find(m => m.access_password && String(m.access_password).trim() !== '');
+      if (lockedMenu && !systemController.isMenuPasswordVerified(req, lockedMenu.menu_id)) {
         res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
         return res.render('menuLock', {
-          title: currentMenu.menu_name || '접근 제한',
+          title: lockedMenu.menu_name || '접근 제한',
           activeMenu: '',
-          lockedMenu: currentMenu,
+          lockedMenu,
           dbStatus: require('./config/db').getDbStatus()
         });
       }

@@ -399,11 +399,11 @@ const notificationController = {
   },
 
   /**
-   * API: 단일 테스트 문자 즉시 발송
+   * API: 단일 문자 즉시/예약 발송 (직접 입력 포함 실발송 단일 경로)
    */
   async sendTestSms(req, res) {
     try {
-      const { receiver, receiverName, title, content, templateCode, destination, rdate, rtime, testmode } = req.body;
+      const { receiver, receiverName, title, content, templateCode, destination, rdate, rtime } = req.body;
 
       if (!receiver) {
         return res.status(400).json({ success: false, message: '수신 번호는 필수 입력입니다.' });
@@ -414,15 +414,13 @@ const notificationController = {
 
       const result = await AligoService.sendSingle({
         receiver,
-        receiverName: receiverName || '테스트수신자',
+        receiverName: receiverName || '고객',
         title,
         content,
         templateCode,
-        isTest: true,
         destination,
         rdate,
-        rtime,
-        testmode
+        rtime
       });
 
       return res.json(result);
@@ -463,25 +461,6 @@ const notificationController = {
     } catch (err) {
       console.error('toggleTemplateStatus error:', err);
       return res.status(500).json({ success: false, message: '상태 변경 중 오류: ' + err.message });
-    }
-  },
-
-  /**
-   * API: 스케줄 발송모드(테스트 시뮬레이션 Y / 실제 발송 N) 토글
-   */
-  async toggleScheduleTestmode(req, res) {
-    try {
-      const { id } = req.params;
-      const channel = req.body.channel || req.query.channel || 'SMS';
-      const result = await NotificationModel.toggleScheduleTestmode(id, channel);
-      return res.json({
-        success: true,
-        message: `배치 발송 모드가 ${result.testmode_yn === 'Y' ? '테스트 시뮬레이션(미차감)' : '실제 발송(차감)'} 모드로 변경되었습니다.`,
-        ...result
-      });
-    } catch (err) {
-      console.error('toggleScheduleTestmode error:', err);
-      return res.status(500).json({ success: false, message: '발송 모드 변경 중 오류: ' + err.message });
     }
   },
 
@@ -583,7 +562,7 @@ const notificationController = {
   /**
    * 스케줄 1회 실행 코어 로직 (자동 스케줄러 & 수동 즉시 실행 공용)
    */
-  async executeScheduleSlot({ id, channel = 'SMS', triggerType = 'MANUAL', slotKey = null, overrideTestmode = null }) {
+  async executeScheduleSlot({ id, channel = 'SMS', triggerType = 'MANUAL', slotKey = null }) {
     if (await NotificationModel.getGlobalSendLock()) {
       return {
         success: false,
@@ -604,16 +583,15 @@ const notificationController = {
       };
     }
 
-    const activeTestmode = String(overrideTestmode || tpl.testmode_yn || 'Y').toUpperCase() === 'N' ? 'N' : 'Y';
     let parsedFilter = {};
     try {
       parsedFilter = typeof tpl.filter_json === 'string' ? JSON.parse(tpl.filter_json || '{}') : (tpl.filter_json || {});
     } catch (e) {}
-    const targetScope = tpl.condition_type === 'TEST_ACCOUNTS' ? 'TEST_ONLY' : (parsedFilter.targetScope || 'REAL');
-    const resolvedCondition = tpl.condition_type === 'TEST_ACCOUNTS' ? 'ALL' : (tpl.condition_type || 'D_DAY');
+    const targetScope = 'REAL';
+    const resolvedCondition = tpl.condition_type || 'D_DAY';
 
     let rawTargetList = [];
-    if (tpl.condition_type === 'DIRECT_TEST') {
+    if (tpl.condition_type === 'DIRECT_TEST' || tpl.condition_type === 'DIRECT') {
       const directList = Array.isArray(parsedFilter.directReceivers) ? parsedFilter.directReceivers : [];
       const pad = n => String(n).padStart(2, '0');
       const now = new Date();
@@ -621,9 +599,9 @@ const notificationController = {
       rawTargetList = directList
         .filter(item => item && item.phone)
         .map(item => ({
-          cust_nm: item.name || '테스트 고객',
+          cust_nm: item.name || '고객',
           phone_num: item.phone,
-          model_nm: '테스트 단말기',
+          model_nm: '',
           opening_dt: todayStr,
           installment_principal: 0,
           plan_nm: ''
@@ -639,8 +617,8 @@ const notificationController = {
       rawTargetList = recipientsResult.items || [];
     }
 
-    // dup_prevent_days < 0(중복 허용) 또는 DIRECT_TEST 또는 TEST_ONLY(테스트 계정 검증) 또는 테스트모드 실행 시 중복 제외 생략
-    const allowRepeat = Number(tpl.dup_prevent_days) < 0 || tpl.condition_type === 'DIRECT_TEST' || targetScope === 'TEST_ONLY' || activeTestmode === 'Y';
+    // dup_prevent_days < 0(중복 허용) 또는 직접 입력 발송 시 중복 제외 생략
+    const allowRepeat = Number(tpl.dup_prevent_days) < 0 || tpl.condition_type === 'DIRECT_TEST' || tpl.condition_type === 'DIRECT';
     const recentlySentSet = allowRepeat
       ? new Set()
       : await NotificationModel.getRecentlySentPhones(tpl.template_code, tpl.dup_prevent_days ?? 0, tpl.id);
@@ -665,7 +643,7 @@ const notificationController = {
         target_count: 0,
         success_count: 0,
         fail_count: 0,
-        is_test: activeTestmode,
+        is_test: 'N',
         status: 'EMPTY',
         result_summary: emptyMsg
       });
@@ -682,7 +660,7 @@ const notificationController = {
 
     let successCount = 0;
     let failCount = 0;
-    const effectiveSendSource = (targetScope === 'TEST_ONLY' || tpl.condition_type === 'DIRECT_TEST') ? 'TEST_BATCH' : 'BATCH';
+    const effectiveSendSource = 'BATCH';
 
     if (channel === 'ALIMTALK') {
       for (const item of targetList) {
@@ -698,7 +676,6 @@ const notificationController = {
             opening_dt: item.opening_dt || '',
             installment_principal: item.installment_principal || 0
           },
-          testmode: activeTestmode,
           resendYn: tpl.fallback_sms_yn || 'N',
           scheduleId: tpl.id,
           sendSource: effectiveSendSource
@@ -725,8 +702,6 @@ const notificationController = {
           title: tpl.title || '[KT몰] 안내',
           content: fullContent,
           templateCode: tpl.template_code,
-          isTest: activeTestmode === 'Y',
-          testmode: activeTestmode,
           scheduleId: tpl.id,
           sendSource: effectiveSendSource
         });
@@ -750,9 +725,9 @@ const notificationController = {
       target_count: targetList.length,
       success_count: successCount,
       fail_count: failCount,
-      is_test: activeTestmode,
+      is_test: 'N',
       status: successCount > 0 ? 'SUCCESS' : 'FAIL',
-      result_summary: `${channel === 'ALIMTALK' ? '알림톡' : '문자'} 배치 ${activeTestmode === 'N' ? '실발송' : '시뮬레이션'} 완료 (성공 ${successCount}건 / 실패 ${failCount}건)`
+      result_summary: `${channel === 'ALIMTALK' ? '알림톡' : '문자'} 배치 발송 완료 (성공 ${successCount}건 / 실패 ${failCount}건)`
     });
 
     return {
@@ -761,7 +736,6 @@ const notificationController = {
       skippedDupCount,
       successCount,
       failCount,
-      testmode: activeTestmode,
       message: `[${tpl.template_name}] 배치 실행 완료! (대상 ${targetList.length}명 / 성공 ${successCount}건${skippedDupCount > 0 ? ` · 중복 제외 ${skippedDupCount}명` : ''})`
     };
   },
@@ -809,10 +783,7 @@ const notificationController = {
    */
   async sendBulkSms(req, res) {
     try {
-      const { title, templateContent, templateCode, rdate, rtime, testmode } = req.body;
-      if (req.body.sendAllMatching === true && String(testmode || 'Y').toUpperCase() === 'N' && req.body.confirmRealBulk !== true) {
-        return res.status(400).json({ success: false, message: '대량 실발송 2차 안전 확인이 누락되었습니다. 페이지를 새로고침(Ctrl+F5) 후 다시 시도해 주세요.' });
-      }
+      const { title, templateContent, templateCode, rdate, rtime } = req.body;
       const receiverList = await resolveBulkReceivers(req.body);
 
       if (!receiverList || receiverList.length === 0) {
@@ -825,8 +796,7 @@ const notificationController = {
         templateContent,
         templateCode,
         rdate,
-        rtime,
-        testmode
+        rtime
       });
 
       if (result.blockedByGlobalLock) {
@@ -896,11 +866,11 @@ const notificationController = {
   },
 
   /**
-   * API: 슈어비즈 단일/개별 알림톡 발송 (승인된 템플릿 원문 기반)
+   * API: 슈어비즈 단일/개별 알림톡 발송 (승인된 템플릿 원문 기반 실발송)
    */
   async sendTestAlimtalk(req, res) {
     try {
-      const { templateId, templateCode, receiver, receiverName, params, rdate, rtime, testmode, resendYn } = req.body;
+      const { templateId, templateCode, receiver, receiverName, params, rdate, rtime, resendYn } = req.body;
       if (!receiver) {
         return res.status(400).json({ success: false, message: '수신자 휴대폰 번호는 필수 입력입니다.' });
       }
@@ -916,7 +886,6 @@ const notificationController = {
         params: params || {},
         rdate,
         rtime,
-        testmode,
         resendYn
       });
 
@@ -938,12 +907,9 @@ const notificationController = {
    */
   async sendBulkAlimtalk(req, res) {
     try {
-      const { templateId, templateCode, rdate, rtime, testmode, resendYn } = req.body;
+      const { templateId, templateCode, rdate, rtime, resendYn } = req.body;
       if (!templateId && !templateCode) {
         return res.status(400).json({ success: false, message: '발송할 승인된 알림톡 템플릿을 선택해 주세요.' });
-      }
-      if (req.body.sendAllMatching === true && String(testmode || 'Y').toUpperCase() === 'N' && req.body.confirmRealBulk !== true) {
-        return res.status(400).json({ success: false, message: '대량 실발송 2차 안전 확인이 누락되었습니다. 페이지를 새로고침(Ctrl+F5) 후 다시 시도해 주세요.' });
       }
       const receiverList = await resolveBulkReceivers(req.body);
       if (!receiverList || receiverList.length === 0) {
@@ -956,7 +922,6 @@ const notificationController = {
         receiverList,
         rdate,
         rtime,
-        testmode,
         resendYn
       });
 
@@ -1087,50 +1052,6 @@ const notificationController = {
     } catch (err) {
       console.error('getTargetRecipients error:', err);
       return res.status(500).json({ success: false, message: '발송 대상 고객 조회 중 오류: ' + err.message });
-    }
-  },
-
-  /**
-   * 테스트 계정 등록 페이지 렌더링
-   */
-  async renderTestAccountsPage(req, res) {
-    try {
-      const testAccounts = await NotificationModel.getTestAccounts();
-      res.render('notificationTestAccounts', {
-        title: '테스트 계정 등록',
-        activeMenu: 'notification-test-accounts',
-        testAccounts,
-        dbStatus: db.getDbStatus()
-      });
-    } catch (err) {
-      console.error('renderTestAccountsPage error:', err);
-      res.status(500).send('테스트 계정 페이지 로드 중 오류가 발생했습니다.');
-    }
-  },
-
-  /**
-   * API: 테스트 계정 추가
-   */
-  async saveTestAccount(req, res) {
-    try {
-      const result = await NotificationModel.saveTestAccount(req.body || {});
-      return res.status(result.success ? 200 : 400).json(result);
-    } catch (err) {
-      console.error('saveTestAccount error:', err);
-      return res.status(500).json({ success: false, message: '테스트 계정 등록 중 오류: ' + err.message });
-    }
-  },
-
-  /**
-   * API: 테스트 계정 삭제
-   */
-  async deleteTestAccount(req, res) {
-    try {
-      const result = await NotificationModel.deleteTestAccount(req.params.id);
-      return res.status(result.success ? 200 : 400).json(result);
-    } catch (err) {
-      console.error('deleteTestAccount error:', err);
-      return res.status(500).json({ success: false, message: '테스트 계정 삭제 중 오류: ' + err.message });
     }
   },
 
